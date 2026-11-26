@@ -142,6 +142,16 @@ class Call {
 		return versionToState(currentVersion.get());
 	}
 
+	/**
+	 * The coroutines of the call that {@code continuation} continues, the running one first, for
+	 * {@link DebugFrame}; {@code null} if it isn't a continuation of a call.
+	 */
+	static Cons<Coroutine> coroutinesOf(Continuation continuation) {
+		return continuation instanceof CallContinuation
+				? ((CallContinuation) continuation).outer().coroutineStack
+				: null;
+	}
+
 	private class CallContinuation implements OneShotContinuation {
 
 		private final int version;
@@ -397,6 +407,28 @@ class Call {
 		@Override
 		public void registerTicksUnpausable(int ticks) {
 			schedulingContext.registerTicksUnpausable(ticks);
+		}
+
+		@Override
+		public void lineHook(String chunkName, int line) {
+			int depth = 0;
+			for (Cons<Coroutine> cs = coroutineStack; cs != null; cs = cs.cdr) {
+				depth += cs.car.debugDepth;
+			}
+			schedulingContext.lineHook(chunkName, line, depth);
+		}
+
+		@Override
+		public void callHook() {
+			coroutineStack.car.debugDepth += 1;
+		}
+
+		@Override
+		public void returnHook() {
+			Coroutine c = coroutineStack.car;
+			if (c.debugDepth > 0) {
+				c.debugDepth -= 1;
+			}
 		}
 
 		@Override

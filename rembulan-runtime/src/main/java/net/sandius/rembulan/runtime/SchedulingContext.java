@@ -80,4 +80,26 @@ public interface SchedulingContext {
 	 */
 	boolean shouldPause();
 
+	/**
+	 * Called at the start of every line of code compiled with debug hooks
+	 * ({@code CompilerSettings.debugHooks()}), before {@link #shouldPause()} is asked: a debugger
+	 * stops at a breakpoint or after a step by returning {@code true} from the next
+	 * {@link #shouldPause()}.
+	 *
+	 * <p>Only lines with a breakpoint call it ({@link DebugHooks#setBreakpoint(String, int,
+	 * boolean)}), or every line while {@link DebugHooks#stepping} is set. A debugger that steps
+	 * over or out of a call compares {@code depth} with the depth it stopped at.</p>
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 *
+	 * @param chunkName  the name of the chunk the line is in
+	 * @param line  the line number
+	 * @param depth  the number of functions compiled with debug hooks that run, including this
+	 *               one, in the running coroutine and the coroutines that resumed it: 1 in the
+	 *               main chunk, 2 in a function it called, ...
+	 */
+	default void lineHook(String chunkName, int line, int depth) {
+		// no-op
+	}
+
 }

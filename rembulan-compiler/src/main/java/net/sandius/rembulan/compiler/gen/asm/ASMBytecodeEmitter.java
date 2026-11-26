@@ -79,6 +79,8 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 	private boolean verifyAndPrint;
 
+	private final DebugInfoBuilder debugInfo = new DebugInfoBuilder();
+
 	public ASMBytecodeEmitter(
 			IRFunc fn,
 			SlotAllocInfo slots,
@@ -105,6 +107,24 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 		String s = System.getProperty("net.sandius.rembulan.compiler.VerifyAndPrint");
 		verifyAndPrint = s != null && "true".equals(s.trim().toLowerCase());
+	}
+
+	DebugInfoBuilder debugInfo() {
+		return debugInfo;
+	}
+
+	private net.sandius.rembulan.compiler.analysis.LivenessInfo liveness;
+
+	/** The liveness of the variables, for the debug info (computed when first asked). */
+	net.sandius.rembulan.compiler.analysis.LivenessInfo liveness() {
+		if (liveness == null) {
+			liveness = net.sandius.rembulan.compiler.analysis.LivenessAnalyser.computeLiveness(fn);
+		}
+		return liveness;
+	}
+
+	String sourceFile() {
+		return sourceFile;
 	}
 
 	int kind() {
@@ -288,6 +308,27 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		RunMethod runMethod = new RunMethod(this);
 
 		classNode.fields.addAll(runMethod.constants().fieldNodes());
+
+		if (compilerSettings.debugHooks()) {
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+					DebugInfoBuilder.FIELD_NAME,
+					Type.getDescriptor(String.class),
+					null,
+					debugInfo.encode()));
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+					DebugInfoBuilder.CHUNK_FIELD_NAME,
+					Type.getDescriptor(String.class),
+					null,
+					sourceFile));
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_STATIC,
+					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					"[Z",
+					null,
+					null));
+		}
 
 		ConstructorMethod ctor = new ConstructorMethod(this, runMethod);
 

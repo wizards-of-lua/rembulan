@@ -86,6 +86,16 @@ public class LivenessInfo {
 		}
 	}
 
+	/**
+	 * Returns whether there is liveness information for {@code node}.
+	 *
+	 * @param node  the node
+	 * @return  {@code true} if {@code node} was part of the analysed function
+	 */
+	public boolean has(IRNode node) {
+		return entries.containsKey(node);
+	}
+
 	public Iterable<Var> liveInVars(IRNode node) {
 		return entry(node).inVar();
 	}

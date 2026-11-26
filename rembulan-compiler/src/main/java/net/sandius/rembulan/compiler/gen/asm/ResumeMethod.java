@@ -122,9 +122,13 @@ class ResumeMethod {
 			}
 
 			// call run(...)
-			il.add(runMethod.methodInvokeInsn());
-
-			il.add(new InsnNode(RETURN));
+			if (context.compilerSettings.debugHooks()) {
+				il.add(DebugHookInsns.runAndReturn(node, context.thisClassType(), runMethod.methodInvokeInsn()));
+			}
+			else {
+				il.add(runMethod.methodInvokeInsn());
+				il.add(new InsnNode(RETURN));
+			}
 			il.add(end);
 
 			locals.add(new LocalVariableNode("this", context.thisClassType().getDescriptor(), null, begin, end, 0));

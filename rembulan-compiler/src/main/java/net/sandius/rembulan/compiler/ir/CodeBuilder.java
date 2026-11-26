@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 public class CodeBuilder {
 
@@ -39,6 +40,9 @@ public class CodeBuilder {
 
 	private Block currentBlock;
 	private int currentLine;
+
+	/** The local variables in scope, for the lines of code compiled with debug hooks; or null. */
+	private Supplier<List<Var>> scope;
 
 	public CodeBuilder() {
 		this.uses = new HashMap<>();
@@ -84,7 +88,32 @@ public class CodeBuilder {
 		}
 	}
 
+	/**
+	 * Makes the lines added from now on carry the local variables in scope (code compiled with
+	 * debug hooks): see {@link Line#inScope()}.
+	 *
+	 * @param scope  supplies the local variables in scope, in the order of their declaration
+	 */
+	public void trackScope(Supplier<List<Var>> scope) {
+		this.scope = Objects.requireNonNull(scope);
+	}
+
 	public void add(Label label) {
+		add(label, false);
+	}
+
+	/**
+	 * Adds the label of a loop head (a jump target that is reached again from below): in code
+	 * compiled with debug hooks, its line calls the line hook, as in PUC-Lua, where a jump back
+	 * starts the line again.
+	 *
+	 * @param label  the label
+	 */
+	public void addLoopHead(Label label) {
+		add(label, true);
+	}
+
+	private void add(Label label, boolean loopHead) {
 		Objects.requireNonNull(label);
 		pending.remove(label);
 
@@ -100,7 +129,7 @@ public class CodeBuilder {
 
 		currentBlock = new Block(label);
 		if (currentLine > 0) {
-			addLine(currentLine);
+			addLine(currentLine, loopHead);
 		}
 	}
 
@@ -131,14 +160,27 @@ public class CodeBuilder {
 		add(next);
 	}
 
-	private void addLine(int line) {
-		add(new Line(line));
+	private void addLine(int line, boolean hook) {
+		add(scope != null
+				? new Line(line, Collections.unmodifiableList(new ArrayList<>(scope.get())), hook)
+				: new Line(line));
+	}
+
+	/**
+	 * Code compiled with debug hooks: the end of a statement, where the locals in scope are used
+	 * once more, so that they hold their value also while a call in the statement runs (a
+	 * debugger shows them in the caller's frame). Emits no code but the line number.
+	 */
+	public void keepScope() {
+		if (scope != null && currentLine > 0) {
+			addLine(currentLine, false);
+		}
 	}
 
 	public void atLine(int line) {
 		if (line > 0 && line != currentLine) {
 			currentLine = line;
-			addLine(line);
+			addLine(line, true);
 		}
 	}
 

@@ -112,6 +112,14 @@ abstract class AbstractUseDefVisitor extends IRVisitor {
 	}
 
 	@Override
+	public void visit(Line node) {
+		// code compiled with debug hooks: the locals in scope stay alive to the end of their scope
+		for (Var v : node.inScope()) {
+			use(v);
+		}
+	}
+
+	@Override
 	public void visit(VarInit node) {
 		use(node.src());
 		def(node.var());

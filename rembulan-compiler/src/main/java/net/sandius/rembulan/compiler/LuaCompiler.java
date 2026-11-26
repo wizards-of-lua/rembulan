@@ -110,10 +110,10 @@ public class LuaCompiler {
 		}
 	}
 
-	private static Module translate(Chunk chunk) throws ParseException {
+	private Module translate(Chunk chunk) throws ParseException {
 		try {
 			chunk = NameResolver.resolveNames(chunk);
-			return IRTranslator.translate(chunk);
+			return IRTranslator.translate(chunk, settings.debugHooks());
 		}
 		catch (NameResolutionException ex) {
 			// a compile error found after parsing (goto, label, break, varargs)

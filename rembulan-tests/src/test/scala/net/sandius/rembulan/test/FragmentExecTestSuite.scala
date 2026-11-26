@@ -157,7 +157,9 @@ trait FragmentExecTestSuite extends FunSpec with MustMatchers {
         .withConstCaching(ccache)
         .withNodeSizeLimit(nlimit)
 
-    case object DefaultOnly extends CompilerConfigs(Seq(CompilerSettings.defaultSettings()))
+    // -PdebugHooks (Gradle): compiled with debug hooks, which must not change what the code does
+    case object DefaultOnly extends CompilerConfigs(Seq(CompilerSettings.defaultSettings()
+        .withDebugHooks(java.lang.Boolean.getBoolean("rembulan.test.debugHooks"))))
     case object All extends CompilerConfigs(allConfigs)
   }
 

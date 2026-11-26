@@ -97,19 +97,22 @@ public final class CompilerSettings {
 	private final boolean constCaching;
 	private final boolean byteStrings;
 	private final int nodeSizeLimit;
+	private final boolean debugHooks;
 
 	CompilerSettings(
 			CPUAccountingMode cpuAccountingMode,
 			boolean constFolding,
 			boolean constCaching,
 			boolean byteStrings,
-			int nodeSizeLimit) {
+			int nodeSizeLimit,
+			boolean debugHooks) {
 
 		this.cpuAccountingMode = Objects.requireNonNull(cpuAccountingMode);
 		this.constFolding = constFolding;
 		this.constCaching = constCaching;
 		this.byteStrings = byteStrings;
 		this.nodeSizeLimit = nodeSizeLimit;
+		this.debugHooks = debugHooks;
 	}
 
 	@Override
@@ -123,7 +126,8 @@ public final class CompilerSettings {
 				&& this.constFolding == that.constFolding
 				&& this.constCaching == that.constCaching
 				&& this.byteStrings == that.byteStrings
-				&& this.nodeSizeLimit == that.nodeSizeLimit;
+				&& this.nodeSizeLimit == that.nodeSizeLimit
+				&& this.debugHooks == that.debugHooks;
 	}
 
 	@Override
@@ -133,6 +137,7 @@ public final class CompilerSettings {
 		result = 31 * result + (constCaching ? 1 : 0);
 		result = 31 * result + (byteStrings ? 1 : 0);
 		result = 31 * result + nodeSizeLimit;
+		result = 31 * result + (debugHooks ? 1 : 0);
 		return result;
 	}
 
@@ -159,7 +164,7 @@ public final class CompilerSettings {
 			int nodeSizeLimit) {
 
 		return new CompilerSettings(
-				cpuAccountingMode, constFolding, constCaching, byteStrings, nodeSizeLimit);
+				cpuAccountingMode, constFolding, constCaching, byteStrings, nodeSizeLimit, false);
 	}
 
 	/**
@@ -237,7 +242,7 @@ public final class CompilerSettings {
 	 */
 	public CompilerSettings withCPUAccountingMode(CPUAccountingMode mode) {
 		return mode != this.cpuAccountingMode
-				? new CompilerSettings(mode, constFolding, constCaching, byteStrings, nodeSizeLimit)
+				? new CompilerSettings(mode, constFolding, constCaching, byteStrings, nodeSizeLimit, debugHooks)
 				: this;
 	}
 
@@ -251,7 +256,7 @@ public final class CompilerSettings {
 	 */
 	public CompilerSettings withConstFolding(boolean mode) {
 		return mode != this.constFolding
-				? new CompilerSettings(cpuAccountingMode, mode, constCaching, byteStrings, nodeSizeLimit)
+				? new CompilerSettings(cpuAccountingMode, mode, constCaching, byteStrings, nodeSizeLimit, debugHooks)
 				: this;
 	}
 
@@ -265,7 +270,7 @@ public final class CompilerSettings {
 	 */
 	public CompilerSettings withConstCaching(boolean mode) {
 		return mode != this.constCaching
-				? new CompilerSettings(cpuAccountingMode, constFolding, mode, byteStrings, nodeSizeLimit)
+				? new CompilerSettings(cpuAccountingMode, constFolding, mode, byteStrings, nodeSizeLimit, debugHooks)
 				: this;
 	}
 
@@ -278,7 +283,7 @@ public final class CompilerSettings {
 	 */
 	public CompilerSettings withByteStrings(boolean mode) {
 		return mode != this.byteStrings
-				? new CompilerSettings(cpuAccountingMode, constFolding, constCaching, mode, nodeSizeLimit)
+				? new CompilerSettings(cpuAccountingMode, constFolding, constCaching, mode, nodeSizeLimit, debugHooks)
 				: this;
 	}
 
@@ -292,7 +297,31 @@ public final class CompilerSettings {
 	 */
 	public CompilerSettings withNodeSizeLimit(int limit) {
 		return limit != this.nodeSizeLimit
-				? new CompilerSettings(cpuAccountingMode, constFolding, constCaching, byteStrings, limit)
+				? new CompilerSettings(cpuAccountingMode, constFolding, constCaching, byteStrings, limit, debugHooks)
+				: this;
+	}
+
+	/**
+	 * Returns whether the compiled code calls the debug hooks: at the start of every line, the
+	 * code calls {@link net.sandius.rembulan.runtime.ExecutionContext#lineHook(String, int)} and
+	 * may pause there, so that a debugger can stop at any line.
+	 *
+	 * @return  {@code true} if the compiled code calls the debug hooks
+	 */
+	public boolean debugHooks() {
+		return debugHooks;
+	}
+
+	/**
+	 * Returns compiler settings derived from this compiler settings by updating
+	 * the debug hooks mode to {@code mode}.
+	 *
+	 * @param mode  new debug hooks mode
+	 * @return  settings derived from {@code this} by updating the debug hooks mode
+	 */
+	public CompilerSettings withDebugHooks(boolean mode) {
+		return mode != this.debugHooks
+				? new CompilerSettings(cpuAccountingMode, constFolding, constCaching, byteStrings, nodeSizeLimit, mode)
 				: this;
 	}
 

@@ -45,6 +45,36 @@ public abstract class ExecutionContextMethods {
 				true);
 	}
 
+	public static MethodInsnNode lineHook() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"lineHook",
+				Type.getMethodDescriptor(
+						Type.VOID_TYPE,
+						Type.getType(String.class),
+						Type.INT_TYPE),
+				true);
+	}
+
+	public static MethodInsnNode callHook() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"callHook",
+				Type.getMethodDescriptor(Type.VOID_TYPE),
+				true);
+	}
+
+	public static MethodInsnNode returnHook() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"returnHook",
+				Type.getMethodDescriptor(Type.VOID_TYPE),
+				true);
+	}
+
 	public static MethodInsnNode checkCallYield() {
 		return new MethodInsnNode(
 				INVOKEINTERFACE,

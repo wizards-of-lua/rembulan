@@ -208,4 +208,39 @@ public interface ExecutionContext extends StateContext {
 	@SuppressWarnings("unused")
 	void pause() throws UnresolvedControlThrowable;
 
+	/**
+	 * Called by code compiled with debug hooks at the start of a line that has a breakpoint, or
+	 * of every line while a debugger steps, followed by {@link #pauseIfRequested()}: see
+	 * {@link SchedulingContext#lineHook(String, int, int)}.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 *
+	 * @param chunkName  the name of the chunk the line is in
+	 * @param line  the line number
+	 */
+	@SuppressWarnings("unused")
+	default void lineHook(String chunkName, int line) {
+		// no-op
+	}
+
+	/**
+	 * Called by code compiled with debug hooks when a function starts (not when it resumes
+	 * after a pause): see {@link SchedulingContext#lineHook(String, int, int)}, {@code depth}.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	default void callHook() {
+		// no-op
+	}
+
+	/**
+	 * Called by code compiled with debug hooks when a function ends: by a return, a tail call
+	 * (the called function then starts) or an error; not when it pauses or yields.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	default void returnHook() {
+		// no-op
+	}
+
 }

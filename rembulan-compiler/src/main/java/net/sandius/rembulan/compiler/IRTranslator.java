@@ -21,8 +21,20 @@ import net.sandius.rembulan.parser.ast.Chunk;
 public class IRTranslator {
 
 	public static Module translate(Chunk chunk) {
+		return translate(chunk, false);
+	}
+
+	/**
+	 * Translates a chunk into IR.
+	 *
+	 * @param chunk  the chunk
+	 * @param debugScopes  whether the lines carry the local variables in scope, for code compiled
+	 *                     with debug hooks ({@link net.sandius.rembulan.compiler.ir.Line#inScope()})
+	 * @return  the module
+	 */
+	public static Module translate(Chunk chunk, boolean debugScopes) {
 		ModuleBuilder moduleBuilder = new ModuleBuilder();
-		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder);
+		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, debugScopes);
 		translator.transform(chunk);
 		return moduleBuilder.build();
 	}

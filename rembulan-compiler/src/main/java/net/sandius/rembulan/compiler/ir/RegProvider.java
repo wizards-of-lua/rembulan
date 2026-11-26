@@ -49,6 +49,10 @@ public class RegProvider {
 		return new Var(varIdx++);
 	}
 
+	public Var newVar(String name) {
+		return new Var(varIdx++, name);
+	}
+
 	public UpVar newUpVar(Name name) {
 		return new UpVar(name);
 	}

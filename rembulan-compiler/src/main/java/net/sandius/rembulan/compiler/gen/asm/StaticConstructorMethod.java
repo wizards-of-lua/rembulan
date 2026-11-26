@@ -16,9 +16,12 @@
 
 package net.sandius.rembulan.compiler.gen.asm;
 
+import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -30,6 +33,7 @@ import static org.objectweb.asm.Opcodes.ACC_STATIC;
 import static org.objectweb.asm.Opcodes.DUP;
 import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
 import static org.objectweb.asm.Opcodes.NEW;
+import static org.objectweb.asm.Opcodes.INVOKESTATIC;
 import static org.objectweb.asm.Opcodes.PUTSTATIC;
 import static org.objectweb.asm.Opcodes.RETURN;
 
@@ -46,7 +50,8 @@ class StaticConstructorMethod {
 	}
 
 	public boolean isEmpty() {
-		return context.hasUpvalues() && runMethod.constants().isEmpty();
+		return context.hasUpvalues() && runMethod.constants().isEmpty()
+				&& !context.compilerSettings.debugHooks();
 	}
 
 	public MethodNode methodNode() {
@@ -79,6 +84,23 @@ class StaticConstructorMethod {
 		}
 
 		il.add(runMethod.constants().instantiateInsns());
+
+		if (context.compilerSettings.debugHooks()) {
+			// the breakpoints of the chunk, one per line
+			il.add(new LdcInsnNode(context.sourceFile()));
+			il.add(ASMUtils.loadInt(context.debugInfo().maxLine() + 1));
+			il.add(new MethodInsnNode(
+					INVOKESTATIC,
+					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					"lines",
+					Type.getMethodDescriptor(Type.getType("[Z"), Type.getType(String.class), Type.INT_TYPE),
+					false));
+			il.add(new FieldInsnNode(
+					PUTSTATIC,
+					context.thisClassType().getInternalName(),
+					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					"[Z"));
+		}
 
 		il.add(new InsnNode(RETURN));
 		il.add(end);

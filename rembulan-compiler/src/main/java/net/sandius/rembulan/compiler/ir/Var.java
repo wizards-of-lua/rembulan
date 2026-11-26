@@ -19,9 +19,33 @@ package net.sandius.rembulan.compiler.ir;
 public class Var extends AbstractVar {
 
 	private final int idx;
+	private final String name;  // may be null
 
 	public Var(int idx) {
+		this(idx, null);
+	}
+
+	public Var(int idx, String name) {
 		this.idx = idx;
+		this.name = name;
+	}
+
+	/**
+	 * Returns the index of this variable: variables declared later have higher indices.
+	 *
+	 * @return  the index
+	 */
+	public int idx() {
+		return idx;
+	}
+
+	/**
+	 * Returns the name of the Lua local variable this variable stands for, for debug info.
+	 *
+	 * @return  the name, or {@code null} if unknown
+	 */
+	public String name() {
+		return name;
 	}
 
 	@Override

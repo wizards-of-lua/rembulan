@@ -62,7 +62,14 @@ class IRTranslatorTransformer extends Transformer {
 
 	private int nextNestedFnIdx;
 
-	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id) {
+	/**
+	 * Code compiled with debug hooks: the local variables in scope, in the order of their
+	 * declaration (see {@link net.sandius.rembulan.compiler.ir.Line#inScope()}); otherwise
+	 * {@code null}.
+	 */
+	private final List<Var> scope;
+
+	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, boolean debugScopes) {
 		this.moduleBuilder = Objects.requireNonNull(moduleBuilder);
 		this.id = Objects.requireNonNull(id);
 
@@ -86,10 +93,52 @@ class IRTranslatorTransformer extends Transformer {
 		this.upvals = new ArrayList<>();
 
 		this.nextNestedFnIdx = 0;
+
+		if (debugScopes) {
+			final List<Var> sc = new ArrayList<>();
+			this.scope = sc;
+			insns.trackScope(new java.util.function.Supplier<List<Var>>() {
+				@Override
+				public List<Var> get() {
+					return sc;
+				}
+			});
+		}
+		else {
+			this.scope = null;
+		}
 	}
 
 	public IRTranslatorTransformer(ModuleBuilder moduleBuilder) {
-		this(moduleBuilder, FunctionId.root());
+		this(moduleBuilder, false);
+	}
+
+	/**
+	 * @param moduleBuilder  the module builder
+	 * @param debugScopes  whether the lines carry the local variables in scope, for code compiled
+	 *                     with debug hooks
+	 */
+	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, boolean debugScopes) {
+		this(moduleBuilder, FunctionId.root(), debugScopes);
+	}
+
+	/** The size of the scope, to end the scope of the locals declared after it. */
+	private int scopeMark() {
+		return scope != null ? scope.size() : 0;
+	}
+
+	/** Ends the scope of the locals declared since {@code mark}. */
+	private void endScope(int mark) {
+		if (scope != null && scope.size() > mark) {
+			scope.subList(mark, scope.size()).clear();
+		}
+	}
+
+	/** Starts the scope of the local {@code v}. */
+	private void declare(Var v) {
+		if (scope != null) {
+			scope.add(v);
+		}
 	}
 
 	private IRFunc result() {
@@ -136,7 +185,7 @@ class IRTranslatorTransformer extends Transformer {
 			return w;
 		}
 		else {
-			w = provider.newVar();
+			w = provider.newVar(v.name().value());
 			vars.put(v, w);
 			return w;
 		}
@@ -486,7 +535,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b) {
-		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx));
+		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), scope != null);
 		visitor.addParamsAndUpvals(fi);
 		visitor.mainBlock(b);
 		IRFunc result = visitor.result();
@@ -602,12 +651,42 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private void nestedBlock(Block b) {
+		int mark = scopeMark();
+		blockStatements(b, mark, true);
+		endScope(mark);
+	}
+
+	/**
+	 * Translates the statements of a block. If {@code localsEndBeforeTrailingLabels}, the locals
+	 * declared since {@code mark} go out of scope after the block's last statement that is not a
+	 * label or goto, as in {@code LabelResolutionTransformer}: a goto may jump to a label at the
+	 * end of a block past a local, which is then not in scope at that label.
+	 */
+	private void blockStatements(Block b, int mark, boolean localsEndBeforeTrailingLabels) {
+		Statement localScopeEnd = null;
+		if (localsEndBeforeTrailingLabels) {
+			for (BodyStatement bs : b.statements()) {
+				if (!(bs instanceof LabelStatement || bs instanceof GotoStatement)) {
+					localScopeEnd = bs;
+				}
+			}
+		}
 		for (BodyStatement bs : b.statements()) {
 			bs.accept(this);
+			insns.keepScope();
+			if (bs == localScopeEnd) {
+				endScope(mark);
+			}
 		}
 		if (b.returnStatement() != null) {
 			b.returnStatement().accept(this);
 		}
+	}
+
+	@Override
+	public BodyStatement transform(DoStatement node) {
+		nestedBlock(node.block());
+		return node;
 	}
 
 	private void mainBlock(Block b) {
@@ -621,6 +700,7 @@ class IRTranslatorTransformer extends Transformer {
 		for (Variable v : fi.params()) {
 			Var w = var(v);
 			params.add(w);
+			declare(w);
 		}
 
 		vararg = fi.isVararg();
@@ -663,6 +743,7 @@ class IRTranslatorTransformer extends Transformer {
 		else {
 			VList args = vlist(node.exprs());
 			insns.atLine(node.line());
+			insns.keepScope();
 			insns.add(new Ret(args));
 		}
 
@@ -746,8 +827,10 @@ class IRTranslatorTransformer extends Transformer {
 		Iterator<Val> it = ts.iterator();
 
 		int i = 0;
+		List<Var> declared = new ArrayList<>();
 		for (Variable w : TranslationUtils.varMapping(node).vars()) {
 			Var v = var(w);
+			declared.add(v);
 
 			final Val src;
 			if (it.hasNext()) {
@@ -764,6 +847,9 @@ class IRTranslatorTransformer extends Transformer {
 			}
 
 			insns.add(new VarInit(v, src));
+		}
+		for (Var v : declared) {
+			declare(v);
 		}
 
 		endStatement();
@@ -868,10 +954,10 @@ class IRTranslatorTransformer extends Transformer {
 		Val t_var1 = provider.newVal();
 		insns.add(new BinOp(BinOp.Op.SUB, t_var1, t_var0, t_step));
 
-		Var v_var = var(new Variable(node.name()));  // FIXME
+		Var v_var = provider.newVar();  // the hidden loop counter
 		insns.add(new VarInit(v_var, t_var1));
 
-		insns.add(l_top);
+		insns.addLoopHead(l_top);
 
 		Val t_var2 = provider.newVal();
 		insns.add(new VarLoad(t_var2, v_var));
@@ -888,9 +974,12 @@ class IRTranslatorTransformer extends Transformer {
 		Var v_v = var(vm.get());
 		insns.add(new VarInit(v_v, t_var3));
 
+		int mark = scopeMark();
+		declare(v_v);
 		breakLabels.push(l_done);
 		nestedBlock(node.block());
 		breakLabels.pop();
+		endScope(mark);
 
 		insns.add(new Jmp(l_top));
 
@@ -967,7 +1056,7 @@ class IRTranslatorTransformer extends Transformer {
 			insns.add(new VarInit(v_var, t_var0));
 		}
 
-		insns.add(l_top);
+		insns.addLoopHead(l_top);
 
 		Val t_var1 = provider.newVal();
 		insns.add(new VarLoad(t_var1, v_var));
@@ -992,9 +1081,14 @@ class IRTranslatorTransformer extends Transformer {
 
 		insns.add(new VarStore(v_var, t_v1));
 
+		int mark = scopeMark();
+		for (int i = 0; i < node.names().size(); i++) {
+			declare(var(vm.get(i)));
+		}
 		breakLabels.push(l_done);
 		nestedBlock(node.block());
 		breakLabels.pop();
+		endScope(mark);
 
 		insns.add(new Jmp(l_top));
 
@@ -1012,7 +1106,7 @@ class IRTranslatorTransformer extends Transformer {
 		insns.atLine(node.line());
 		// TODO: any more lines to insert?
 
-		insns.add(l_test);
+		insns.addLoopHead(l_test);
 		node.condition().accept(this);
 		Val c = popVal();
 		insns.addBranch(new Branch.Condition.Bool(c, false), l_done);
@@ -1037,14 +1131,17 @@ class IRTranslatorTransformer extends Transformer {
 		insns.atLine(node.line());
 		// TODO: any more lines to insert?
 
-		insns.add(l_body);
+		insns.addLoopHead(l_body);
+		int mark = scopeMark();
 		breakLabels.push(l_done);
-		nestedBlock(node.block());
+		// the condition sees the locals of the block
+		blockStatements(node.block(), mark, false);
 		breakLabels.pop();
 
 		node.condition().accept(this);
 		Val c = popVal();
 		insns.addBranch(new Branch.Condition.Bool(c, true), l_done);
+		endScope(mark);
 
 		insns.add(new Jmp(l_body));
 

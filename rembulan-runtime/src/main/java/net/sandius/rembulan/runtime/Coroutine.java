@@ -45,6 +45,17 @@ public final class Coroutine {
 	private Cons<ResumeInfo> callStack;
 	private Status status;
 
+	/**
+	 * The number of functions compiled with debug hooks that run in this coroutine (see
+	 * {@link ExecutionContext#callHook()}); only the thread that runs the coroutine uses it.
+	 */
+	int debugDepth;
+
+	/** The paused call stack, the innermost frame first, for {@link DebugFrame}. */
+	Cons<ResumeInfo> pausedCallStack() {
+		return callStack;
+	}
+
 	Coroutine(Object body) {
 		this.callStack = new Cons<>(new ResumeInfo(BootstrapResumable.INSTANCE, body));
 		this.status = Status.SUSPENDED;

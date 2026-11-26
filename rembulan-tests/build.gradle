@@ -52,4 +52,8 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
   // for Constants_VersionTest: the version the console reports is the build's
   systemProperty 'rembulan.version', project.version
+  // ./gradlew test -PdebugHooks: the fragment tests run code compiled with debug hooks
+  if (project.hasProperty('debugHooks')) {
+    systemProperty 'rembulan.test.debugHooks', 'true'
+  }
 }

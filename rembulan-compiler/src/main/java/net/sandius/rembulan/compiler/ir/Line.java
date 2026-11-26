@@ -16,18 +16,57 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
 import net.sandius.rembulan.util.Check;
 
+/**
+ * The start of the code of a source line.
+ *
+ * <p>In code compiled with debug hooks, a line may call the line hook ({@link #hook()}: at the
+ * start of a new line and at the head of a loop, not at every basic block), and it uses the
+ * local variables in scope ({@link #inScope()}), so that they keep their value until the end of
+ * their scope and a debugger can show them. That use emits no code.</p>
+ */
 public class Line extends BodyNode {
 
 	private final int lineNumber;
+	private final List<Var> inScope;
+	private final boolean hook;
+
+	public Line(int lineNumber, List<Var> inScope, boolean hook) {
+		this.lineNumber = Check.positive(lineNumber);
+		this.inScope = Objects.requireNonNull(inScope);
+		this.hook = hook;
+	}
 
 	public Line(int lineNumber) {
-		this.lineNumber = Check.positive(lineNumber);
+		this(lineNumber, Collections.<Var>emptyList(), false);
 	}
 
 	public int lineNumber() {
 		return lineNumber;
+	}
+
+	/**
+	 * Returns the local variables in scope at the start of this line, in the order of their
+	 * declaration; empty unless compiled with debug hooks.
+	 *
+	 * @return  the local variables in scope
+	 */
+	public List<Var> inScope() {
+		return inScope;
+	}
+
+	/**
+	 * Returns whether code compiled with debug hooks calls the line hook here.
+	 *
+	 * @return  {@code true} at the start of a new line or at a loop head
+	 */
+	public boolean hook() {
+		return hook;
 	}
 
 	@Override

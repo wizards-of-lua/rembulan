@@ -1,0 +1,421 @@
+package net.sandius.rembulan.compiler;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.After;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import net.sandius.rembulan.StateContext;
+import net.sandius.rembulan.Table;
+import net.sandius.rembulan.Variable;
+import net.sandius.rembulan.env.RuntimeEnvironments;
+import net.sandius.rembulan.exec.CallPausedException;
+import net.sandius.rembulan.exec.Continuation;
+import net.sandius.rembulan.exec.DirectCallExecutor;
+import net.sandius.rembulan.impl.StateContexts;
+import net.sandius.rembulan.lib.StandardLibrary;
+import net.sandius.rembulan.runtime.DebugFrame;
+import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.LuaFunction;
+import net.sandius.rembulan.runtime.SchedulingContext;
+import net.sandius.rembulan.testenv.TestBase;
+
+/**
+ * Code compiled with debug hooks: it stops at a breakpoint line, shows its call stack with lines
+ * and local variables (each to the end of its scope), steps into, over and out of calls, and
+ * goes on.
+ */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+public class DebugHooksTest extends TestBase {
+
+  enum Mode { RUN, INTO, OVER, OUT }
+
+  /** A debugger as a scheduling context: pauses at a breakpoint or after a step. */
+  static class TestDebugger implements SchedulingContext {
+    final Set<String> breakpoints = new HashSet<>();
+    /** The line hooks called: "chunk:line@depth". */
+    final List<String> hooks = new ArrayList<>();
+    Mode mode = Mode.RUN;
+    /** The depth of the last stop. */
+    int depth;
+    private boolean pauseRequested;
+
+    @Override
+    public void registerTicks(int ticks) {}
+
+    @Override
+    public void lineHook(String chunkName, int line, int depth) {
+      hooks.add(chunkName + ":" + line + "@" + depth);
+      boolean stop = breakpoints.contains(chunkName + ":" + line)
+          || mode == Mode.INTO
+          || mode == Mode.OVER && depth <= this.depth
+          || mode == Mode.OUT && depth < this.depth;
+      if (stop) {
+        pauseRequested = true;
+        this.depth = depth;
+        step(Mode.RUN);
+      }
+    }
+
+    void step(Mode mode) {
+      this.mode = mode;
+      DebugHooks.stepping = mode != Mode.RUN;
+    }
+
+    @Override
+    public boolean shouldPause() {
+      boolean result = pauseRequested;
+      pauseRequested = false;
+      return result;
+    }
+  }
+
+  private final List<String> chunks = new ArrayList<>();
+
+  @After
+  public void clearHooks() {
+    DebugHooks.stepping = false;
+    for (String c : chunks) {
+      DebugHooks.clearBreakpoints(c);
+    }
+  }
+
+  private StateContext state;
+  private TestDebugger debugger;
+  private DirectCallExecutor executor;
+
+  private LuaFunction compile(String chunkName, String program, CompilerSettings settings)
+      throws Exception {
+    chunks.add(chunkName);
+    state = StateContexts.newDefaultInstance();
+    Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
+    debugger = new TestDebugger();
+    executor = DirectCallExecutor.newExecutor(() -> debugger);
+    return CompilerChunkLoader.of(settings, "DebugHooksTest_" + chunkName.replace('.', '_'))
+        .loadTextChunk(new Variable(env), chunkName, program);
+  }
+
+  private LuaFunction compile(String chunkName, String program) throws Exception {
+    return compile(chunkName, program, CompilerSettings.defaultSettings().withDebugHooks(true));
+  }
+
+  private void breakAt(String chunkName, int line) {
+    debugger.breakpoints.add(chunkName + ":" + line);
+    DebugHooks.setBreakpoint(chunkName, line, true);
+  }
+
+  private Continuation runToPause(LuaFunction main) throws Exception {
+    try {
+      executor.call(state, main);
+    } catch (CallPausedException ex) {
+      return ex.getContinuation();
+    }
+    throw new AssertionError("didn't pause");
+  }
+
+  private Continuation resumeToPause(Continuation cont) throws Exception {
+    try {
+      executor.resume(cont);
+    } catch (CallPausedException ex) {
+      return ex.getContinuation();
+    }
+    throw new AssertionError("didn't pause");
+  }
+
+  private static String lines(List<DebugFrame> frames) {
+    StringBuilder sb = new StringBuilder();
+    for (DebugFrame f : frames) {
+      if (f.chunkName != null) {
+        sb.append(sb.length() > 0 ? " " : "").append(f.line);
+      }
+    }
+    return sb.toString();
+  }
+
+  private static final String ADD = String.join("\n", //
+      "local function add(a, b)", // 1
+      "  local s = a + b", //        2
+      "  return s * 1", //           3
+      "end", //                      4
+      "local total = 0", //          5
+      "for i = 1, 3 do", //          6
+      "  total = add(total, i)", //  7
+      "end", //                      8
+      "return total"); //            9
+
+  @Test
+  public void test_a_stop_at_a_breakpoint_show_the_stack_step_and_go_on() throws Exception {
+    LuaFunction main = compile("add.lua", ADD);
+    breakAt("add.lua", 3);
+
+    // runs to the breakpoint in add, in the first round of the loop
+    Continuation cont = runToPause(main);
+    List<DebugFrame> frames = DebugFrame.of(cont);
+    assertThat(frames.get(0).chunkName).isEqualTo("add.lua");
+    assertThat(frames.get(0).line).isEqualTo(3);
+    assertThat(frames.get(0).locals.get("s")).isEqualTo(1L);
+    assertThat(frames.get(1).line).isEqualTo(7);
+    assertThat(frames.get(1).locals.get("i")).isEqualTo(1L);
+    assertThat(debugger.depth).isEqualTo(2);
+
+    // one step: from line 3 back into the loop
+    debugger.breakpoints.clear();
+    DebugHooks.setBreakpoint("add.lua", 3, false);
+    debugger.step(Mode.INTO);
+    cont = resumeToPause(cont);
+    assertThat(DebugFrame.of(cont).get(0).line).isIn(6, 7);
+
+    // go on to the end: the result is right, and no hook was called after the step
+    int hooksSoFar = debugger.hooks.size();
+    Object[] result = executor.resume(cont);
+    assertThat(result).isEqualTo(new Object[] {6L});
+    assertThat(debugger.hooks.size()).isEqualTo(hooksSoFar);
+  }
+
+  @Test
+  public void test_b_without_debug_hooks_no_hook_is_called() throws Exception {
+    LuaFunction main = compile("plain.lua", ADD, CompilerSettings.defaultSettings());
+    breakAt("plain.lua", 3);
+    Object[] result = executor.call(state, main);
+    assertThat(result).isEqualTo(new Object[] {6L});
+    assertThat(debugger.hooks).isEmpty();
+  }
+
+  @Test
+  public void test_c_locals_keep_their_value_to_the_end_of_their_scope() throws Exception {
+    LuaFunction main = compile("scope.lua", String.join("\n", //
+        "local a = 1", //       1
+        "local b = a + 1", //   2
+        "local c = b + 1", //   3
+        "do", //                4
+        "  local d = c + 1", // 5
+        "end", //               6
+        "local e = 5", //       7
+        "return e")); //        8
+    breakAt("scope.lua", 7);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(7);
+    // a, b and c aren't used any more, d is out of scope, e not yet declared
+    assertThat(new ArrayList<>(f.locals.keySet())).containsExactly("a", "b", "c");
+    assertThat(f.locals.get("a")).isEqualTo(1L);
+    assertThat(f.locals.get("c")).isEqualTo(3L);
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {5L});
+  }
+
+  @Test
+  public void test_d_a_local_shadows_another_of_the_same_name() throws Exception {
+    LuaFunction main = compile("shadow.lua", String.join("\n", //
+        "local x = 1", //       1
+        "do", //                2
+        "  local x = 2", //     3
+        "  local y = x", //     4
+        "end", //               5
+        "return x")); //        6
+    breakAt("shadow.lua", 4);
+    breakAt("shadow.lua", 6);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(4);
+    assertThat(f.locals.get("x")).isEqualTo(2L);
+    cont = resumeToPause(cont);
+    f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(6);
+    assertThat(f.locals.get("x")).isEqualTo(1L);
+    assertThat(f.locals).doesNotContainKey("y");
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {1L});
+  }
+
+  private static final String CALLS = String.join("\n", //
+      "local function inner(x)", //  1
+      "  local y = x * 2", //        2
+      "  return y", //               3
+      "end", //                      4
+      "local function outer(x)", //  5
+      "  local r = inner(x)", //     6
+      "  return r + 1", //           7
+      "end", //                      8
+      "local v = outer(1)", //       9
+      "local w = v + 1", //          10
+      "return w"); //                11
+
+  @Test
+  public void test_e_step_over_into_and_out() throws Exception {
+    LuaFunction main = compile("calls.lua", CALLS);
+    breakAt("calls.lua", 6);
+    Continuation cont = runToPause(main);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("6 9");
+    DebugHooks.setBreakpoint("calls.lua", 6, false);
+    debugger.breakpoints.clear();
+
+    // over the call of inner
+    debugger.step(Mode.OVER);
+    cont = resumeToPause(cont);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("7 9");
+    assertThat(DebugFrame.of(cont).get(0).locals.get("r")).isEqualTo(2L);
+    // outer's upvalue inner; the main chunk's _ENV (the globals)
+    assertThat(DebugFrame.of(cont).get(0).upvalues.get("inner")).isInstanceOf(LuaFunction.class);
+    assertThat(DebugFrame.of(cont).get(1).upvalues.get("_ENV")).isInstanceOf(Table.class);
+
+    // out of outer: the next line of the main chunk
+    debugger.step(Mode.OUT);
+    cont = resumeToPause(cont);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("10");
+    assertThat(DebugFrame.of(cont).get(0).locals.get("v")).isEqualTo(3L);
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {4L});
+
+    // again, into inner and out of it
+    LuaFunction again = compile("calls2.lua", CALLS);
+    breakAt("calls2.lua", 6);
+    cont = runToPause(again);
+    debugger.breakpoints.clear();
+    DebugHooks.setBreakpoint("calls2.lua", 6, false);
+    debugger.step(Mode.INTO);
+    cont = resumeToPause(cont);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("2 6 9");
+    debugger.step(Mode.OUT);
+    cont = resumeToPause(cont);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("7 9");
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {4L});
+  }
+
+  @Test
+  public void test_f_an_error_caught_by_pcall_ends_the_functions_it_left() throws Exception {
+    LuaFunction main = compile("pcall.lua", String.join("\n", //
+        "local function bad() local t = nil; return t.x end", // 1
+        "local ok = pcall(bad)", //                              2
+        "local z = 1", //                                        3
+        "return ok, z")); //                                     4
+    debugger.step(Mode.INTO);
+    // step through all of it
+    Continuation cont = runToPause(main);
+    List<String> stops = new ArrayList<>();
+    while (true) {
+      stops.add(DebugFrame.of(cont).get(0).line + "@" + debugger.depth);
+      debugger.step(Mode.INTO);
+      try {
+        Object[] result = executor.resume(cont);
+        assertThat(result).isEqualTo(new Object[] {false, 1L});
+        break;
+      } catch (CallPausedException ex) {
+        cont = ex.getContinuation();
+      }
+    }
+    assertThat(stops).containsExactly("1@1", "2@1", "1@2", "3@1", "4@1");
+  }
+
+  @Test
+  public void test_g_the_depth_counts_the_resuming_coroutines() throws Exception {
+    LuaFunction main = compile("co.lua", String.join("\n", //
+        "local co = coroutine.create(function(a)", // 1
+        "  local b = coroutine.yield(a + 1)", //     2
+        "  return b", //                             3
+        "end)", //                                   4
+        "local _, r1 = coroutine.resume(co, 1)", //  5
+        "local _, r2 = coroutine.resume(co, 10)", // 6
+        "return r1, r2")); //                        7
+    debugger.step(Mode.INTO);
+    DebugHooks.stepping = true;
+    debugger.mode = Mode.RUN;  // calls the hooks, never stops
+    Object[] result = executor.call(state, main);
+    assertThat(result).isEqualTo(new Object[] {2L, 10L});
+    assertThat(debugger.hooks).containsExactly(
+        "co.lua:1@1", "co.lua:5@1", "co.lua:2@2", "co.lua:6@1", "co.lua:3@2", "co.lua:7@1");
+  }
+
+  @Test
+  public void test_h_a_line_calls_the_hook_once_and_a_loop_head_once_per_round() throws Exception {
+    LuaFunction main = compile("once.lua", String.join("\n", //
+        "local n = 0", //                                 1
+        "if n == 0 and n < 1 then n = n + 1 end", //      2
+        "while n < 3 do n = n + 1 end", //                3
+        "return n")); //                                  4
+    DebugHooks.stepping = true;
+    Object[] result = executor.call(state, main);
+    assertThat(result).isEqualTo(new Object[] {3L});
+    // line 3: the statement, then the loop head before each test of the condition
+    assertThat(debugger.hooks).containsExactly(
+        "once.lua:1@1", "once.lua:2@1", "once.lua:3@1", "once.lua:3@1", "once.lua:3@1",
+        "once.lua:3@1", "once.lua:4@1");
+  }
+
+  @Test
+  public void test_i_a_goto_to_the_end_of_a_block_passes_a_local() throws Exception {
+    LuaFunction main = compile("goto.lua", String.join("\n", //
+        "local n = 0", //                          1
+        "for i = 1, 3 do", //                      2
+        "  if i == 2 then goto continue end", //   3
+        "  local sq = i * i", //                   4
+        "  n = n + sq", //                         5
+        "  ::continue::", //                       6
+        "end", //                                  7
+        "return n")); //                           8
+    breakAt("goto.lua", 6);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(6);
+    // sq is out of scope at a label at the end of the block
+    assertThat(new ArrayList<>(f.locals.keySet())).containsExactly("n", "i");
+    DebugHooks.setBreakpoint("goto.lua", 6, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {10L});
+  }
+
+  @Test
+  public void test_j_repeat_until_sees_the_locals_of_its_block() throws Exception {
+    LuaFunction main = compile("repeat.lua", String.join("\n", //
+        "local n = 0", //          1
+        "repeat", //               2
+        "  local m = n + 1", //    3
+        "  n = m", //              4
+        "until m >= 3", //         5
+        "return n")); //           6
+    breakAt("repeat.lua", 5);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.locals.get("m")).isEqualTo(1L);
+    DebugHooks.setBreakpoint("repeat.lua", 5, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {3L});
+  }
+
+  @Test
+  public void test_k_a_large_function_split_into_segments() throws Exception {
+    StringBuilder program = new StringBuilder();
+    program.append("local t = 0\n");
+    for (int i = 1; i <= 40; i++) {
+      program.append("t = t + ").append(i).append("\n");
+    }
+    program.append("local u = t\n");  // line 42
+    program.append("return u\n");     // line 43
+    LuaFunction main = compile("large.lua", program.toString(),
+        CompilerSettings.defaultSettings().withDebugHooks(true).withNodeSizeLimit(20));
+    breakAt("large.lua", 30);
+    breakAt("large.lua", 43);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(30);
+    assertThat(f.locals.get("t")).isEqualTo(406L);  // 1 + ... + 28
+    cont = resumeToPause(cont);
+    f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(43);
+    assertThat(f.locals.get("u")).isEqualTo(820L);
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {820L});
+  }
+
+  @Test
+  public void test_l_a_breakpoint_set_before_the_chunk_is_compiled() throws Exception {
+    DebugHooks.setBreakpoint("early.lua", 3, true);
+    chunks.add("early.lua");
+    LuaFunction main = compile("early.lua", ADD);
+    debugger.breakpoints.add("early.lua:3");
+    Continuation cont = runToPause(main);
+    assertThat(lines(DebugFrame.of(cont))).isEqualTo("3 7");
+  }
+
+}

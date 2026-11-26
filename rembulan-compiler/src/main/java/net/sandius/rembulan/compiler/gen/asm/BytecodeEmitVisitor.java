@@ -71,6 +71,30 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	private final CachedConstants constants;
 
+	/** The line of the code emitted last, for the debug info of the resumption points. */
+	private int currentLine;
+	/** The IR node being emitted, for the debug info of the resumption points. */
+	private IRNode currentNode;
+
+	@Override
+	public void visit(BasicBlock block) {
+		// a pause at the start of the block (CPU accounting) is in the block's line
+		for (IRNode n : block.body()) {
+			if (n instanceof Line) {
+				currentLine = ((Line) n).lineNumber();
+				break;
+			}
+		}
+		visit(block.label());
+		for (IRNode n : block.body()) {
+			currentNode = n;
+			n.accept(this);
+		}
+		currentNode = block.end();
+		block.end().accept(this);
+		currentNode = null;
+	}
+
 	public BytecodeEmitVisitor(
 			ASMBytecodeEmitter context,
 			RunMethod runMethod,
@@ -221,11 +245,14 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			return l(this);
 		}
 
-		public InsnList save() {
-			int st = !isSub()
+		public int state() {
+			return !isSub()
 					? index + 1
 					: runMethod.resumptionStateIdx(segmentIdx, index + 1);
-			return saveState(st);
+		}
+
+		public InsnList save() {
+			return saveState(state());
 		}
 
 		public InsnList resume() {
@@ -242,7 +269,42 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		int idx = resumptionPoints.size();
 		ResumptionPoint rp = new ResumptionPoint(idx);
 		resumptionPoints.add(rp.label());
+		if (context.compilerSettings.debugHooks()) {
+			context.debugInfo().resumptionPoint(rp.state(), currentLine);
+			context.debugInfo().locals(rp.state(), liveLocals(currentNode));
+		}
 		return rp;
+	}
+
+	/**
+	 * The named local variables that hold a value at {@code node}, in the order of their
+	 * declaration, by the index of their register in the saved state
+	 * ({@code DefaultSavedState.registers()}: the varargs first, if any). In code compiled with
+	 * debug hooks, a local holds its value to the end of its scope (see {@link Line#inScope()}).
+	 * Empty for a node without liveness info (code added when a large function is split).
+	 */
+	private java.util.List<java.util.Map.Entry<String, Integer>> liveLocals(IRNode node) {
+		java.util.List<java.util.Map.Entry<String, Integer>> result = new java.util.ArrayList<>();
+		if (node == null || !context.liveness().has(node)) {
+			return result;
+		}
+		java.util.List<Var> vars = new java.util.ArrayList<>();
+		for (Var v : context.liveness().liveInVars(node)) {
+			if (v.name() != null) {
+				vars.add(v);
+			}
+		}
+		java.util.Collections.sort(vars, new java.util.Comparator<Var>() {
+			@Override
+			public int compare(Var a, Var b) {
+				return Integer.compare(a.idx(), b.idx());
+			}
+		});
+		int offset = context.isVararg() ? 1 : 0;
+		for (Var v : vars) {
+			result.add(new java.util.AbstractMap.SimpleImmutableEntry<>(v.name(), offset + slots.slotOf(v)));
+		}
+		return result;
 	}
 
 	public boolean isResumable() {
@@ -1063,9 +1125,43 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(Line node) {
+		currentLine = node.lineNumber();
 		LabelNode l = new LabelNode();
 		il.add(l);
 		il.add(new LineNumberNode(node.lineNumber(), l));
+
+		if (context.compilerSettings.debugHooks() && node.hook()) {
+			// a debugger may stop here: the hook, then a pause like the CPU accounting's; only
+			// while a debugger steps or the line has a breakpoint
+			ResumptionPoint rp = newResumptionPoint();
+			LabelNode hook = new LabelNode();
+			il.add(new FieldInsnNode(
+					GETSTATIC,
+					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					"stepping",
+					Type.BOOLEAN_TYPE.getDescriptor()));
+			il.add(new JumpInsnNode(IFNE, hook));
+			il.add(new FieldInsnNode(
+					GETSTATIC,
+					context.thisClassType().getInternalName(),
+					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					"[Z"));
+			il.add(ASMUtils.loadInt(node.lineNumber()));
+			il.add(new InsnNode(BALOAD));
+			il.add(new JumpInsnNode(IFEQ, rp.label()));
+			il.add(hook);
+			il.add(ASMUtils.frameSame());
+			il.add(rp.save());
+
+			il.add(loadExecutionContext());
+			il.add(new InsnNode(DUP));
+			il.add(new LdcInsnNode(context.sourceFile()));
+			il.add(ASMUtils.loadInt(node.lineNumber()));
+			il.add(ExecutionContextMethods.lineHook());
+			il.add(ExecutionContextMethods.checkCallYield());
+
+			il.add(rp.resume());
+		}
 	}
 
 }
