@@ -44,6 +44,8 @@
 package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.env.RuntimeEnvironment;
@@ -54,6 +56,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 
+import java.time.ZonedDateTime;
 import java.util.Objects;
 
 /**
@@ -130,8 +133,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.date</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction date(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction date(RuntimeEnvironment runtimeEnvironment) {
 		return new Date(runtimeEnvironment);
 	}
 
@@ -153,8 +155,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.difftime</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction difftime() {
+	public static LuaFunction difftime() {
 		return DIFFTIME;
 	}
 
@@ -357,7 +358,7 @@ public final class OsLib {
 	 * {@code year}, {@code month}, and {@code day}, and may have fields {@code hour}
 	 * (default is 12), {@code min} (default is 0), {@code sec} (default is 0), and {@code isdst}
 	 * (default is <b>nil</b>). Other fields are ignored. For a description of these fields,
-	 * see the {@link Date) <code>os.date</code>} function.</p>
+	 * see the {@link #date(RuntimeEnvironment) <code>os.date</code>} function.</p>
 	 *
 	 * <p>The values in these fields do not need to be inside their valid ranges. For instance,
 	 * if {@code sec} is -10, it means -10 seconds from the time specified by the other fields;
@@ -367,8 +368,8 @@ public final class OsLib {
 	 * <p>The returned value is a number, whose meaning depends on your system. In POSIX, Windows,
 	 * and some other systems, this number counts the number of seconds since some given start
 	 * time (the "epoch"). In other systems, the meaning is not specified, and the number returned
-	 * by {@code time} can be used only as an argument to {@link Date) <code>os.date</code>}
-	 * and {@link DiffTime) <code>os.difftime</code>}.</p>
+	 * by {@code time} can be used only as an argument to {@link #date(RuntimeEnvironment) <code>os.date</code>}
+	 * and {@link #difftime() <code>os.difftime</code>}.</p>
 	 * </blockquote>
 	 *
 	 * @param runtimeEnvironment  the runtime environment, must not be {@code null}
@@ -379,8 +380,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.time</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction time(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction time(RuntimeEnvironment runtimeEnvironment) {
 		return new Time(runtimeEnvironment);
 	}
 
@@ -484,21 +484,106 @@ public final class OsLib {
 
 	}
 
-	static class Date extends UnimplementedFunction {
-		// TODO
-		Date(RuntimeEnvironment runtimeEnvironment) {
-			super("os.date");
-			Objects.requireNonNull(runtimeEnvironment);
+	static class Date extends AbstractLibFunction {
+
+		private static final ByteString DEFAULT_FORMAT = ByteString.constOf("%c");
+
+		private final RuntimeEnvironment environment;
+
+		Date(RuntimeEnvironment environment) {
+			this.environment = Objects.requireNonNull(environment);
 		}
+
+		@Override
+		protected String name() {
+			return "date";
+		}
+
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			ByteString format = args.nextOptionalString(DEFAULT_FORMAT);
+			java.time.Clock clock = environment.wallClock();
+			long time = args.hasNext() && args.peek() != null
+					? args.nextInteger()
+					: clock.instant().getEpochSecond();
+
+			// one char per byte, so that the bytes around the conversions stay as they are
+			String raw = format.toRawString();
+			boolean utc = raw.startsWith("!");
+			int start = utc ? 1 : 0;
+
+			OsDate.Tm tm;
+			try {
+				tm = OsDate.toTm(time, clock.getZone(), utc);
+			}
+			catch (IllegalArgumentException ex) {
+				throw new LuaRuntimeException(ex.getMessage());
+			}
+
+			// as C's strcmp: "*t" up to a zero byte
+			if (raw.startsWith("*t", start) && (raw.length() == start + 2 || raw.charAt(start + 2) == '\0')) {
+				Table result = context.newTable(0, 9);
+				setAllFields(result, tm);
+				context.getReturnBuffer().setTo(result);
+				return;
+			}
+
+			StringBuilder out = new StringBuilder(raw.length() + 16);
+			int i = start;
+			while (i < raw.length()) {
+				char c = raw.charAt(i);
+				if (c != '%') {
+					out.append(c);
+					i++;
+				}
+				else {
+					int end = OsDate.conversionEnd(raw, i + 1);
+					if (end < 0) {
+						// as Lua, the rest of the format (up to a zero byte: a C string)
+						int nul = raw.indexOf('\0', i + 1);
+						ByteString rest = format.substring(i + 1, nul < 0 ? raw.length() : nul);
+						throw new BadArgumentException(1, name(), "invalid conversion specifier '%" + rest + "'");
+					}
+					OsDate.appendConversion(out, raw.charAt(end - 1), tm);
+					i = end;
+				}
+			}
+			context.getReturnBuffer().setTo(ByteString.fromRaw(out.toString()));
+		}
+
 	}
 
-	static class DiffTime extends UnimplementedFunction {
-		// TODO
-		public DiffTime() {
-			super("os.difftime");
-		}
+	/**
+	 * Sets the fields of {@code table} to the broken-down time {@code tm}, as Lua's
+	 * {@code setallfields}.
+	 */
+	static void setAllFields(Table table, OsDate.Tm tm) {
+		table.rawset("sec", (long) tm.sec());
+		table.rawset("min", (long) tm.min());
+		table.rawset("hour", (long) tm.hour());
+		table.rawset("day", (long) tm.day());
+		table.rawset("month", (long) tm.month());
+		table.rawset("year", (long) tm.year());
+		table.rawset("wday", (long) tm.wday() + 1);
+		table.rawset("yday", (long) tm.yday());
+		table.rawset("isdst", tm.isDst());
 	}
 
+	static class DiffTime extends AbstractLibFunction {
+
+		@Override
+		protected String name() {
+			return "difftime";
+		}
+
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			long t2 = args.nextInteger();
+			long t1 = args.nextInteger();
+			context.getReturnBuffer().setTo((double) t2 - (double) t1);
+		}
+
+	}
 	static class Execute extends UnimplementedFunction {
 		// TODO
 		public Execute(RuntimeEnvironment runtimeEnvironment) {
@@ -561,14 +646,73 @@ public final class OsLib {
 		}
 	}
 
-	static class Time extends UnimplementedFunction {
-		// TODO
-		public Time(RuntimeEnvironment runtimeEnvironment) {
-			super("os.time");
-			Objects.requireNonNull(runtimeEnvironment);
-		}
-	}
+	static class Time extends AbstractLibFunction {
 
+		private final RuntimeEnvironment environment;
+
+		public Time(RuntimeEnvironment environment) {
+			this.environment = Objects.requireNonNull(environment);
+		}
+
+		@Override
+		protected String name() {
+			return "time";
+		}
+
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			java.time.Clock clock = environment.wallClock();
+			if (!args.hasNext() || args.peek() == null) {
+				context.getReturnBuffer().setTo(clock.instant().getEpochSecond());
+				return;
+			}
+
+			Table table = args.nextTable();
+			// in Lua's order: a missing or bad field is reported in this order too
+			long sec = field(table, "sec", 0);
+			long min = field(table, "min", 0);
+			long hour = field(table, "hour", 12);
+			long day = field(table, "day", -1);
+			long month = field(table, "month", -1);
+			long year = field(table, "year", -1);
+			Object isDstValue = table.rawget("isdst");
+			Boolean isDst = isDstValue == null ? null : Conversions.booleanValueOf(isDstValue);
+
+			ZonedDateTime result;
+			try {
+				result = OsDate.mktime(year, month, day, hour, min, sec, isDst, clock.getZone());
+			}
+			catch (IllegalArgumentException ex) {
+				throw new LuaRuntimeException(ex.getMessage());
+			}
+			// as Lua 5.3.3 and later: the fields get the normalised values
+			setAllFields(table, new OsDate.Tm(result, false));
+			context.getReturnBuffer().setTo(result.toEpochSecond());
+		}
+
+		/**
+		 * The integer value of the field {@code key} of {@code table}, as Lua's {@code getfield};
+		 * {@code defaultValue} -1 means the field is required.
+		 */
+		private static long field(Table table, String key, long defaultValue) {
+			Object value = table.rawget(key);
+			Long result = Conversions.integerValueOf(value);
+			if (result == null) {
+				if (value != null) {
+					throw new LuaRuntimeException("field '" + key + "' is not an integer");
+				}
+				if (defaultValue < 0) {
+					throw new LuaRuntimeException("field '" + key + "' missing in date table");
+				}
+				return defaultValue;
+			}
+			if (result < -OsDate.MAX_DATE_FIELD || result > OsDate.MAX_DATE_FIELD) {
+				throw new LuaRuntimeException("field '" + key + "' is out-of-bound");
+			}
+			return result;
+		}
+
+	}
 	static class TmpName extends UnimplementedFunction {
 		// TODO
 		public TmpName(RuntimeEnvironment runtimeEnvironment) {

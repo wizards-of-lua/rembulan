@@ -19,6 +19,7 @@ package net.sandius.rembulan.env;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileSystem;
+import java.time.Clock;
 
 /**
  * The runtime environment used by functions in the standard library.
@@ -75,6 +76,19 @@ public interface RuntimeEnvironment {
 	 *                                        runtime environment
 	 */
 	double getCpuTime();
+
+	/**
+	 * Returns the wall clock of {@code os.time} and {@code os.date}: its instant is the
+	 * current time, its zone the local time zone.
+	 *
+	 * <p>The default implementation returns {@link Clock#systemDefaultZone()}: the system
+	 * clock in the JVM's default time zone.</p>
+	 *
+	 * @return  the wall clock, not {@code null}
+	 */
+	default Clock wallClock() {
+		return Clock.systemDefaultZone();
+	}
 
 	/**
 	 * Returns the factory for the temporary files of {@code io.tmpfile}, or {@code null} if
