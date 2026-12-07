@@ -16,6 +16,9 @@
 
 package net.sandius.rembulan.runtime;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.sandius.rembulan.Ordering;
 import net.sandius.rembulan.util.Cons;
 
@@ -54,6 +57,27 @@ public final class Coroutine {
 	/** The paused call stack, the innermost frame first, for {@link DebugFrame}. */
 	Cons<ResumeInfo> pausedCallStack() {
 		return callStack;
+	}
+
+	/**
+	 * Replaces a frame of the paused call stack (a debugger changed a local variable).
+	 *
+	 * @return  {@code false} if {@code frame} isn't on the stack
+	 */
+	boolean replacePausedFrame(ResumeInfo frame, ResumeInfo replacement) {
+		List<ResumeInfo> above = new ArrayList<>();
+		for (Cons<ResumeInfo> cs = callStack; cs != null; cs = cs.cdr) {
+			if (cs.car == frame) {
+				Cons<ResumeInfo> result = new Cons<>(replacement, cs.cdr);
+				for (int i = above.size() - 1; i >= 0; i--) {
+					result = new Cons<>(above.get(i), result);
+				}
+				callStack = result;
+				return true;
+			}
+			above.add(cs.car);
+		}
+		return false;
 	}
 
 	Coroutine(Object body) {

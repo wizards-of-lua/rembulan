@@ -54,7 +54,15 @@ class TyperVisitor extends CodeVisitor {
 	private boolean changed;
 	private VarState currentVarState;
 
+	/** Whether a value loaded from a local variable is {@link LuaTypes#DYNAMIC} (debug hooks). */
+	private final boolean untypedLocals;
+
 	public TyperVisitor() {
+		this(false);
+	}
+
+	public TyperVisitor(boolean untypedLocals) {
+		this.untypedLocals = untypedLocals;
 		this.valTypes = new HashMap<>();
 		this.phiValTypes = new HashMap<>();
 		this.multiValTypes = new HashMap<>();
@@ -487,7 +495,7 @@ class TyperVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(VarLoad node) {
-		Type t = currentVarState().load(node.var());
+		Type t = untypedLocals ? LuaTypes.DYNAMIC : currentVarState().load(node.var());
 		assign(node.dest(), t);
 	}
 

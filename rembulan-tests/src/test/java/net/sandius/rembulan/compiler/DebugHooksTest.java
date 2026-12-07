@@ -10,6 +10,7 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -416,6 +417,99 @@ public class DebugHooksTest extends TestBase {
     debugger.breakpoints.add("early.lua:3");
     Continuation cont = runToPause(main);
     assertThat(lines(DebugFrame.of(cont))).isEqualTo("3 7");
+  }
+
+
+  @Test
+  public void test_m_a_debugger_sets_locals_of_any_type() throws Exception {
+    String code = String.join("\n", //
+        "local a = 1", //
+        "local b = 'x'", //
+        "return a + 1, b .. 'y'");
+    LuaFunction main = compile("setlocal.lua", code);
+    breakAt("setlocal.lua", 3);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    // a constant that the compiler would otherwise fold into a + 1 = 2
+    assertThat(f.setLocal("a", 10L)).isTrue();
+    assertThat(f.setLocal("b", ByteString.of("z"))).isTrue();
+    assertThat(f.setLocal("nope", 1L)).isFalse();
+    assertThat(f.locals.get("a")).isEqualTo(10L);
+    // a second change of the same frame, to another type
+    assertThat(f.setLocal("a", 41.5)).isTrue();
+    assertThat(DebugFrame.of(cont).get(0).locals.get("a")).isEqualTo(41.5);
+    Object[] result = executor.resume(cont);
+    assertThat(result[0]).isEqualTo(42.5);
+    assertThat(String.valueOf(result[1])).isEqualTo("zy");
+  }
+
+  @Test
+  public void test_n_a_loop_variable_and_a_local_shared_by_a_closure() throws Exception {
+    String code = String.join("\n", //
+        "local n = 1", //
+        "local function get() return n end", //
+        "local s = 0", //
+        "for i = 1, 3 do", //
+        "  s = s + i", //
+        "end", //
+        "return s, get()");
+    LuaFunction main = compile("setloop.lua", code);
+    breakAt("setloop.lua", 5);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.locals.get("i")).isEqualTo(1L);
+    // a float where the loop counts in integers; the loop itself goes on as before
+    assertThat(f.setLocal("i", 0.5)).isTrue();
+    assertThat(f.setLocal("n", 7L)).isTrue();
+    assertThat(f.getLocal("n")).isEqualTo(7L);
+    assertThat(f.getLocal("i")).isEqualTo(0.5);
+    DebugHooks.setBreakpoint("setloop.lua", 5, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {5.5, 7L});
+  }
+
+  @Test
+  public void test_o_a_debugger_sets_an_upvalue() throws Exception {
+    String code = String.join("\n", //
+        "local n = 1", //
+        "local function get()", //
+        "  return n", //
+        "end", //
+        "return get(), n");
+    LuaFunction main = compile("setup.lua", code);
+    breakAt("setup.lua", 3);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.upvalues.get("n")).isEqualTo(1L);
+    assertThat(f.setUpvalue("n", 5L)).isTrue();
+    assertThat(f.setUpvalue("nope", 5L)).isFalse();
+    assertThat(f.upvalues.get("n")).isEqualTo(5L);
+    assertThat(f.getUpvalue("n")).isEqualTo(5L);
+    // the caller's local n is the same variable: seen live
+    assertThat(DebugFrame.of(cont).get(1).getLocal("n")).isEqualTo(5L);
+    assertThat(DebugFrame.of(cont).get(1).locals.get("n")).isEqualTo(5L);
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {5L, 5L});
+  }
+
+
+  @Test
+  public void test_p_a_debugger_sets_a_local_of_a_caller() throws Exception {
+    String code = String.join("\n", //
+        "local function f()", //
+        "  return 1", //
+        "end", //
+        "local a = 10", //
+        "local b = f()", //
+        "return a + b");
+    LuaFunction main = compile("setcaller.lua", code);
+    breakAt("setcaller.lua", 2);
+    Continuation cont = runToPause(main);
+    List<DebugFrame> frames = DebugFrame.of(cont);
+    assertThat(frames.get(1).locals.get("a")).isEqualTo(10L);
+    assertThat(frames.get(1).setLocal("a", 20L)).isTrue();
+    assertThat(DebugFrame.of(cont).get(1).locals.get("a")).isEqualTo(20L);
+    assertThat(DebugFrame.of(cont).get(0).line).isEqualTo(2);
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {21L});
   }
 
 }

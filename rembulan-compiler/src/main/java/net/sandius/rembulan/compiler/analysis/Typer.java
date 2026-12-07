@@ -207,7 +207,17 @@ public class Typer {
 
 
 	public static TypeInfo analyseTypes(IRFunc fn) {
-		TyperVisitor visitor = new TyperVisitor();
+		return analyseTypes(fn, false);
+	}
+
+	/**
+	 * @param fn  the function
+	 * @param untypedLocals  whether a value loaded from a local variable has no static type, as in
+	 *                       code compiled with debug hooks: a debugger may set the variable to any
+	 *                       value while the code is paused
+	 */
+	public static TypeInfo analyseTypes(IRFunc fn, boolean untypedLocals) {
+		TyperVisitor visitor = new TyperVisitor(untypedLocals);
 		visitor.visit(fn);
 		return visitor.valTypes();
 	}

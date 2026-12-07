@@ -135,12 +135,17 @@ public class LuaCompiler {
 			// the analyses see only reachable blocks: prune the others before the passes visit them
 			fn = CodeSimplifier.pruneUnreachableCode(fn);
 
-			TypeInfo typeInfo = Typer.analyseTypes(fn);
+			// with debug hooks, a debugger may set a local to any value while the code is paused:
+			// nothing may count on a local's type or value
+			boolean debug = settings.debugHooks();
+			TypeInfo typeInfo = Typer.analyseTypes(fn, debug);
 
 			fn = CPUAccounter.collectCPUAccounting(fn);
-			fn = BranchInliner.inlineBranches(fn, typeInfo);
+			if (!debug) {
+				fn = BranchInliner.inlineBranches(fn, typeInfo);
+			}
 
-			if (settings.constFolding()) {
+			if (settings.constFolding() && !debug) {
 				fn = ConstFolder.replaceConstOperations(fn, typeInfo);
 				LivenessInfo liveness = LivenessAnalyser.computeLiveness(fn);
 				fn = DeadCodePruner.pruneDeadCode(fn, typeInfo, liveness);
@@ -175,7 +180,7 @@ public class LuaCompiler {
 		fn = optimise(fn);
 
 		SlotAllocInfo slots = SlotAllocator.allocateSlots(fn);
-		TypeInfo types = Typer.analyseTypes(fn);
+		TypeInfo types = Typer.analyseTypes(fn, settings.debugHooks());
 		DependencyInfo deps = DependencyAnalyser.analyse(fn);
 
 		return new ProcessedFunc(fn, slots, types, deps);

@@ -15,7 +15,9 @@ import net.sandius.rembulan.util.Cons;
 
 /**
  * A frame of a paused Lua call, for a debugger: the function, and, if it was compiled with debug
- * hooks, its chunk, the line it stopped at and the values of its local variables there.
+ * hooks, its chunk, the line it stopped at and the values of its local variables there. While the
+ * call is paused, a debugger can set its locals and upvalues ({@link #setLocal},
+ * {@link #setUpvalue}); the call goes on with the new values.
  */
 public final class DebugFrame {
 
@@ -33,12 +35,147 @@ public final class DebugFrame {
 	 */
 	public final Map<String, Object> upvalues;
 
-	private DebugFrame(Object function, String chunkName, int line, Map<String, Object> locals) {
+	private final Map<String, Object> localValues;
+	private final Map<String, Object> upvalueValues;
+	/** The coroutine whose paused call stack holds this frame; null for a frame without one. */
+	private final Coroutine coroutine;
+	/** This frame on that stack (replaced when a local changes). */
+	private ResumeInfo resumeInfo;
+	private final Info info;
+
+	private DebugFrame(Object function, String chunkName, int line, Map<String, Object> locals,
+			Coroutine coroutine, ResumeInfo resumeInfo, Info info) {
 		this.function = function;
 		this.chunkName = chunkName;
 		this.line = line;
+		this.localValues = locals;
 		this.locals = Collections.unmodifiableMap(locals);
-		this.upvalues = Collections.unmodifiableMap(upvaluesOf(function));
+		this.upvalueValues = upvaluesOf(function);
+		this.upvalues = Collections.unmodifiableMap(upvalueValues);
+		this.coroutine = coroutine;
+		this.resumeInfo = resumeInfo;
+		this.info = info;
+	}
+
+	/**
+	 * Returns the value of a local variable of this frame now: unlike {@link #locals}, it sees the
+	 * changes that closures sharing the local made since.
+	 *
+	 * @param name  the name of the local
+	 * @return  its value, or {@code null} if the frame has no such local
+	 */
+	public Object getLocal(String name) {
+		Variable v = sharedLocal(name);
+		return v != null ? v.get() : localValues.get(name);
+	}
+
+	/**
+	 * Returns the value of an upvalue of this frame's function now: unlike {@link #upvalues}, it
+	 * sees the changes made since.
+	 *
+	 * @param name  the name of the upvalue
+	 * @return  its value, or {@code null} if the function has no such upvalue
+	 */
+	public Object getUpvalue(String name) {
+		Variable v = upvalueVariable(name);
+		return v != null ? v.get() : null;
+	}
+
+	/** The register of the local that {@link #locals} shows under this name, or {@code null}. */
+	private Integer register(DefaultSavedState state, String name) {
+		List<Map.Entry<String, Integer>> registers = info.locals.get(state.resumptionPoint());
+		Integer register = null;
+		if (registers != null) {
+			for (Map.Entry<String, Integer> e : registers) {
+				if (e.getKey().equals(name)) {
+					register = e.getValue(); // the last one: it shadows the others
+				}
+			}
+		}
+		return register;
+	}
+
+	/** The local of this name if closures share it (its {@link Variable}), else {@code null}. */
+	private Variable sharedLocal(String name) {
+		if (info == null || !(resumeInfo.savedState instanceof DefaultSavedState)) {
+			return null;
+		}
+		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
+		Integer register = register(state, name);
+		Object[] regs = state.registers();
+		if (register == null || regs == null || register >= regs.length) {
+			return null;
+		}
+		return regs[register] instanceof Variable ? (Variable) regs[register] : null;
+	}
+
+	private Variable upvalueVariable(String name) {
+		for (Field f : UPVALUE_FIELDS.get(function.getClass())) {
+			if (f.getName().equals(name)) {
+				try {
+					Object v = f.get(function);
+					return v instanceof Variable ? (Variable) v : null;
+				}
+				catch (IllegalAccessException ex) {
+					return null;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Sets a local variable of this frame: the one {@link #locals} shows under this name. Only
+	 * while the call is paused; code compiled with debug hooks counts on no local's type, so any
+	 * value is fine.
+	 *
+	 * @param name  the name of the local
+	 * @param value  its new value
+	 * @return  {@code false} if the frame has no such local
+	 */
+	public boolean setLocal(String name, Object value) {
+		if (info == null || coroutine == null
+				|| !(resumeInfo.savedState instanceof DefaultSavedState)) {
+			return false;
+		}
+		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
+		Integer register = register(state, name);
+		Object[] regs = state.registers(); // a copy
+		if (register == null || regs == null || register >= regs.length) {
+			return false;
+		}
+		if (regs[register] instanceof Variable) {
+			// a local that closures share
+			((Variable) regs[register]).set(value);
+		}
+		else {
+			regs[register] = value;
+			ResumeInfo replacement = new ResumeInfo(resumeInfo.resumable,
+					new DefaultSavedState(state.resumptionPoint(), regs));
+			if (!coroutine.replacePausedFrame(resumeInfo, replacement)) {
+				return false;
+			}
+			resumeInfo = replacement;
+		}
+		localValues.put(name, value);
+		return true;
+	}
+
+	/**
+	 * Sets an upvalue of this frame's function: for every closure that shares it.
+	 *
+	 * @param name  the name of the upvalue
+	 * @param value  its new value
+	 * @return  {@code false} if the function has no such upvalue
+	 */
+	public boolean setUpvalue(String name, Object value) {
+		Variable v = upvalueVariable(name);
+		if (v == null) {
+			return false;
+		}
+		v.set(value);
+		upvalueValues.put(name, value);
+		return true;
 	}
 
 	/**
@@ -96,17 +233,18 @@ public final class DebugFrame {
 		List<DebugFrame> result = new ArrayList<>();
 		for (Cons<Coroutine> cs = Call.coroutinesOf(continuation); cs != null; cs = cs.cdr) {
 			for (Cons<ResumeInfo> fs = cs.car.pausedCallStack(); fs != null; fs = fs.cdr) {
-				result.add(frameOf(fs.car));
+				result.add(frameOf(cs.car, fs.car));
 			}
 		}
 		return result;
 	}
 
-	private static DebugFrame frameOf(ResumeInfo ri) {
+	private static DebugFrame frameOf(Coroutine coroutine, ResumeInfo ri) {
 		Object fn = ri.resumable;
 		Info info = INFO.get(fn.getClass());
 		if (info == null || !(ri.savedState instanceof DefaultSavedState)) {
-			return new DebugFrame(fn, info != null ? info.chunkName : null, 0, new HashMap<>());
+			return new DebugFrame(fn, info != null ? info.chunkName : null, 0, new LinkedHashMap<>(),
+					coroutine, ri, info);
 		}
 		DefaultSavedState state = (DefaultSavedState) ri.savedState;
 		Integer line = info.lines.get(state.resumptionPoint());
@@ -124,7 +262,8 @@ public final class DebugFrame {
 				locals.put(e.getKey(), value);
 			}
 		}
-		return new DebugFrame(fn, info.chunkName, line != null ? line : 0, locals);
+		return new DebugFrame(fn, info.chunkName, line != null ? line : 0, locals, coroutine, ri,
+				info);
 	}
 
 	/** The decoded debug info of a compiled function class. */
