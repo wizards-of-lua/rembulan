@@ -438,6 +438,9 @@ public class RembulanConsole {
 			rc = 1;
 		}
 
+		// as C's exit, which flushes the output that the program left in the buffers
+		System.out.flush();
+		System.err.flush();
 		System.exit(rc);
 	}
 

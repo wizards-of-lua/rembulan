@@ -36,6 +36,14 @@ public class SeekableOutputStream extends OutputStream implements SeekableStream
 		position += 1;
 	}
 
+	// no write(byte[], int, int): System.out flushes after every block write, but after a single
+	// byte only at a newline
+
+	@Override
+	public void flush() throws IOException {
+		out.flush();
+	}
+
 	@Override
 	public long getPosition() {
 		return position;
