@@ -547,10 +547,6 @@ public final class IoLib {
     Objects.requireNonNull(filename);
     Objects.requireNonNull(mode);
 
-    if (fileSystem == null) {
-      throw new UnsupportedOperationException("no filesystem");
-    }
-
     Path path = fileSystem.getPath(filename.toString());
 
     switch (mode) {
@@ -572,10 +568,24 @@ public final class IoLib {
     }
   }
 
-  private IoFile openTempFile() throws IOException {
-    if (tempFileFactory == null) {
-      throw new UnsupportedOperationException("temporary files are not available");
+  /**
+   * Raises an error if the runtime environment provides no file system: then no function can
+   * open a file. (A file that cannot be opened is a failure, not an error.)
+   */
+  private void checkFileSystem() {
+    if (fileSystem == null) {
+      throw new LuaRuntimeException("no filesystem");
     }
+  }
+
+  /** Raises an error if the runtime environment provides no temporary files. */
+  private void checkTempFiles() {
+    if (tempFileFactory == null) {
+      throw new LuaRuntimeException("temporary files are not available");
+    }
+  }
+
+  private IoFile openTempFile() throws IOException {
     SeekableByteChannel channel = tempFileFactory.newTempFile();
     return track(ChannelIoFile.readWrite(channel, false, this.fileMetatable, null));
   }
@@ -728,6 +738,7 @@ public final class IoLib {
         IoFile f;
         if (arg instanceof ByteString) {
           ByteString filename = args.nextString();
+          lib.checkFileSystem();
           try {
             f = lib.openFile(filename, Open.Mode.READ);
           } catch (Exception ex) {
@@ -794,6 +805,7 @@ public final class IoLib {
         closeAtEof = false;
       } else {
         ByteString filename = args.nextString();
+        lib.checkFileSystem();
         try {
           file = lib.openFile(filename, Open.Mode.READ);
         } catch (Exception ex) {
@@ -873,6 +885,7 @@ public final class IoLib {
       }
 
       IoFile file = null;
+      lib.checkFileSystem();
       try {
         file = lib.openFile(filename, mode);
       } catch (Exception ex) {
@@ -908,6 +921,7 @@ public final class IoLib {
         IoFile f;
         if (arg instanceof ByteString) {
           ByteString filename = args.nextString();
+          lib.checkFileSystem();
           try {
             f = lib.openFile(filename, Open.Mode.WRITE);
           } catch (Exception ex) {
@@ -1016,12 +1030,10 @@ public final class IoLib {
     @Override
     protected void invoke(ExecutionContext context, ArgumentIterator args)
         throws ResolvedControlThrowable {
+      lib.checkTempFiles();
       final IoFile file;
       try {
         file = lib.openTempFile();
-      } catch (UnsupportedOperationException ex) {
-        // the runtime environment provides no temporary files
-        throw IoErrors.error(ex);
       } catch (Exception ex) {
         IoErrors.setFailure(context.getReturnBuffer(), ex, null);
         return;

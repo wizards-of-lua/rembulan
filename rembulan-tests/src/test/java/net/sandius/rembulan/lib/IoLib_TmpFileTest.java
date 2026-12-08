@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -24,6 +25,7 @@ import net.sandius.rembulan.env.TempFileFactory;
 import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.runtime.LuaFunction;
+import net.sandius.rembulan.testenv.RefusingFileSystem;
 import net.sandius.rembulan.testenv.TestBase;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -137,6 +139,54 @@ public class IoLib_TmpFileTest extends TestBase {
     // Then:
     assertThat(actual[0]).isEqualTo(false);
     assertThat(String.valueOf(actual[1])).contains("temporary files are not available");
+  }
+
+  @Test
+  public void test_io_file_functions__raise_without_a_file_system() throws Exception {
+    // Given: an environment whose fileSystem is null
+    install(new DelegatingEnvironment(RuntimeEnvironments.system()) {
+      @Override
+      public FileSystem fileSystem() {
+        return null;
+      }
+    });
+    String program = "" //
+        + "local function msg(f, ...) return select(2, pcall(f, ...)) end\n" //
+        + "return msg(io.open, 'x'), msg(io.input, 'x'), msg(io.output, 'x'),\n" //
+        + "  msg(io.lines, 'x')\n";
+
+    // When:
+    Object[] actual = exec(program);
+
+    // Then: as os.remove and os.rename, not a failure of the file
+    assertThat(actual).containsExactly("no filesystem", "no filesystem", "no filesystem",
+        "no filesystem");
+  }
+
+  @Test
+  public void test_a_file_the_file_system_refuses_is_a_failure_not_an_error() throws Exception {
+    // Given: a file system that refuses every path, also with an UnsupportedOperationException
+    install(new DelegatingEnvironment(RuntimeEnvironments.system()) {
+      @Override
+      public FileSystem fileSystem() {
+        return new RefusingFileSystem(FileSystems.getDefault(),
+            new UnsupportedOperationException("refused"));
+      }
+    });
+    String program = "" //
+        + "local function msg(f, ...) return select(2, pcall(f, ...)) end\n" //
+        + "local f, m = io.open('x')\n" //
+        + "return f, m, msg(io.input, 'x'), msg(io.output, 'x'), msg(io.lines, 'x')\n";
+
+    // When:
+    Object[] actual = exec(program);
+
+    // Then: io.open fails as for a file that is not there, the others raise "cannot open"
+    assertThat(actual[0]).isNull();
+    assertThat(actual[1]).isEqualTo("x: refused");
+    assertThat(String.valueOf(actual[2])).contains("x").contains("refused");
+    assertThat(String.valueOf(actual[3])).contains("x").contains("refused");
+    assertThat(String.valueOf(actual[4])).contains("x").contains("refused");
   }
 
   @Test

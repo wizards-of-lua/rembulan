@@ -5,18 +5,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileStore;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.PathMatcher;
-import java.nio.file.WatchService;
-import java.nio.file.attribute.UserPrincipalLookupService;
-import java.nio.file.spi.FileSystemProvider;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import org.junit.Assume;
 import org.junit.FixMethodOrder;
@@ -34,6 +28,7 @@ import net.sandius.rembulan.env.TempFileFactory;
 import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.runtime.LuaFunction;
+import net.sandius.rembulan.testenv.RefusingFileSystem;
 import net.sandius.rembulan.testenv.TestBase;
 
 /**
@@ -307,7 +302,9 @@ public class OsLib_SystemTest extends TestBase {
       if (noFileSystem) {
         return null;
       }
-      return refusingFileSystem ? new RefusingFileSystem(system.fileSystem()) : system.fileSystem();
+      return refusingFileSystem
+          ? new RefusingFileSystem(system.fileSystem(), new IllegalArgumentException("refused"))
+          : system.fileSystem();
     }
 
     @Override
@@ -353,74 +350,4 @@ public class OsLib_SystemTest extends TestBase {
   }
 
   /** A file system whose {@code getPath} refuses every name, as a restricted one may. */
-  private static class RefusingFileSystem extends FileSystem {
-
-    private final FileSystem delegate;
-
-    RefusingFileSystem(FileSystem delegate) {
-      this.delegate = delegate;
-    }
-
-    @Override
-    public Path getPath(String first, String... more) {
-      throw new IllegalArgumentException("refused");
-    }
-
-    @Override
-    public FileSystemProvider provider() {
-      return delegate.provider();
-    }
-
-    @Override
-    public void close() throws IOException {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public boolean isOpen() {
-      return true;
-    }
-
-    @Override
-    public boolean isReadOnly() {
-      return false;
-    }
-
-    @Override
-    public String getSeparator() {
-      return delegate.getSeparator();
-    }
-
-    @Override
-    public Iterable<Path> getRootDirectories() {
-      return delegate.getRootDirectories();
-    }
-
-    @Override
-    public Iterable<FileStore> getFileStores() {
-      return delegate.getFileStores();
-    }
-
-    @Override
-    public Set<String> supportedFileAttributeViews() {
-      return delegate.supportedFileAttributeViews();
-    }
-
-    @Override
-    public PathMatcher getPathMatcher(String syntaxAndPattern) {
-      return delegate.getPathMatcher(syntaxAndPattern);
-    }
-
-    @Override
-    public UserPrincipalLookupService getUserPrincipalLookupService() {
-      return delegate.getUserPrincipalLookupService();
-    }
-
-    @Override
-    public WatchService newWatchService() throws IOException {
-      return delegate.newWatchService();
-    }
-
-  }
-
 }
