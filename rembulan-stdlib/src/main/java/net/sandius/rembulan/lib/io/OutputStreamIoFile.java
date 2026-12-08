@@ -49,6 +49,7 @@ public class OutputStreamIoFile extends IoFile {
   @Override
   public void write(ByteString s) throws IOException {
     s.writeTo(out);
+    flushAfterWrite(s);
   }
 
   @Override

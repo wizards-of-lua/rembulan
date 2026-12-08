@@ -19,7 +19,9 @@ import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * {@code io.stdout} and {@code io.stderr} write to the host's streams, which may buffer, as
- * {@code System.out} does: their {@code flush} must reach those streams (#73).
+ * {@code System.out} does: their {@code flush} must reach those streams (#73), and
+ * {@code setvbuf} decides when they write out (#75). {@code io.stderr} starts unbuffered, as C's
+ * stderr. The expected values are PUC-Lua 5.3.6's.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class IoLib_StdoutTest extends TestBase {
@@ -78,12 +80,79 @@ public class IoLib_StdoutTest extends TestBase {
   public void test_file_flush__writes_out_what_standard_error_buffers() throws Exception {
     // Given:
     install();
+    exec("io.stderr:setvbuf('full') io.stderr:write('error')");
+    assertThat(text(stderr)).isEmpty();
 
     // When:
-    exec("io.stderr:write('error') io.stderr:flush()");
+    exec("io.stderr:flush()");
 
     // Then:
     assertThat(text(stderr)).isEqualTo("error");
+    assertThat(text(stdout)).isEmpty();
+  }
+
+  @Test
+  public void test_standard_error__unbuffered_at_first() throws Exception {
+    // Given:
+    install();
+
+    // When:
+    exec("io.stderr:write('A', 1)");
+
+    // Then:
+    assertThat(text(stderr)).isEqualTo("A1");
+  }
+
+  @Test
+  public void test_setvbuf_no__writes_out_each_write() throws Exception {
+    // Given:
+    install();
+
+    // When:
+    Object[] actual = exec("return io.stdout:setvbuf('no'), io.write('A\\n', 'B')");
+
+    // Then:
+    assertThat(actual[0]).isEqualTo(true);
+    assertThat(text(stdout)).isEqualTo("A\nB");
+  }
+
+  @Test
+  public void test_setvbuf_no__writes_out_what_is_buffered() throws Exception {
+    // Given:
+    install();
+    exec("io.write('A')");
+    assertThat(text(stdout)).isEmpty();
+
+    // When:
+    exec("io.stdout:setvbuf('no')");
+
+    // Then:
+    assertThat(text(stdout)).isEqualTo("A");
+  }
+
+  @Test
+  public void test_setvbuf_line__writes_out_at_a_newline() throws Exception {
+    // Given:
+    install();
+    exec("io.stdout:setvbuf('line') io.write('A')");
+    assertThat(text(stdout)).isEmpty();
+
+    // When:
+    exec("io.write('B\\n')");
+
+    // Then:
+    assertThat(text(stdout)).isEqualTo("AB\n");
+  }
+
+  @Test
+  public void test_setvbuf_full__the_stream_buffers_again() throws Exception {
+    // Given:
+    install();
+
+    // When:
+    exec("io.stdout:setvbuf('no') io.stdout:setvbuf('full') io.write('A\\n')");
+
+    // Then:
     assertThat(text(stdout)).isEmpty();
   }
 

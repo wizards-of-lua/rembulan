@@ -17,6 +17,7 @@ package net.sandius.rembulan.lib;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
@@ -39,6 +40,8 @@ import net.sandius.rembulan.runtime.WorkMeter;
 // different from nil on success.
 // See https://www.lua.org/manual/5.3/manual.html
 public abstract class IoFile extends DefaultUserdata {
+
+  private Buffering buffering = Buffering.FULL;
 
   protected IoFile(Table metatable, Object userValue) {
     super(metatable, userValue);
@@ -100,6 +103,40 @@ public abstract class IoFile extends DefaultUserdata {
   public abstract void flush() throws IOException;
 
   public abstract void write(ByteString s) throws IOException;
+
+  /** The modes of {@code file:setvbuf}: when a file writes out what it buffers. */
+  public enum Buffering {
+    /** After each write. */
+    NO,
+    /** After a write that contains a newline. */
+    LINE,
+    /** When the file's own buffering does. */
+    FULL
+  }
+
+  /**
+   * Sets when the file writes out what it buffers, for {@code file:setvbuf} (#75);
+   * {@link Buffering#FULL} at first. A file that buffers its writes calls
+   * {@link #flushAfterWrite(ByteString)} after each one; for any other file the mode has no effect.
+   *
+   * @param buffering the mode, must not be {@code null}
+   */
+  public void setBuffering(Buffering buffering) {
+    this.buffering = Objects.requireNonNull(buffering);
+  }
+
+  /**
+   * Flushes the file after the write of {@code s} if its {@linkplain #setBuffering(Buffering)
+   * buffering} asks for it.
+   *
+   * @param s the bytes just written
+   * @throws IOException if flushing fails
+   */
+  protected void flushAfterWrite(ByteString s) throws IOException {
+    if (buffering == Buffering.NO || buffering == Buffering.LINE && s.contains((byte) '\n')) {
+      flush();
+    }
+  }
 
   public abstract ByteString readLine(boolean returnEol) throws IOException;
 
@@ -455,11 +492,31 @@ public abstract class IoFile extends DefaultUserdata {
         throw IoErrors.error(ex);
       }
       String mode = args.nextString().toString();
-      if (!mode.equals("no") && !mode.equals("full") && !mode.equals("line")) {
-        throw new BadArgumentException(1, name(), "invalid option '" + mode + "'");
+      final Buffering buffering;
+      switch (mode) {
+        case "no":
+          buffering = Buffering.NO;
+          break;
+        case "line":
+          buffering = Buffering.LINE;
+          break;
+        case "full":
+          buffering = Buffering.FULL;
+          break;
+        default:
+          throw new BadArgumentException(1, name(), "invalid option '" + mode + "'");
       }
-      args.nextOptionalInteger(0L); // the buffer size
-      // The files keep their own buffering, so any mode is accepted as it is
+      args.nextOptionalInteger(0L); // the buffer size: the files keep their own
+      file.setBuffering(buffering);
+      if (buffering == Buffering.NO) {
+        // as Lua 5.3 with glibc's setvbuf: what is buffered is written out
+        try {
+          file.flush();
+        } catch (Exception ex) {
+          IoErrors.setFailure(context.getReturnBuffer(), ex, null);
+          return;
+        }
+      }
       context.getReturnBuffer().setTo(true);
     }
 

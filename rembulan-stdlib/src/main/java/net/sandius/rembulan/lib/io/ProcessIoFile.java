@@ -160,6 +160,7 @@ public class ProcessIoFile extends IoFile {
   public void write(ByteString s) throws IOException {
     checkWritable();
     s.writeTo(out);
+    flushAfterWrite(s);
   }
 
   @Override

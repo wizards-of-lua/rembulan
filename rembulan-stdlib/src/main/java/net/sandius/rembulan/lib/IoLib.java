@@ -448,6 +448,10 @@ public final class IoLib {
     stdIn = in != null ? new InputStreamIoFile(in, mt, null) : null;
     stdOut = out != null ? new OutputStreamIoFile(out, mt, null) : null;
     stdErr = err != null ? new OutputStreamIoFile(err, mt, null) : null;
+    if (stdErr != null) {
+      // unbuffered, as C's stderr
+      stdErr.setBuffering(IoFile.Buffering.NO);
+    }
 
     defaultInput = stdIn;
     defaultOutput = stdOut;
