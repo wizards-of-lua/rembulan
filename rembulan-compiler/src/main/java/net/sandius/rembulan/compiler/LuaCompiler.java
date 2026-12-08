@@ -131,6 +131,9 @@ public class LuaCompiler {
 		do {
 			oldFn = fn;
 
+			// the analyses see only reachable blocks: prune the others before the passes visit them
+			fn = CodeSimplifier.pruneUnreachableCode(fn);
+
 			TypeInfo typeInfo = Typer.analyseTypes(fn);
 
 			fn = CPUAccounter.collectCPUAccounting(fn);
