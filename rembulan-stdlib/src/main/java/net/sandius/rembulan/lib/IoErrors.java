@@ -41,6 +41,7 @@ final class IoErrors {
     errno(13, "Permission denied");
     errno(16, "Device or resource busy");
     errno(17, "File exists");
+    errno(18, "Invalid cross-device link");
     errno(20, "Not a directory");
     errno(21, "Is a directory");
     errno(22, "Invalid argument");

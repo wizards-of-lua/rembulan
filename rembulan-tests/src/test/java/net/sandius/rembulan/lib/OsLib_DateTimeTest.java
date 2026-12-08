@@ -1,5 +1,6 @@
 package net.sandius.rembulan.lib;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileSystem;
@@ -238,6 +239,21 @@ public class OsLib_DateTimeTest extends TestBase {
     @Override
     public TempFileFactory tempFileFactory() {
       return null;
+    }
+
+    @Override
+    public String tmpName() throws IOException {
+      return delegate.tmpName();
+    }
+
+    @Override
+    public int execute(String command) throws IOException {
+      return delegate.execute(command);
+    }
+
+    @Override
+    public void exit(int status, boolean close) {
+      delegate.exit(status, close);
     }
 
   }

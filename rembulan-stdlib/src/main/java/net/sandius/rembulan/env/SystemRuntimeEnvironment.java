@@ -16,13 +16,16 @@
 
 package net.sandius.rembulan.env;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
 class SystemRuntimeEnvironment implements RuntimeEnvironment {
@@ -87,6 +90,97 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 			return Files.newByteChannel(path, StandardOpenOption.READ, StandardOpenOption.WRITE,
 					StandardOpenOption.DELETE_ON_CLOSE);
 		};
+	}
+
+	@Override
+	public String tmpName() throws IOException {
+		return Files.createTempFile("lua_", "").toString();
+	}
+
+	private static boolean isWindows() {
+		return System.getProperty("os.name", "").startsWith("Windows");
+	}
+
+	/**
+	 * Runs {@code command} with {@code /bin/sh -c} ({@code cmd.exe /c} on Windows). Its
+	 * standard streams are this environment's: inherited where those are the JVM's own,
+	 * else its output is copied to them and its input is empty.
+	 *
+	 * <p>The JVM reports a command ended by a signal as the exit status 128 + the signal.</p>
+	 */
+	@Override
+	public int execute(String command) throws IOException {
+		if (command == null) {
+			return isWindows() || Files.isExecutable(Paths.get("/bin/sh")) ? 1 : 0;
+		}
+
+		ProcessBuilder builder = isWindows()
+				? new ProcessBuilder("cmd.exe", "/c", command)
+				: new ProcessBuilder("/bin/sh", "-c", command);
+		builder.redirectInput(in == System.in ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
+		builder.redirectOutput(out == System.out ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
+		builder.redirectError(err == System.err ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
+
+		flush(out);
+		flush(err);
+		Process process = builder.start();
+		if (in != System.in) {
+			process.getOutputStream().close();
+		}
+		Thread outCopy = out != System.out ? copy(process.getInputStream(), out) : null;
+		Thread errCopy = err != System.err ? copy(process.getErrorStream(), err) : null;
+		try {
+			int status = process.waitFor();
+			if (outCopy != null) outCopy.join();
+			if (errCopy != null) errCopy.join();
+			return status;
+		}
+		catch (InterruptedException ex) {
+			process.destroy();
+			Thread.currentThread().interrupt();
+			throw new InterruptedIOException("interrupted while waiting for the command");
+		}
+	}
+
+	/** Copies {@code from} to {@code to} (if not {@code null}) on a thread of its own. */
+	private static Thread copy(InputStream from, OutputStream to) {
+		Thread thread = new Thread(() -> {
+			byte[] buffer = new byte[8192];
+			try {
+				int n;
+				while ((n = from.read(buffer)) >= 0) {
+					if (to != null) {
+						to.write(buffer, 0, n);
+					}
+				}
+				flush(to);
+			}
+			catch (IOException ex) {
+				// the command's output is lost: as with a closed stream
+			}
+		}, "os.execute output");
+		thread.setDaemon(true);
+		thread.start();
+		return thread;
+	}
+
+	private static void flush(OutputStream stream) {
+		if (stream != null) {
+			try {
+				stream.flush();
+			}
+			catch (IOException ex) {
+				// nothing to do: as C's exit, which ignores errors of the final flush
+			}
+		}
+	}
+
+	/** Flushes this environment's output streams and ends the JVM with {@code status}. */
+	@Override
+	public void exit(int status, boolean close) {
+		flush(out);
+		flush(err);
+		System.exit(status);
 	}
 
 }

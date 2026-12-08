@@ -227,6 +227,21 @@ public class IoLib_TmpFileTest extends TestBase {
       return null;
     }
 
+    @Override
+    public String tmpName() throws IOException {
+      return delegate.tmpName();
+    }
+
+    @Override
+    public int execute(String command) throws IOException {
+      return delegate.execute(command);
+    }
+
+    @Override
+    public void exit(int status, boolean close) {
+      delegate.exit(status, close);
+    }
+
   }
 
 }

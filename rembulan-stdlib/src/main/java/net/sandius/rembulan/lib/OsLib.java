@@ -43,6 +43,15 @@
 
 package net.sandius.rembulan.lib;
 
+import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.ZonedDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
@@ -50,448 +59,293 @@ import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.env.RuntimeEnvironment;
 import net.sandius.rembulan.impl.NonsuspendableFunctionException;
-import net.sandius.rembulan.impl.UnimplementedFunction;
 import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 
-import java.time.ZonedDateTime;
-import java.util.Objects;
-
 /**
- * This library is implemented through table {@code os}.
+ * The operating system library, installed as the table {@code os}.
+ *
+ * <p>
+ * Most of its functions use the runtime environment given to
+ * {@link #installInto(StateContext, Table, RuntimeEnvironment) installInto}: the current time and
+ * time zone, the CPU time, environment variables, the file system, temporary file names, the shell
+ * and ending the program. The runtime environment decides what a script may do: its methods may
+ * raise an error. Without a runtime environment, these functions raise the error "no runtime
+ * environment"; {@code os.difftime} and {@code os.setlocale} need none.
+ * </p>
  */
 public final class OsLib {
 
   static final LuaFunction DIFFTIME = new DiffTime();
+  static final LuaFunction SETLOCALE = new SetLocale();
 
-  /**
-   * Returns a function {@code os.clock} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.clock ()}
-   *
-   * <p>Returns an approximation of the amount in seconds of CPU time used by the program.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.clock} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.clock</code></a>
-   */
-  public static LuaFunction clock(RuntimeEnvironment runtimeEnvironment) {
-    return new Clock(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.date} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.date ([format [, time]])}
-   *
-   * <p>Returns a string or a table containing date and time, formatted according to the given
-   * string format.</p>
-   *
-   * <p>If the time argument is present, this is the time to be formatted (see the
-   * {@link #time(RuntimeEnvironment) <code>os.time</code>} function for a description of this value).
-   * Otherwise, {@code date} formats the current time.</p>
-   *
-   * <p>If format starts with '{@code !}', then the date is formatted in Coordinated Universal
-   * Time. After this optional character, if format is the string {@code "*t"}, then {@code date}
-   * returns a table with the following fields: {@code year}, {@code month} (1–12),
-   * {@code day} (1–31), {@code hour} (0–23), {@code min} (0–59), {@code sec} (0–61),
-   * {@code wday} (weekday, Sunday is 1), {@code yday} (day of the year), and {@code isdst}
-   * (daylight saving flag, a boolean). This last field may be absent if the information
-   * is not available.</p>
-   *
-   * <p>If format is not {@code "*t"}, then date returns the date as a string, formatted
-   * according to the same rules as the ISO C function {@code strftime}.</p>
-   *
-   * <p>When called without arguments, date returns a reasonable date and time representation
-   * that depends on the host system and on the current locale. (More specifically,
-   * {@code os.date()} is equivalent to {@code os.date("%c")}.)</p>
-   *
-   * <p>On non-POSIX systems, this function may be not thread safe because of its reliance
-   * on C function {@code gmtime} and C function {@code localtime}.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.date} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.date</code></a>
-   */
-  public static LuaFunction date(RuntimeEnvironment runtimeEnvironment) {
-    return new Date(runtimeEnvironment);
-  }
+  private static final ByteString EXIT = ByteString.constOf("exit");
+  private static final ByteString C_LOCALE = ByteString.constOf("C");
+  private static final ByteString CATEGORY_ALL = ByteString.constOf("all");
+  private static final List<String> CATEGORIES =
+      Arrays.asList("all", "collate", "ctype", "monetary", "numeric", "time");
 
   /**
    * Returns the function {@code os.difftime}.
    *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
    *
-   * <blockquote>
-   * {@code os.difftime (t2, t1)}
+   * <blockquote> {@code os.difftime (t2, t1)}
    *
-   * <p>Returns the difference, in seconds, from time {@code t1} to time {@code t2} (where
-   * the times are values returned by {@code os.time}). In POSIX, Windows, and some other
-   * systems, this value is exactly {@code t2}-{@code t1}.</p>
+   * <p>
+   * Returns the difference, in seconds, from time {@code t1} to time {@code t2} (where the times
+   * are values returned by {@code os.time}). In POSIX, Windows, and some other systems, this value
+   * is exactly {@code t2}-{@code t1}.
+   * </p>
    * </blockquote>
    *
-   * @return  the {@code os.difftime} function
+   * @return the {@code os.difftime} function
    *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.difftime</code></a>
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.difftime"> the Lua 5.3
+   *      Reference Manual entry for <code>os.difftime</code></a>
    */
   public static LuaFunction difftime() {
     return DIFFTIME;
   }
 
   /**
-   * Returns a function {@code os.execute} that uses the runtime environment
-   * {@code runtimeEnvironment}.
+   * Returns the function {@code os.setlocale}.
    *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
    *
-   * <blockquote>
-   * {@code os.execute ([command])}
+   * <blockquote> {@code os.setlocale (locale [, category])}
    *
-   * <p>This function is equivalent to the ISO C function {@code system}.
-   * It passes {@code command} to be executed by an operating system shell. Its first result
-   * is <b>true</b> if the command terminated successfully, or <b>nil</b> otherwise.
-   * After this first result the function returns a string plus a number, as follows:</p>
-   * <ul>
-   * <li><b>{@code "exit"}</b>: the command terminated normally; the following number
-   * is the exit status of the command.</li>
-   * <li><b>{@code "signal"}</b>: the command was terminated by a signal; the following number
-   * is the signal that terminated the command.</li>
-   * </ul>
-   * <p>When called without a {@code command}, {@code os.execute} returns a boolean that
-   * is <b>true</b> if a shell is available.</p>
+   * <p>
+   * Sets the current locale of the program. {@code locale} is a system-dependent string specifying
+   * a locale; {@code category} is an optional string describing which category to change:
+   * {@code "all"}, {@code "collate"}, {@code "ctype"}, {@code "monetary"}, {@code "numeric"}, or
+   * {@code "time"}; the default category is {@code "all"}. The function returns the name of the new
+   * locale, or <b>nil</b> if the request cannot be honored.
+   * </p>
+   *
+   * <p>
+   * If {@code locale} is the empty string, the current locale is set to an implementation-defined
+   * native locale. If locale is the string {@code "C"}, the current locale is set to the standard C
+   * locale.
+   * </p>
+   *
+   * <p>
+   * When called with <b>nil</b> as the first argument, this function only returns the name of the
+   * current locale for the given category.
+   * </p>
+   *
+   * <p>
+   * This function may be not thread safe because of its reliance on C function {@code setlocale}.
+   * </p>
    * </blockquote>
    *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.execute} function
+   * <p>
+   * Rembulan knows only the C locale: it returns {@code "C"} for {@code "C"}, {@code "POSIX"},
+   * {@code ""} (the native locale, which is the C locale here) and a query, and <b>nil</b> for any
+   * other locale.
+   * </p>
    *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
+   * @return the {@code os.setlocale} function
    *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.execute</code></a>
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.setlocale"> the Lua 5.3
+   *      Reference Manual entry for <code>os.setlocale</code></a>
    */
-  // TODO: make public once implemented
-  static LuaFunction execute(RuntimeEnvironment runtimeEnvironment) {
-    return new Execute(runtimeEnvironment);
+  public static LuaFunction setlocale() {
+    return SETLOCALE;
+  }
+
+  private final RuntimeEnvironment runtimeEnvironment;
+
+  private final LuaFunction _clock;
+  private final LuaFunction _date;
+  private final LuaFunction _execute;
+  private final LuaFunction _exit;
+  private final LuaFunction _getenv;
+  private final LuaFunction _remove;
+  private final LuaFunction _rename;
+  private final LuaFunction _time;
+  private final LuaFunction _tmpname;
+
+  private OsLib(RuntimeEnvironment runtimeEnvironment) {
+    this.runtimeEnvironment = runtimeEnvironment;
+
+    this._clock = new Clock(this);
+    this._date = new Date(this);
+    this._execute = new Execute(this);
+    this._exit = new Exit(this);
+    this._getenv = new GetEnv(this);
+    this._remove = new Remove(this);
+    this._rename = new Rename(this);
+    this._time = new Time(this);
+    this._tmpname = new TmpName(this);
   }
 
   /**
-   * Returns a function {@code os.exit} that uses the runtime environment
+   * Installs the operating system library to the global environment {@code env} in the state
+   * context {@code context}. The functions will use the runtime environment
    * {@code runtimeEnvironment}.
    *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
+   * <p>
+   * If {@code env.package.loaded} is a table, adds the library table to it with the key
+   * {@code "os"}, using raw access.
+   * </p>
    *
-   * <blockquote>
-   * {@code os.exit ([code [, close]])}
+   * @param context the state context, must not be {@code null}
+   * @param env the global environment, must not be {@code null}
+   * @param runtimeEnvironment the runtime environment, may be {@code null}
    *
-   * <p>Calls the ISO C function {@code exit} to terminate the host program. If {@code code}
-   * is <b>true</b>, the returned status is {@code EXIT_SUCCESS}; if code is <b>false</b>,
-   * the returned status is {@code EXIT_FAILURE}; if code is a number, the returned status
-   * is this number. The default value for code is <b>true</b>.</p>
-   *
-   * <p>If the optional second argument {@code close} is <b>true</b>, closes the Lua state
-   * before exiting.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.exit} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.exit</code></a>
+   * @throws NullPointerException if {@code context} or {@code env} is {@code null}
    */
-  // TODO: make public once implemented
-  static LuaFunction exit(RuntimeEnvironment runtimeEnvironment) {
-    return new Exit(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.getenv} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.getenv (varname)}
-   *
-   * <p>Returns the value of the process environment variable {@code varname}, or <b>nil</b>
-   * if the variable is not defined.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.getenv} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.getenv</code></a>
-   */
-  public static LuaFunction getenv(RuntimeEnvironment runtimeEnvironment) {
-    return new GetEnv(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.remove} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.remove (filename)}
-   *
-   * <p>Deletes the file (or empty directory, on POSIX systems) with the given name.
-   * If this function fails, it returns <b>nil</b>, plus a string describing the error
-   * and the error code.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.remove} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.remove</code></a>
-   */
-  // TODO: make public once implemented
-  static LuaFunction remove(RuntimeEnvironment runtimeEnvironment) {
-    return new Remove(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.rename} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.rename (oldname, newname)}
-   *
-   * <p>Renames file or directory named {@code oldname} to {@code newname}. If this function
-   * fails, it returns <b>nil</b>, plus a string describing the error and the error code.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.rename} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.rename</code></a>
-   */
-  // TODO: make public once implemented
-  static LuaFunction rename(RuntimeEnvironment runtimeEnvironment) {
-    return new Rename(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.setlocale} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.setlocale (locale [, category])}
-   *
-   * <p>Sets the current locale of the program. {@code locale} is a system-dependent string
-   * specifying a locale; {@code category} is an optional string describing which category
-   * to change: {@code "all"}, {@code "collate"}, {@code "ctype"}, {@code "monetary"},
-   * {@code "numeric"}, or {@code "time"}; the default category is {@code "all"}.
-   * The function returns the name of the new locale, or <b>nil</b> if the request cannot
-   * be honored.</p>
-   *
-   * <p>If {@code locale} is the empty string, the current locale is set to
-   * an implementation-defined native locale. If locale is the string {@code "C"},
-   * the current locale is set to the standard C locale.</p>
-   *
-   * <p>When called with <b>nil</b> as the first argument, this function only returns the name
-   * of the current locale for the given category.</p>
-   *
-   * <p>This function may be not thread safe because of its reliance on C function
-   * {@code setlocale}.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.setlocale} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.setlocale</code></a>
-   */
-  // TODO: make public once implemented
-  static LuaFunction setlocale(RuntimeEnvironment runtimeEnvironment) {
-    return new SetLocale(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.time} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.time ([table])}
-   *
-   * <p>Returns the current time when called without arguments, or a time representing
-   * the local date and time specified by the given {@code table}. This table must have fields
-   * {@code year}, {@code month}, and {@code day}, and may have fields {@code hour}
-   * (default is 12), {@code min} (default is 0), {@code sec} (default is 0), and {@code isdst}
-   * (default is <b>nil</b>). Other fields are ignored. For a description of these fields,
-   * see the {@link #date(RuntimeEnvironment) <code>os.date</code>} function.</p>
-   *
-   * <p>The values in these fields do not need to be inside their valid ranges. For instance,
-   * if {@code sec} is -10, it means -10 seconds from the time specified by the other fields;
-   * if {@code hour} is 1000, it means +1000 hours from the time specified by
-   * the other fields.</p>
-   *
-   * <p>The returned value is a number, whose meaning depends on your system. In POSIX, Windows,
-   * and some other systems, this number counts the number of seconds since some given start
-   * time (the "epoch"). In other systems, the meaning is not specified, and the number returned
-   * by {@code time} can be used only as an argument to {@link #date(RuntimeEnvironment) <code>os.date</code>}
-   * and {@link #difftime() <code>os.difftime</code>}.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.time} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.time</code></a>
-   */
-  public static LuaFunction time(RuntimeEnvironment runtimeEnvironment) {
-    return new Time(runtimeEnvironment);
-  }
-
-  /**
-   * Returns a function {@code os.tmpname} that uses the runtime environment
-   * {@code runtimeEnvironment}.
-   *
-   * <p>The following is the corresponding entry from the Lua Reference Manual:</p>
-   *
-   * <blockquote>
-   * {@code os.tmpname ()}
-   *
-   * <p>Returns a string with a file name that can be used for a temporary file.
-   * The file must be explicitly opened before its use and explicitly removed when
-   * no longer needed.</p>
-   *
-   * <p>On POSIX systems, this function also creates a file with that name, to avoid security
-   * risks. (Someone else might create the file with wrong permissions in the time between
-   * getting the name and creating the file.) You still have to open the file to use it
-   * and to remove it (even if you do not use it).</p>
-   *
-   * <p>When possible, you may prefer to use {@code io.tmpfile},
-   * which automatically removes the file when the program ends.</p>
-   * </blockquote>
-   *
-   * @param runtimeEnvironment  the runtime environment, must not be {@code null}
-   * @return  the {@code os.tmpname} function
-   *
-   * @throws NullPointerException  if {@code runtimeEnvironment} is {@code null}
-   *
-   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-coroutine.create">
-   *     the Lua 5.3 Reference Manual entry for <code>os.tmpname</code></a>
-   */
-  // TODO: make public once implemented
-  static LuaFunction tmpname(RuntimeEnvironment runtimeEnvironment) {
-    return new TmpName(runtimeEnvironment);
-  }
-
-
-  private OsLib() {
-    // not to be instantiated
-  }
-
-  /**
-   * Installs the coroutine library to the global environment {@code env} in the state
-   * context {@code context}. The library will use the runtime environment
-   * {@code runtimeEnvironment.}
-   *
-   * <p>If {@code runtimeEnvironment} is {@code null}, then no functions will be installed
-   * by this method (i.e., the global table {@code os} will be empty).</p>
-   *
-   * <p>If {@code env.package.loaded} is a table, adds the library table
-   * to it with the key {@code "os"}, using raw access.</p>
-   *
-   * @param context  the state context, must not be {@code null}
-   * @param env  the global environment, must not be {@code null}
-   * @param runtimeEnvironment  the runtime environment, may be {@code null}
-   *
-   * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
-   */
-  public static void installInto(StateContext context, Table env, RuntimeEnvironment runtimeEnvironment) {
+  public static void installInto(StateContext context, Table env,
+      RuntimeEnvironment runtimeEnvironment) {
     Objects.requireNonNull(context);
     Objects.requireNonNull(env);
 
     Table t = context.newTable();
 
-    if (runtimeEnvironment != null) {
-      t.rawset("clock", clock(runtimeEnvironment));
-      t.rawset("date", date(runtimeEnvironment));
-      t.rawset("difftime", difftime());
-      t.rawset("execute", execute(runtimeEnvironment));
-      t.rawset("exit", exit(runtimeEnvironment));
-      t.rawset("getenv", getenv(runtimeEnvironment));
-      t.rawset("remove", remove(runtimeEnvironment));
-      t.rawset("rename", rename(runtimeEnvironment));
-      t.rawset("setlocale", setlocale(runtimeEnvironment));
-      t.rawset("time", time(runtimeEnvironment));
-      t.rawset("tmpname", tmpname(runtimeEnvironment));
-    }
+    OsLib l = new OsLib(runtimeEnvironment);
+
+    t.rawset("clock", l._clock);
+    t.rawset("date", l._date);
+    t.rawset("difftime", difftime());
+    t.rawset("execute", l._execute);
+    t.rawset("exit", l._exit);
+    t.rawset("getenv", l._getenv);
+    t.rawset("remove", l._remove);
+    t.rawset("rename", l._rename);
+    t.rawset("setlocale", setlocale());
+    t.rawset("time", l._time);
+    t.rawset("tmpname", l._tmpname);
 
     ModuleLib.install(env, "os", t);
   }
 
+  /** The runtime environment; raises an error if there is none. */
+  private RuntimeEnvironment runtimeEnvironment() {
+    if (runtimeEnvironment == null) {
+      throw new LuaRuntimeException("no runtime environment");
+    }
+    return runtimeEnvironment;
+  }
+
+  /** The runtime environment's file system; raises an error if there is none. */
+  private FileSystem fileSystem() {
+    FileSystem fileSystem = runtimeEnvironment().fileSystem();
+    if (fileSystem == null) {
+      throw new LuaRuntimeException("no filesystem");
+    }
+    return fileSystem;
+  }
+
+  /**
+   * The function {@code os.clock}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.clock ()}
+   *
+   * <p>
+   * Returns an approximation of the amount in seconds of CPU time used by the program.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan asks {@link RuntimeEnvironment#getCpuTime()}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.clock"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.clock</code></a>
+   */
   static class Clock extends AbstractFunction0 {
 
-    private final RuntimeEnvironment environment;
+    private final OsLib lib;
 
-    public Clock(RuntimeEnvironment environment) {
-      this.environment = Objects.requireNonNull(environment);
+    public Clock(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
 
     @Override
     public void invoke(ExecutionContext context) throws ResolvedControlThrowable {
-      context.getReturnBuffer().setTo(environment.getCpuTime());
+      context.getReturnBuffer().setTo(lib.runtimeEnvironment().getCpuTime());
     }
 
     @Override
-    public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+    public void resume(ExecutionContext context, Object suspendedState)
+        throws ResolvedControlThrowable {
       throw new NonsuspendableFunctionException(this.getClass());
     }
 
   }
 
+  /**
+   * The function {@code os.date}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.date ([format [, time]])}
+   *
+   * <p>
+   * Returns a string or a table containing date and time, formatted according to the given string
+   * format.
+   * </p>
+   *
+   * <p>
+   * If the time argument is present, this is the time to be formatted (see the {@code os.time}
+   * function for a description of this value). Otherwise, {@code date} formats the current time.
+   * </p>
+   *
+   * <p>
+   * If format starts with '{@code !}', then the date is formatted in Coordinated Universal Time.
+   * After this optional character, if format is the string {@code "*t"}, then {@code date} returns
+   * a table with the following fields: {@code year}, {@code month} (1–12), {@code day} (1–31),
+   * {@code hour} (0–23), {@code min} (0–59), {@code sec} (0–61), {@code wday} (weekday, Sunday is
+   * 1), {@code yday} (day of the year), and {@code isdst} (daylight saving flag, a boolean). This
+   * last field may be absent if the information is not available.
+   * </p>
+   *
+   * <p>
+   * If format is not {@code "*t"}, then date returns the date as a string, formatted according to
+   * the same rules as the ISO C function {@code strftime}.
+   * </p>
+   *
+   * <p>
+   * When called without arguments, date returns a reasonable date and time representation that
+   * depends on the host system and on the current locale. (More specifically, {@code os.date()} is
+   * equivalent to {@code os.date("%c")}.)
+   * </p>
+   *
+   * <p>
+   * On non-POSIX systems, this function may be not thread safe because of its reliance on C
+   * function {@code gmtime} and C function {@code localtime}.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan takes the current time and the local time zone from
+   * {@link RuntimeEnvironment#wallClock()}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.date"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.date</code></a>
+   */
   static class Date extends AbstractLibFunction {
 
     private static final ByteString DEFAULT_FORMAT = ByteString.constOf("%c");
 
-    private final RuntimeEnvironment environment;
+    private final OsLib lib;
 
-    Date(RuntimeEnvironment environment) {
-      this.environment = Objects.requireNonNull(environment);
+    public Date(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
 
     @Override
@@ -500,9 +354,10 @@ public final class OsLib {
     }
 
     @Override
-    protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
       ByteString format = args.nextOptionalString(DEFAULT_FORMAT);
-      java.time.Clock clock = environment.wallClock();
+      java.time.Clock clock = lib.runtimeEnvironment().wallClock();
       long time = args.hasNext() && args.peek() != null
           ? args.nextInteger()
           : clock.instant().getEpochSecond();
@@ -515,13 +370,13 @@ public final class OsLib {
       OsDate.Tm tm;
       try {
         tm = OsDate.toTm(time, clock.getZone(), utc);
-      }
-      catch (IllegalArgumentException ex) {
+      } catch (IllegalArgumentException ex) {
         throw new LuaRuntimeException(ex.getMessage());
       }
 
       // as C's strcmp: "*t" up to a zero byte
-      if (raw.startsWith("*t", start) && (raw.length() == start + 2 || raw.charAt(start + 2) == '\0')) {
+      if (raw.startsWith("*t", start)
+          && (raw.length() == start + 2 || raw.charAt(start + 2) == '\0')) {
         Table result = context.newTable(0, 9);
         setAllFields(result, tm);
         context.getReturnBuffer().setTo(result);
@@ -535,14 +390,14 @@ public final class OsLib {
         if (c != '%') {
           out.append(c);
           i++;
-        }
-        else {
+        } else {
           int end = OsDate.conversionEnd(raw, i + 1);
           if (end < 0) {
             // as Lua, the rest of the format (up to a zero byte: a C string)
             int nul = raw.indexOf('\0', i + 1);
             ByteString rest = format.substring(i + 1, nul < 0 ? raw.length() : nul);
-            throw new BadArgumentException(1, name(), "invalid conversion specifier '%" + rest + "'");
+            throw new BadArgumentException(1, name(),
+                "invalid conversion specifier '%" + rest + "'");
           }
           OsDate.appendConversion(out, raw.charAt(end - 1), tm);
           i = end;
@@ -577,35 +432,172 @@ public final class OsLib {
     }
 
     @Override
-    protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
       long t2 = args.nextInteger();
       long t1 = args.nextInteger();
       context.getReturnBuffer().setTo((double) t2 - (double) t1);
     }
 
   }
-  static class Execute extends UnimplementedFunction {
-    // TODO
-    public Execute(RuntimeEnvironment runtimeEnvironment) {
-      super("os.execute");
-      Objects.requireNonNull(runtimeEnvironment);
+
+  /**
+   * The function {@code os.execute}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.execute ([command])}
+   *
+   * <p>
+   * This function is equivalent to the ISO C function {@code system}. It passes {@code command} to
+   * be executed by an operating system shell. Its first result is <b>true</b> if the command
+   * terminated successfully, or <b>nil</b> otherwise. After this first result the function returns
+   * a string plus a number, as follows:
+   * </p>
+   * <ul>
+   * <li><b>{@code "exit"}</b>: the command terminated normally; the following number is the exit
+   * status of the command.</li>
+   * <li><b>{@code "signal"}</b>: the command was terminated by a signal; the following number is
+   * the signal that terminated the command.</li>
+   * </ul>
+   * <p>
+   * When called without a {@code command}, {@code os.execute} returns a boolean that is <b>true</b>
+   * if a shell is available.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan runs the command with {@link RuntimeEnvironment#execute(String)}. The system runtime
+   * environment reports a command ended by a signal as {@code "exit"} with the status 128 + the
+   * signal: the JVM doesn't tell the two apart.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.execute"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.execute</code></a>
+   */
+  static class Execute extends AbstractLibFunction {
+
+    private final OsLib lib;
+
+    public Execute(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "execute";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      ByteString command = args.nextOptionalString(null);
+      int status;
+      try {
+        status = lib.runtimeEnvironment().execute(command != null ? command.toString() : null);
+      } catch (IOException ex) {
+        IoErrors.setFailure(context.getReturnBuffer(), ex, null);
+        return;
+      }
+      if (command == null) {
+        context.getReturnBuffer().setTo(status != 0);
+      } else {
+        // as luaL_execresult: true only for a normal end with status 0
+        context.getReturnBuffer().setTo(status == 0 ? Boolean.TRUE : null, EXIT, (long) status);
+      }
+    }
+
   }
 
-  static class Exit extends UnimplementedFunction {
-    // TODO
-    public Exit(RuntimeEnvironment runtimeEnvironment) {
-      super("os.exit");
-      Objects.requireNonNull(runtimeEnvironment);
+  /**
+   * The function {@code os.exit}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.exit ([code [, close]])}
+   *
+   * <p>
+   * Calls the ISO C function {@code exit} to terminate the host program. If {@code code} is
+   * <b>true</b>, the returned status is {@code EXIT_SUCCESS}; if code is <b>false</b>, the
+   * returned status is {@code EXIT_FAILURE}; if code is a number, the returned status is this
+   * number. The default value for code is <b>true</b>.
+   * </p>
+   *
+   * <p>
+   * If the optional second argument {@code close} is <b>true</b>, closes the Lua state before
+   * exiting.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan ends the program with {@link RuntimeEnvironment#exit(int, boolean)}; if that returns,
+   * {@code os.exit} returns no values.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.exit"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.exit</code></a>
+   */
+  static class Exit extends AbstractLibFunction {
+
+    private final OsLib lib;
+
+    public Exit(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "exit";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      int status;
+      if (args.hasNext() && args.peek() instanceof Boolean) {
+        status = (Boolean) args.nextAny() ? 0 : 1; // EXIT_SUCCESS, EXIT_FAILURE
+      } else {
+        status = (int) args.nextOptionalInteger(0);
+      }
+      boolean close = args.hasNext() && Conversions.booleanValueOf(args.nextAny());
+      lib.runtimeEnvironment().exit(status, close);
+      context.getReturnBuffer().setTo();
+    }
+
   }
 
+  /**
+   * The function {@code os.getenv}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.getenv (varname)}
+   *
+   * <p>
+   * Returns the value of the process environment variable {@code varname}, or <b>nil</b> if the
+   * variable is not defined.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan asks {@link RuntimeEnvironment#getEnv(String)}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.getenv"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.getenv</code></a>
+   */
   static class GetEnv extends AbstractLibFunction {
 
-    private final RuntimeEnvironment environment;
+    private final OsLib lib;
 
-    public GetEnv(RuntimeEnvironment environment) {
-      this.environment = Objects.requireNonNull(environment);
+    public GetEnv(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
 
     @Override
@@ -614,44 +606,189 @@ public final class OsLib {
     }
 
     @Override
-    protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
       ByteString name = args.nextString();
-      String value = environment.getEnv(name.toString());
+      String value = lib.runtimeEnvironment().getEnv(name.toString());
       context.getReturnBuffer().setTo(value);
     }
 
   }
 
-  static class Remove extends UnimplementedFunction {
-    // TODO
-    public Remove(RuntimeEnvironment runtimeEnvironment) {
-      super("os.remove");
-      Objects.requireNonNull(runtimeEnvironment);
+  /**
+   * The function {@code os.remove}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.remove (filename)}
+   *
+   * <p>
+   * Deletes the file (or empty directory, on POSIX systems) with the given name. If this function
+   * fails, it returns <b>nil</b>, plus a string describing the error and the error code.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan looks the file up in the runtime environment's
+   * {@link RuntimeEnvironment#fileSystem() file system}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.remove"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.remove</code></a>
+   */
+  static class Remove extends AbstractLibFunction {
+
+    private final OsLib lib;
+
+    public Remove(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "remove";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      String fileName = args.nextString().toString();
+      FileSystem fileSystem = lib.fileSystem();
+      try {
+        Files.delete(fileSystem.getPath(fileName));
+        context.getReturnBuffer().setTo(true);
+      } catch (Exception ex) {
+        // as io.open: any failure of the file system, e.g. a name it refuses
+        IoErrors.setFailure(context.getReturnBuffer(), ex, fileName);
+      }
+    }
+
   }
 
-  static class Rename extends UnimplementedFunction {
-    // TODO
-    public Rename(RuntimeEnvironment runtimeEnvironment) {
-      super("os.rename");
-      Objects.requireNonNull(runtimeEnvironment);
+  /**
+   * The function {@code os.rename}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.rename (oldname, newname)}
+   *
+   * <p>
+   * Renames file or directory named {@code oldname} to {@code newname}. If this function fails, it
+   * returns <b>nil</b>, plus a string describing the error and the error code.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan looks the files up in the runtime environment's
+   * {@link RuntimeEnvironment#fileSystem() file system} and moves atomically, replacing an existing
+   * file {@code newname} as the C function does on POSIX systems.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.rename"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.rename</code></a>
+   */
+  static class Rename extends AbstractLibFunction {
+
+    private final OsLib lib;
+
+    public Rename(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "rename";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      String from = args.nextString().toString();
+      String to = args.nextString().toString();
+      FileSystem fileSystem = lib.fileSystem();
+      try {
+        Files.move(fileSystem.getPath(from), fileSystem.getPath(to),
+            StandardCopyOption.ATOMIC_MOVE);
+        context.getReturnBuffer().setTo(true);
+      } catch (Exception ex) {
+        // as io.open: any failure of the file system; as Lua 5.3: without a file name
+        IoErrors.setFailure(context.getReturnBuffer(), ex, null);
+      }
+    }
+
   }
 
-  static class SetLocale extends UnimplementedFunction {
-    // TODO
-    public SetLocale(RuntimeEnvironment runtimeEnvironment) {
-      super("os.setlocale");
-      Objects.requireNonNull(runtimeEnvironment);
+  static class SetLocale extends AbstractLibFunction {
+
+    @Override
+    protected String name() {
+      return "setlocale";
     }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      ByteString locale = args.nextOptionalString(null);
+      String category = args.nextOptionalString(CATEGORY_ALL).toString();
+      if (!CATEGORIES.contains(category)) {
+        throw new BadArgumentException(2, name(), "invalid option '" + category + "'");
+      }
+      String name = locale == null ? null : locale.toString();
+      boolean known = name == null || name.equals("C") || name.equals("POSIX") || name.isEmpty();
+      context.getReturnBuffer().setTo(known ? C_LOCALE : null);
+    }
+
   }
 
+  /**
+   * The function {@code os.time}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.time ([table])}
+   *
+   * <p>
+   * Returns the current time when called without arguments, or a time representing the local date
+   * and time specified by the given {@code table}. This table must have fields {@code year},
+   * {@code month}, and {@code day}, and may have fields {@code hour} (default is 12), {@code min}
+   * (default is 0), {@code sec} (default is 0), and {@code isdst} (default is <b>nil</b>). Other
+   * fields are ignored. For a description of these fields, see the {@code os.date} function.
+   * </p>
+   *
+   * <p>
+   * The values in these fields do not need to be inside their valid ranges. For instance, if
+   * {@code sec} is -10, it means -10 seconds from the time specified by the other fields; if
+   * {@code hour} is 1000, it means +1000 hours from the time specified by the other fields.
+   * </p>
+   *
+   * <p>
+   * The returned value is a number, whose meaning depends on your system. In POSIX, Windows, and
+   * some other systems, this number counts the number of seconds since some given start time (the
+   * "epoch"). In other systems, the meaning is not specified, and the number returned by
+   * {@code time} can be used only as an argument to {@code os.date} and {@code os.difftime}.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan takes the current time and the local time zone from
+   * {@link RuntimeEnvironment#wallClock()}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.time"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.time</code></a>
+   */
   static class Time extends AbstractLibFunction {
 
-    private final RuntimeEnvironment environment;
+    private final OsLib lib;
 
-    public Time(RuntimeEnvironment environment) {
-      this.environment = Objects.requireNonNull(environment);
+    public Time(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
 
     @Override
@@ -660,8 +797,9 @@ public final class OsLib {
     }
 
     @Override
-    protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-      java.time.Clock clock = environment.wallClock();
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      java.time.Clock clock = lib.runtimeEnvironment().wallClock();
       if (!args.hasNext() || args.peek() == null) {
         context.getReturnBuffer().setTo(clock.instant().getEpochSecond());
         return;
@@ -681,8 +819,7 @@ public final class OsLib {
       ZonedDateTime result;
       try {
         result = OsDate.mktime(year, month, day, hour, min, sec, isDst, clock.getZone());
-      }
-      catch (IllegalArgumentException ex) {
+      } catch (IllegalArgumentException ex) {
         throw new LuaRuntimeException(ex.getMessage());
       }
       // as Lua 5.3.3 and later: the fields get the normalised values
@@ -713,12 +850,66 @@ public final class OsLib {
     }
 
   }
-  static class TmpName extends UnimplementedFunction {
-    // TODO
-    public TmpName(RuntimeEnvironment runtimeEnvironment) {
-      super("os.tmpname");
-      Objects.requireNonNull(runtimeEnvironment);
+
+  /**
+   * The function {@code os.tmpname}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code os.tmpname ()}
+   *
+   * <p>
+   * Returns a string with a file name that can be used for a temporary file. The file must be
+   * explicitly opened before its use and explicitly removed when no longer needed.
+   * </p>
+   *
+   * <p>
+   * On POSIX systems, this function also creates a file with that name, to avoid security risks.
+   * (Someone else might create the file with wrong permissions in the time between getting the
+   * name and creating the file.) You still have to open the file to use it and to remove it (even
+   * if you do not use it).
+   * </p>
+   *
+   * <p>
+   * When possible, you may prefer to use {@code io.tmpfile}, which automatically removes the file
+   * when the program ends.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan gets the file from {@link RuntimeEnvironment#tmpName()}.
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.tmpname"> the Lua 5.3 Reference
+   *      Manual entry for <code>os.tmpname</code></a>
+   */
+  static class TmpName extends AbstractLibFunction {
+
+    private final OsLib lib;
+
+    public TmpName(OsLib lib) {
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "tmpname";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      String name;
+      try {
+        name = lib.runtimeEnvironment().tmpName();
+      } catch (IOException ex) {
+        throw new LuaRuntimeException("unable to generate a unique filename");
+      }
+      context.getReturnBuffer().setTo(ByteString.of(name));
+    }
+
   }
 
 }

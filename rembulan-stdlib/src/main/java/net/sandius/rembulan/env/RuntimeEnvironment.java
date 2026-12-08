@@ -16,6 +16,9 @@
 
 package net.sandius.rembulan.env;
 
+import net.sandius.rembulan.LuaRuntimeException;
+
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileSystem;
@@ -97,5 +100,61 @@ public interface RuntimeEnvironment {
 	 * @return  the temporary file factory (possibly {@code null})
 	 */
 	TempFileFactory tempFileFactory();
+
+	/**
+	 * Creates a new, empty file with a unique name for temporary use and returns its name, for
+	 * {@code os.tmpname}. The file is not removed automatically: that is up to the script.
+	 *
+	 * <p>An environment that does not provide such files throws an exception: a
+	 * {@link LuaRuntimeException} gives the script an error with its message. The default
+	 * implementation does that.</p>
+	 *
+	 * @return  the name of the new file, not {@code null}
+	 *
+	 * @throws IOException  if no file could be created ({@code os.tmpname} raises the error
+	 *                      "unable to generate a unique filename")
+	 */
+	default String tmpName() throws IOException {
+		throw new LuaRuntimeException("os.tmpname is not supported by this runtime environment");
+	}
+
+	/**
+	 * Runs {@code command} in the operating system's shell and waits for it to end, for
+	 * {@code os.execute}, as the ISO C function {@code system} does. If {@code command} is
+	 * {@code null}, runs nothing and returns a non-zero value if a shell is available, 0 if
+	 * not.
+	 *
+	 * <p>An environment that does not allow running commands returns 0 for {@code null} and
+	 * else throws an exception: a {@link LuaRuntimeException} gives the script an error with
+	 * its message. The default implementation does that.</p>
+	 *
+	 * @param command  the command, may be {@code null}
+	 * @return  the exit status of the command; for {@code command == null}, whether a shell is
+	 *          available
+	 *
+	 * @throws IOException  if the shell could not be run ({@code os.execute} returns
+	 *                      <b>nil</b>, the message and an error number)
+	 */
+	default int execute(String command) throws IOException {
+		if (command == null) {
+			return 0;
+		}
+		throw new LuaRuntimeException("os.execute is not supported by this runtime environment");
+	}
+
+	/**
+	 * Ends the host program with the exit status {@code status}, for {@code os.exit}. If
+	 * {@code close} is {@code true}, the script asked to close the Lua state before.
+	 *
+	 * <p>An environment that does not allow ending the program throws an exception: a
+	 * {@link LuaRuntimeException} gives the script an error with its message. The default
+	 * implementation does that. If this method returns, {@code os.exit} returns no values.</p>
+	 *
+	 * @param status  the exit status
+	 * @param close  whether to close the Lua state first
+	 */
+	default void exit(int status, boolean close) {
+		throw new LuaRuntimeException("os.exit is not supported by this runtime environment");
+	}
 
 }
