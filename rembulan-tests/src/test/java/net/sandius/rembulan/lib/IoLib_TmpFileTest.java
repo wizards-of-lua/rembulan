@@ -311,6 +311,11 @@ public class IoLib_TmpFileTest extends TestBase {
     }
 
     @Override
+    public Process popen(String command, boolean write) throws IOException {
+      return delegate.popen(command, write);
+    }
+
+    @Override
     public void exit(int status, boolean close) {
       delegate.exit(status, close);
     }

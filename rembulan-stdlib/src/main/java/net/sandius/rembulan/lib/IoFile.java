@@ -59,7 +59,7 @@ public abstract class IoFile extends DefaultUserdata {
     // takes an unpredictable amount of time to happen.
     // see http://www.lua.org/manual/5.1/manual.html#5.7
     try {
-      close();
+      release();
     } catch (UnsupportedOperationException ex) {
       // ignore here
     }
@@ -74,6 +74,27 @@ public abstract class IoFile extends DefaultUserdata {
   public abstract boolean isClosed();
 
   public abstract void close() throws IOException;
+
+  /**
+   * Sets {@code buffer} to what {@code file:close} returns once {@link #close()} succeeded. The
+   * default is {@code true}; a file of {@code io.popen} returns what {@code os.execute} returns.
+   *
+   * @param buffer the return buffer of {@code file:close}
+   */
+  protected void setCloseResult(ReturnBuffer buffer) {
+    buffer.setTo(true);
+  }
+
+  /**
+   * Closes the file when the Lua program can no longer do it: when the host closes the files the
+   * program left open, and when the file is garbage collected. The default closes it; a file that
+   * would have to wait, such as one of {@code io.popen}, ends what it waits for instead.
+   *
+   * @throws IOException if closing fails
+   */
+  public void release() throws IOException {
+    close();
+  }
 
   public abstract void flush() throws IOException;
 
@@ -208,7 +229,7 @@ public abstract class IoFile extends DefaultUserdata {
         IoErrors.setFailure(context.getReturnBuffer(), ex, null);
         return;
       }
-      context.getReturnBuffer().setTo(true);
+      f.setCloseResult(context.getReturnBuffer());
     }
 
   }

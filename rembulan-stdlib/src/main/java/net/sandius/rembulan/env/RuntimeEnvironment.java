@@ -143,6 +143,32 @@ public interface RuntimeEnvironment {
 	}
 
 	/**
+	 * Starts {@code command} in the operating system's shell without waiting for it, for
+	 * {@code io.popen}, as the POSIX function {@code popen} does. If {@code write} is
+	 * {@code false}, the caller reads the command's standard output from
+	 * {@link Process#getInputStream()}; if it is {@code true}, the caller writes the command's
+	 * standard input to {@link Process#getOutputStream()}. The command's other standard streams
+	 * are the environment's.
+	 *
+	 * <p>{@link Process#waitFor()} returns the exit status as {@link #execute(String)} does,
+	 * when the command has ended and its output reached the environment's streams.</p>
+	 *
+	 * <p>An environment that does not allow running commands throws an exception: a
+	 * {@link LuaRuntimeException} gives the script an error with its message. The default
+	 * implementation does that.</p>
+	 *
+	 * @param command  the command, must not be {@code null}
+	 * @param write  {@code true} to write to the command, {@code false} to read from it
+	 * @return  the started process
+	 *
+	 * @throws IOException  if the shell could not be started ({@code io.popen} returns
+	 *                      <b>nil</b>, the message and an error number)
+	 */
+	default Process popen(String command, boolean write) throws IOException {
+		throw new LuaRuntimeException("io.popen is not supported by this runtime environment");
+	}
+
+	/**
 	 * Ends the host program with the exit status {@code status}, for {@code os.exit}. If
 	 * {@code close} is {@code true}, the script asked to close the Lua state before.
 	 *

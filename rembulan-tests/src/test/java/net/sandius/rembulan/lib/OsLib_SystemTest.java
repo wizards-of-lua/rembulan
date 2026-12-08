@@ -340,6 +340,11 @@ public class OsLib_SystemTest extends TestBase {
     }
 
     @Override
+    public Process popen(String command, boolean write) throws IOException {
+      return system.popen(command, write);
+    }
+
+    @Override
     public String tmpName() throws IOException {
       if (tmpNameFailure != null) {
         throw tmpNameFailure;

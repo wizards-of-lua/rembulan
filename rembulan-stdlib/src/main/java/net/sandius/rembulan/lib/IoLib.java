@@ -59,10 +59,10 @@ import net.sandius.rembulan.Table;
 import net.sandius.rembulan.TableFactory;
 import net.sandius.rembulan.env.RuntimeEnvironment;
 import net.sandius.rembulan.env.TempFileFactory;
-import net.sandius.rembulan.impl.UnimplementedFunction;
 import net.sandius.rembulan.lib.io.ChannelIoFile;
 import net.sandius.rembulan.lib.io.InputStreamIoFile;
 import net.sandius.rembulan.lib.io.OutputStreamIoFile;
+import net.sandius.rembulan.lib.io.ProcessIoFile;
 import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
@@ -405,6 +405,7 @@ public final class IoLib {
 
   private final Table fileMetatable;
 
+  private final RuntimeEnvironment runtimeEnvironment;
   private final FileSystem fileSystem;
   private final TempFileFactory tempFileFactory;
 
@@ -418,8 +419,9 @@ public final class IoLib {
   /** The files opened by name or as temporary files, weakly, so that forgotten ones can be GCed. */
   private final Set<IoFile> openedFiles = Collections.newSetFromMap(new WeakHashMap<>());
 
-  private IoLib(TableFactory tableFactory, FileSystem fileSystem,
-      TempFileFactory tempFileFactory, InputStream in, OutputStream out, OutputStream err) {
+  private IoLib(TableFactory tableFactory, RuntimeEnvironment runtimeEnvironment,
+      FileSystem fileSystem, TempFileFactory tempFileFactory, InputStream in, OutputStream out,
+      OutputStream err) {
 
     Objects.requireNonNull(tableFactory);
 
@@ -439,6 +441,7 @@ public final class IoLib {
     mt.rawset("setvbuf", file_setvbuf());
     mt.rawset("write", file_write());
 
+    this.runtimeEnvironment = runtimeEnvironment;
     this.fileSystem = fileSystem;
     this.tempFileFactory = tempFileFactory;
 
@@ -492,7 +495,7 @@ public final class IoLib {
     OutputStream out = runtimeEnvironment != null ? runtimeEnvironment.standardOutput() : null;
     OutputStream err = runtimeEnvironment != null ? runtimeEnvironment.standardError() : null;
 
-    IoLib l = new IoLib(context, fileSystem, tempFileFactory, in, out, err);
+    IoLib l = new IoLib(context, runtimeEnvironment, fileSystem, tempFileFactory, in, out, err);
 
     t.rawset("close", l._close);
     t.rawset("flush", l._flush);
@@ -516,8 +519,8 @@ public final class IoLib {
 
   /**
    * Closes the files that the Lua program opened and left open, which also removes its temporary
-   * files. The standard files stay open. The host calls this when the Lua program ends: a closed
-   * file cannot be used again.
+   * files and kills the commands of {@code io.popen} that still run. The standard files stay open.
+   * The host calls this when the Lua program ends: a closed file cannot be used again.
    */
   public void closeAll() {
     List<IoFile> files;
@@ -528,7 +531,7 @@ public final class IoLib {
     for (IoFile file : files) {
       if (!file.isClosed()) {
         try {
-          file.close();
+          file.release();
         } catch (Exception ex) {
           // nobody is left to report it to, so go on with the others
         }
@@ -566,6 +569,15 @@ public final class IoLib {
         throw new UnsupportedOperationException(
             "open file with mode " + mode + " is not supported right now");
     }
+  }
+
+  private IoFile openProcess(String command, boolean write) throws IOException {
+    if (runtimeEnvironment == null) {
+      throw new LuaRuntimeException("no runtime environment");
+    }
+    Process process = runtimeEnvironment.popen(command, write);
+    return track(write ? ProcessIoFile.writing(process, fileMetatable, null)
+        : ProcessIoFile.reading(process, fileMetatable, null));
   }
 
   /**
@@ -1089,11 +1101,71 @@ public final class IoLib {
 
   }
 
-  static class POpen extends UnimplementedFunction {
-    // TODO
+  /**
+   * The function {@code io.popen}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.popen (prog [, mode])}
+   *
+   * <p>
+   * This function is system dependent and is not available on all platforms.
+   * </p>
+   *
+   * <p>
+   * Starts program {@code prog} in a separated process and returns a file handle that you can use
+   * to read data from this program (if {@code mode} is {@code "r"}, the default) or to write data
+   * to this program (if {@code mode} is {@code "w"}).
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan starts the program with the runtime environment's
+   * {@link RuntimeEnvironment#popen(String, boolean) popen}, which may refuse it with an error.
+   * {@code file:close} waits for the program and returns what {@code os.execute} returns. When the
+   * host closes the files the Lua program left open, or the file is garbage collected, Rembulan
+   * kills the program if it still runs. Without a runtime environment, it raises the error "no
+   * runtime environment".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.popen"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.popen</code></a>
+   */
+  static class POpen extends AbstractLibFunction {
+
+    private final IoLib lib;
+
     public POpen(IoLib lib) {
-      super("io.popen");
+      this.lib = Objects.requireNonNull(lib);
     }
+
+    @Override
+    protected String name() {
+      return "popen";
+    }
+
+    @Override
+    protected void invoke(ExecutionContext context, ArgumentIterator args)
+        throws ResolvedControlThrowable {
+      String prog = args.nextString().toString();
+      String mode = args.nextOptionalString(ByteString.constOf("r")).toString();
+      if (!mode.equals("r") && !mode.equals("w")) {
+        // as Lua 5.3: only "r" and "w", without a 'b'
+        throw new BadArgumentException(2, name(), "invalid mode");
+      }
+
+      IoFile file;
+      try {
+        file = lib.openProcess(prog, mode.equals("w"));
+      } catch (IOException ex) {
+        IoErrors.setFailure(context.getReturnBuffer(), ex, prog);
+        return;
+      }
+      context.getReturnBuffer().setTo(file);
+    }
+
   }
 
   /**

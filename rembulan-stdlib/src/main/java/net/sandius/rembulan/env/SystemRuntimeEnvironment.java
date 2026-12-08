@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.Objects;
 
 class SystemRuntimeEnvironment implements RuntimeEnvironment {
 
@@ -114,9 +115,7 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 			return isWindows() || Files.isExecutable(Paths.get("/bin/sh")) ? 1 : 0;
 		}
 
-		ProcessBuilder builder = isWindows()
-				? new ProcessBuilder("cmd.exe", "/c", command)
-				: new ProcessBuilder("/bin/sh", "-c", command);
+		ProcessBuilder builder = shell(command);
 		builder.redirectInput(in == System.in ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
 		builder.redirectOutput(out == System.out ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
 		builder.redirectError(err == System.err ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
@@ -142,6 +141,103 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 		}
 	}
 
+	/**
+	 * Starts {@code command} with {@code /bin/sh -c} ({@code cmd.exe /c} on Windows). The
+	 * caller reads its output or writes its input; its other standard streams are this
+	 * environment's: inherited where those are the JVM's own, else its output is copied to them
+	 * and its input is empty.
+	 *
+	 * <p>The JVM reports a command ended by a signal as the exit status 128 + the signal.</p>
+	 */
+	@Override
+	public Process popen(String command, boolean write) throws IOException {
+		Objects.requireNonNull(command);
+		ProcessBuilder builder = shell(command);
+		builder.redirectInput(write || in != System.in ? ProcessBuilder.Redirect.PIPE : ProcessBuilder.Redirect.INHERIT);
+		builder.redirectOutput(!write || out != System.out ? ProcessBuilder.Redirect.PIPE : ProcessBuilder.Redirect.INHERIT);
+		builder.redirectError(err == System.err ? ProcessBuilder.Redirect.INHERIT : ProcessBuilder.Redirect.PIPE);
+
+		flush(out);
+		flush(err);
+		Process process = builder.start();
+		if (!write && in != System.in) {
+			process.getOutputStream().close();
+		}
+		Thread outCopy = write && out != System.out ? copy(process.getInputStream(), out) : null;
+		Thread errCopy = err != System.err ? copy(process.getErrorStream(), err) : null;
+		return outCopy == null && errCopy == null
+				? process
+				: new CopyingProcess(process, outCopy, errCopy);
+	}
+
+	private static ProcessBuilder shell(String command) {
+		return isWindows()
+				? new ProcessBuilder("cmd.exe", "/c", command)
+				: new ProcessBuilder("/bin/sh", "-c", command);
+	}
+
+	/**
+	 * A process whose output threads copy to the environment's streams: {@link #waitFor()}
+	 * returns when they are done too.
+	 */
+	private static final class CopyingProcess extends Process {
+
+		private final Process process;
+		private final Thread outCopy;
+		private final Thread errCopy;
+
+		CopyingProcess(Process process, Thread outCopy, Thread errCopy) {
+			this.process = process;
+			this.outCopy = outCopy;
+			this.errCopy = errCopy;
+		}
+
+		@Override
+		public OutputStream getOutputStream() {
+			return process.getOutputStream();
+		}
+
+		@Override
+		public InputStream getInputStream() {
+			return process.getInputStream();
+		}
+
+		@Override
+		public InputStream getErrorStream() {
+			return process.getErrorStream();
+		}
+
+		@Override
+		public int waitFor() throws InterruptedException {
+			int status = process.waitFor();
+			if (outCopy != null) outCopy.join();
+			if (errCopy != null) errCopy.join();
+			return status;
+		}
+
+		@Override
+		public int exitValue() {
+			return process.exitValue();
+		}
+
+		@Override
+		public boolean isAlive() {
+			return process.isAlive();
+		}
+
+		@Override
+		public void destroy() {
+			process.destroy();
+		}
+
+		@Override
+		public Process destroyForcibly() {
+			process.destroyForcibly();
+			return this;
+		}
+
+	}
+
 	/** Copies {@code from} to {@code to} (if not {@code null}) on a thread of its own. */
 	private static Thread copy(InputStream from, OutputStream to) {
 		Thread thread = new Thread(() -> {
@@ -158,7 +254,7 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 			catch (IOException ex) {
 				// the command's output is lost: as with a closed stream
 			}
-		}, "os.execute output");
+		}, "process output");
 		thread.setDaemon(true);
 		thread.start();
 		return thread;

@@ -63,6 +63,7 @@ import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import net.sandius.rembulan.runtime.ReturnBuffer;
 
 /**
  * The operating system library, installed as the table {@code os}.
@@ -224,6 +225,15 @@ public final class OsLib {
     t.rawset("tmpname", l._tmpname);
 
     ModuleLib.install(env, "os", t);
+  }
+
+  /**
+   * Sets {@code buffer} to what {@code os.execute} returns for a command that ended with the exit
+   * status {@code status}, as {@code luaL_execresult}: {@code true} only for the status 0, then
+   * {@code "exit"} and the status. {@code file:close} returns the same for {@code io.popen}.
+   */
+  static void setExecuteResult(ReturnBuffer buffer, int status) {
+    buffer.setTo(status == 0 ? Boolean.TRUE : null, EXIT, (long) status);
   }
 
   /** The runtime environment; raises an error if there is none. */
@@ -504,8 +514,7 @@ public final class OsLib {
       if (command == null) {
         context.getReturnBuffer().setTo(status != 0);
       } else {
-        // as luaL_execresult: true only for a normal end with status 0
-        context.getReturnBuffer().setTo(status == 0 ? Boolean.TRUE : null, EXIT, (long) status);
+        setExecuteResult(context.getReturnBuffer(), status);
       }
     }
 

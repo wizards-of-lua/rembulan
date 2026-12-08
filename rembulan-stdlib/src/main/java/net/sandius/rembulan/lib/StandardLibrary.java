@@ -200,8 +200,9 @@ public class StandardLibrary {
 
 		/**
 		 * Closes what the Lua program left open: the files it opened, which also removes its
-		 * temporary files. The standard files stay open. Call this when the program ends: a closed
-		 * file cannot be used again. Calling it again does nothing.
+		 * temporary files and kills the commands of {@code io.popen} that still run. The standard
+		 * files stay open. Call this when the program ends: a closed file cannot be used again.
+		 * Calling it again does nothing.
 		 */
 		@Override
 		public void close() {
