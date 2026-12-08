@@ -18,14 +18,27 @@ import java.nio.ByteBuffer;
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
 
+/**
+ * Reads a number for {@code file:read("n")} as Lua 5.3's {@code read_number} does: skips white
+ * space, then takes the longest prefix that can start a numeral (an optional sign, {@code 0x} for
+ * a hexadecimal one, digits, a decimal point and digits, and an exponent with {@code e} or, for a
+ * hexadecimal numeral, {@code p}), at most {@value #MAX_LENGTH} bytes, and converts it. The bytes
+ * it took are read even if they are no numeral; the first byte that does not fit is not.
+ */
 public class NumberTokenizer extends AbstractTokenizer<Number> {
 
-  Byte lastByte = null;
-  boolean hasDigit = false;
-  boolean hasDot = false;
-  boolean hasE = false;
-  boolean isNegative = false;
-  boolean isSignedExp = false;
+  /** As Lua's {@code L_MAXLENNUM}: a longer numeral fails. */
+  static final int MAX_LENGTH = 200;
+
+  private enum State {
+    SPACE, SIGN, LEADING_ZERO, HEX_MARK, INTEGER, FRACTION, EXPONENT_MARK, EXPONENT_SIGN,
+    EXPONENT
+  }
+
+  private State state;
+  private boolean hex;
+  private int digits;
+  private boolean tooLong;
 
   public NumberTokenizer(ByteBuffer byteBuffer) {
     super(byteBuffer);
@@ -33,51 +46,108 @@ public class NumberTokenizer extends AbstractTokenizer<Number> {
 
   @Override
   protected void reset() {
-    lastByte = null;
-    hasDigit = false;
-    hasDot = false;
-    hasE = false;
-    isNegative = false;
-    isSignedExp = false;
+    state = State.SPACE;
+    hex = false;
+    digits = 0;
+    tooLong = false;
+  }
+
+  private static boolean isSpace(byte b) {
+    // as C's isspace
+    return b == ' ' || (b >= '\t' && b <= '\r');
+  }
+
+  private static boolean isDigit(byte b) {
+    return b >= '0' && b <= '9';
+  }
+
+  private static boolean isHexDigit(byte b) {
+    return isDigit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F');
+  }
+
+  /** Takes {@code b} into the numeral; {@code false} if it is too long for that. */
+  private boolean take(byte b) {
+    if (output.size() >= MAX_LENGTH) {
+      tooLong = true;
+      return false;
+    }
+    output.write(b);
+    return true;
   }
 
   @Override
   protected boolean handleByte(byte b) {
-    try {
-      if (b == LINE_FEED || Character.isWhitespace(b)) {
-        if (output.size() > 0) {
+    while (true) {
+      switch (state) {
+        case SPACE:
+          if (isSpace(b)) {
+            skip++;
+            return true;
+          }
+          state = State.SIGN;
+          continue;
+        case SIGN:
+          state = State.LEADING_ZERO;
+          if (b == '-' || b == '+') {
+            return take(b);
+          }
+          continue;
+        case LEADING_ZERO:
+          if (b == '0') {
+            state = State.HEX_MARK;
+            return take(b);
+          }
+          state = State.INTEGER;
+          continue;
+        case HEX_MARK:
+          state = State.INTEGER;
+          if (b == 'x' || b == 'X') {
+            hex = true;
+            return take(b);
+          }
+          digits = 1; // the leading '0'
+          continue;
+        case INTEGER:
+          if (hex ? isHexDigit(b) : isDigit(b)) {
+            digits++;
+            return take(b);
+          }
+          if (b == '.') {
+            state = State.FRACTION;
+            return take(b);
+          }
+          state = State.EXPONENT_MARK;
+          continue;
+        case FRACTION:
+          if (hex ? isHexDigit(b) : isDigit(b)) {
+            digits++;
+            return take(b);
+          }
+          state = State.EXPONENT_MARK;
+          continue;
+        case EXPONENT_MARK:
+          if (digits > 0 && (hex ? b == 'p' || b == 'P' : b == 'e' || b == 'E')) {
+            state = State.EXPONENT_SIGN;
+            return take(b);
+          }
           return false;
-        }
-        skip++;
-      } else {
-        if (Character.isDigit(b)) {
-          output.write(b);
-          hasDigit = true;
-        } else if ('.' == b && !hasDot) {
-          output.write(b);
-          hasDot = true;
-        } else if (('e' == b || 'E' == b) && !hasE && hasDigit) {
-          output.write(b);
-          hasE = true;
-        } else if ('-' == b && !hasDigit && !isNegative) {
-          output.write(b);
-          isNegative = true;
-        } else if (('-' == b || '+' == b) && (lastByte == 'e' || lastByte == 'E') && !isSignedExp) {
-          output.write(b);
-          isSignedExp = true;
-        } else {
-          return false;
-        }
+        case EXPONENT_SIGN:
+          state = State.EXPONENT;
+          if (b == '-' || b == '+') {
+            return take(b);
+          }
+          continue;
+        case EXPONENT:
+          return isDigit(b) && take(b);
+        default:
+          throw new IllegalStateException("Unknown state: " + state);
       }
-      return true;
-    } finally {
-      lastByte = b;
     }
   }
 
   @Override
   protected Number toResult() {
-    return Conversions.numericalValueOf(ByteString.of(output));
+    return tooLong ? null : Conversions.numericalValueOf(ByteString.of(output));
   }
 
 }
