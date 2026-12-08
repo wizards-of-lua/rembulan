@@ -27,8 +27,9 @@ import java.util.Objects;
  * The configuration of the Lua standard library.
  *
  * <p>This is an immutable class that provides transformation methods for manipulating
- * the configuration, and the {@link #installInto(StateContext)} method for installing
- * the standard library with the specified configuration into a Lua state.</p>
+ * the configuration, and the {@link #install(StateContext)} and
+ * {@link #installInto(StateContext)} methods for installing the standard library with the
+ * specified configuration into a Lua state.</p>
  */
 public class StandardLibrary {
 
@@ -119,12 +120,42 @@ public class StandardLibrary {
 	 *
 	 * <p>The returned table is instantiated using the table factory provided by {@code state}.</p>
 	 *
+	 * <p>Nothing closes the files that the Lua program leaves open. To close them when the program
+	 * ends, use {@link #install(StateContext)} instead.</p>
+	 *
 	 * @param state  the Lua state context to install into, must not be {@code null}
 	 * @return  a new table containing the standard library
 	 *
 	 * @throws NullPointerException  if {@code state is null}
 	 */
 	public Table installInto(StateContext state) {
+		return install(state).globals();
+	}
+
+	/**
+	 * Installs the standard library into {@code state}, returning the installation: a new table
+	 * suitable for use as the global upvalue, and a way to close what the Lua program left open
+	 * when it ends.
+	 *
+	 * <p>The global table is instantiated using the table factory provided by {@code state}.</p>
+	 *
+	 * <p>A host that runs the program in one call can use try-with-resources:</p>
+	 *
+	 * <pre>
+	 * try (StandardLibrary.Installation lib = StandardLibrary.in(env).install(state)) {
+	 *   ... run the program with lib.globals() ...
+	 * }
+	 * </pre>
+	 *
+	 * <p>A host that runs the program over a longer time, for example in slices, keeps the
+	 * installation and calls {@link Installation#close()} when the program ends.</p>
+	 *
+	 * @param state  the Lua state context to install into, must not be {@code null}
+	 * @return  the installation
+	 *
+	 * @throws NullPointerException  if {@code state is null}
+	 */
+	public Installation install(StateContext state) {
 		Objects.requireNonNull(state);
 		Table env = state.newTable();
 
@@ -134,14 +165,49 @@ public class StandardLibrary {
 		StringLib.installInto(state, env);
 		MathLib.installInto(state, env);
 		TableLib.installInto(state, env);
-		IoLib.installInto(state, env, environment);
+		IoLib ioLib = IoLib.installInto(state, env, environment);
 		OsLib.installInto(state, env, environment);
 		Utf8Lib.installInto(state, env);
 		if (withDebug) {
 			DebugLib.installInto(state, env);
 		}
 
-		return env;
+		return new Installation(env, ioLib);
+	}
+
+	/**
+	 * An installed standard library: its global table, and {@link #close()} for the end of the
+	 * Lua program.
+	 */
+	public static final class Installation implements AutoCloseable {
+
+		private final Table globals;
+		private final IoLib ioLib;
+
+		private Installation(Table globals, IoLib ioLib) {
+			this.globals = Objects.requireNonNull(globals);
+			this.ioLib = Objects.requireNonNull(ioLib);
+		}
+
+		/**
+		 * Returns the global table, suitable for use as the global upvalue.
+		 *
+		 * @return  the global table
+		 */
+		public Table globals() {
+			return globals;
+		}
+
+		/**
+		 * Closes what the Lua program left open: the files it opened, which also removes its
+		 * temporary files. The standard files stay open. Call this when the program ends: a closed
+		 * file cannot be used again. Calling it again does nothing.
+		 */
+		@Override
+		public void close() {
+			ioLib.closeAll();
+		}
+
 	}
 
 }

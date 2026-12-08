@@ -190,6 +190,29 @@ public class IoLib_TmpFileTest extends TestBase {
   }
 
   @Test
+  public void test_StandardLibrary_install__close_closes_the_open_files() throws Exception {
+    // Given: the standard library installed by StandardLibrary alone
+    Path dir = createTempFilename();
+    Files.createDirectories(dir);
+    Path path = createTempFile("one\n");
+    state = StateContexts.newDefaultInstance();
+    StandardLibrary.Installation installation =
+        StandardLibrary.in(tempFilesIn(dir)).install(state);
+    env = installation.globals();
+    exec("" //
+        + "tmp = io.tmpfile()\n" //
+        + "opened = io.open(..., 'r')\n", path.toString());
+
+    // When:
+    installation.close();
+
+    // Then:
+    assertThat(exec("return io.type(tmp), io.type(opened), io.type(io.stdout)"))
+        .containsExactly("closed file", "closed file", "file");
+    assertThat(countFiles(dir)).isEqualTo(0);
+  }
+
+  @Test
   public void test_closeAll__closes_the_open_files_and_removes_temporary_files()
       throws Exception {
     // Given:
