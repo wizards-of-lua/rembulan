@@ -193,6 +193,12 @@ public final class BasicLib {
 	 * </ul>
 	 * </blockquote>
 	 *
+	 * <p><b>Rembulan does not support this function:</b> the JVM manages the memory, so none
+	 * of the above can be done (not even {@code "count"}: the memory of a Lua state cannot be
+	 * told apart from the rest of the JVM's). Every call, whatever its arguments, raises the
+	 * error "collectgarbage is not supported: the JVM manages the memory". A host that wants
+	 * something else can install its own function.</p>
+	 *
 	 * @return  the {@code collectgarbage} function
 	 *
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-collectgarbage">
@@ -1580,6 +1586,8 @@ public final class BasicLib {
 
 	static class CollectGarbage extends AbstractLibFunction {
 
+		static final String NOT_SUPPORTED = "collectgarbage is not supported: the JVM manages the memory";
+
 		@Override
 		protected String name() {
 			return "collectgarbage";
@@ -1587,10 +1595,7 @@ public final class BasicLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			if (args.hasNext()) {
-				throw new UnsupportedOperationException();  // TODO
-			}
-			// TODO
+			throw new LuaRuntimeException(NOT_SUPPORTED);
 		}
 
 	}
