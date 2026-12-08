@@ -648,6 +648,24 @@ public final class IoLib {
     return defaultOutput;
   }
 
+  /**
+   * The function {@code io.close}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.close ([file])}
+   *
+   * <p>
+   * Equivalent to {@code file:close()}. Without a {@code file}, closes the default output
+   * file.
+   * </p>
+   * </blockquote>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.close"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.close</code></a>
+   */
   static class Close extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -682,6 +700,23 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.flush}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.flush ()}
+   *
+   * <p>
+   * Equivalent to {@code io.output():flush()}.
+   * </p>
+   * </blockquote>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.flush"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.flush</code></a>
+   */
   static class Flush extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -717,6 +752,34 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.input}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.input ([file])}
+   *
+   * <p>
+   * When called with a file name, it opens the named file (in text mode), and sets its handle as
+   * the default input file. When called with a file handle, it simply sets this file handle as the
+   * default input file. When called without arguments, it returns the current default input file.
+   * </p>
+   *
+   * <p>
+   * In case of errors this function raises the error, instead of returning an error code.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Without a {@link RuntimeEnvironment#fileSystem() file system}, Rembulan raises the error
+   * "no filesystem".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.input"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.input</code></a>
+   */
   static class Input extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -759,17 +822,38 @@ public final class IoLib {
   }
 
   /**
+   * The function {@code io.lines}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.lines ([filename, ···])}
+   *
+   * <p>
    * Opens the given file name in read mode and returns an iterator function that works like
-   * file:lines(···) over the opened file. When the iterator function detects the end of file, it
-   * returns no values (to finish the loop) and automatically closes the file.
-   * 
-   * The call io.lines() (with no file name) is equivalent to io.input():lines("*l"); that is, it
-   * iterates over the lines of the default input file. In this case, the iterator does not close
-   * the file when the loop ends.
-   * 
+   * {@code file:lines(···)} over the opened file. When the iterator function detects the end of
+   * file, it returns no values (to finish the loop) and automatically closes the file.
+   * </p>
+   *
+   * <p>
+   * The call {@code io.lines()} (with no file name) is equivalent to
+   * {@code io.input():lines("*l")}; that is, it iterates over the lines of the default input file.
+   * In this case, the iterator does not close the file when the loop ends.
+   * </p>
+   *
+   * <p>
    * In case of errors this function raises the error, instead of returning an error code.
-   * 
-   * @see http://www.lua.org/manual/5.3/manual.html#6.8
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Without a {@link RuntimeEnvironment#fileSystem() file system}, Rembulan raises the error
+   * "no filesystem".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.lines"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.lines</code></a>
    */
   static class Lines extends AbstractLibFunction {
 
@@ -819,6 +903,47 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.open}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.open (filename [, mode])}
+   *
+   * <p>
+   * This function opens a file, in the mode specified in the string {@code mode}. In case of
+   * success, it returns a new file handle.
+   * </p>
+   *
+   * <p>
+   * The {@code mode} string can be any of the following:
+   * </p>
+   * <ul>
+   * <li><b>"{@code r}":</b> read mode (the default);</li>
+   * <li><b>"{@code w}":</b> write mode;</li>
+   * <li><b>"{@code a}":</b> append mode;</li>
+   * <li><b>"{@code r+}":</b> update mode, all previous data is preserved;</li>
+   * <li><b>"{@code w+}":</b> update mode, all previous data is erased;</li>
+   * <li><b>"{@code a+}":</b> append update mode, previous data is preserved, writing is only
+   * allowed at the end of file.</li>
+   * </ul>
+   * <p>
+   * The {@code mode} string can also have a '{@code b}' at the end, which is needed in some
+   * systems to open the file in binary mode.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan opens the file in the runtime environment's
+   * {@link RuntimeEnvironment#fileSystem() file system}; the '{@code b}' makes no difference.
+   * Without a file system, it raises the error "no filesystem".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.open"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.open</code></a>
+   */
   static class Open extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -900,6 +1025,28 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.output}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.output ([file])}
+   *
+   * <p>
+   * Similar to {@code io.input}, but operates over the default output file.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Without a {@link RuntimeEnvironment#fileSystem() file system}, Rembulan raises the error
+   * "no filesystem".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.output"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.output</code></a>
+   */
   static class Output extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -949,6 +1096,23 @@ public final class IoLib {
     }
   }
 
+  /**
+   * The function {@code io.read}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.read (···)}
+   *
+   * <p>
+   * Equivalent to {@code io.input():read(···)}.
+   * </p>
+   * </blockquote>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.read"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.read</code></a>
+   */
   static class Read extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -1014,6 +1178,32 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.tmpfile}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.tmpfile ()}
+   *
+   * <p>
+   * In case of success, returns a handle for a temporary file. This file is opened in update mode
+   * and it is automatically removed when the program ends.
+   * </p>
+   * </blockquote>
+   *
+   * <p>
+   * Rembulan gets the file from the runtime environment's
+   * {@link RuntimeEnvironment#tempFileFactory() temporary file factory}, which removes it when it
+   * is closed. The host closes it when the program ends, with {@link #closeAll()} or
+   * {@link StandardLibrary.Installation#close()}. Without a factory, Rembulan raises the error
+   * "temporary files are not available".
+   * </p>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.tmpfile"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.tmpfile</code></a>
+   */
   static class TmpFile extends AbstractLibFunction {
 
     private final IoLib lib;
@@ -1043,6 +1233,23 @@ public final class IoLib {
 
   }
 
+  /**
+   * The function {@code io.write}.
+   *
+   * <p>
+   * The following is the corresponding entry from the Lua Reference Manual:
+   * </p>
+   *
+   * <blockquote> {@code io.write (···)}
+   *
+   * <p>
+   * Equivalent to {@code io.output():write(···)}.
+   * </p>
+   * </blockquote>
+   *
+   * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-io.write"> the Lua 5.3 Reference
+   *      Manual entry for <code>io.write</code></a>
+   */
   static class Write extends AbstractLibFunction {
 
     private final IoLib lib;
