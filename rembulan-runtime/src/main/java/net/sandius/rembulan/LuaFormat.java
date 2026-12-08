@@ -197,11 +197,35 @@ public final class LuaFormat {
 		}
 	}
 
+	/** As C's {@code isspace}: the space and the characters from {@code \t} to {@code \r}. */
+	private static boolean isSpace(char c) {
+		return c == ' ' || (c >= '\t' && c <= '\r');
+	}
+
+	private static boolean isDigit(char c) {
+		return c >= '0' && c <= '9';
+	}
+
+	private static int skipSpace(String s, int i) {
+		while (i < s.length() && isSpace(s.charAt(i))) i++;
+		return i;
+	}
+
+	private static boolean isHexPrefix(String s, int i) {
+		return i + 1 < s.length() && s.charAt(i) == '0'
+				&& (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X');
+	}
+
 	/**
 	 * Parses the string {@code s} as an integer according to the Lua lexer rules.
 	 * When {@code s} is not an integer numeral, throws a {@link NumberFormatException}.
 	 *
-	 * <p>This method ignores leading and trailing whitespace in {@code s}.</p>
+	 * <p>As Lua 5.3's {@code l_str2int}: an optional sign, then decimal digits or {@code 0x}
+	 * and hexadecimal digits (at least one). A hexadecimal numeral wraps around; a decimal one
+	 * that does not fit is no integer numeral (it is a float numeral).</p>
+	 *
+	 * <p>This method ignores leading and trailing whitespace in {@code s} (as C's
+	 * {@code isspace}).</p>
 	 *
 	 * @param s  string to be parsed, must not be {@code null}
 	 * @return  the integer value represented by {@code s}
@@ -211,38 +235,54 @@ public final class LuaFormat {
 	 *                                an integer value
 	 */
 	public static long parseInteger(String s) throws NumberFormatException {
-		s = s.trim();
-		if (s.startsWith("0x") || s.startsWith("0X")) {
-			long l = 0;
-			int from = Math.max(2, s.length() - 16);
-
-			for (int idx = 2; idx < from; idx++) {
-				if (hexValue(s.charAt(idx)) < 0) {
-					throw new NumberFormatException("Illegal character #" + idx + " in \"" + s + "\"");
-				}
+		int i = skipSpace(s, 0);
+		boolean negative = false;
+		if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
+			negative = s.charAt(i) == '-';
+			i++;
+		}
+		long value = 0;
+		int digits = 0;
+		if (isHexPrefix(s, i)) {
+			for (i += 2; i < s.length() && hexValue(s.charAt(i)) >= 0; i++, digits++) {
+				value = value << 4 | hexValue(s.charAt(i));  // wraps around, as in Lua
 			}
-
-			// only take the last 16 characters of the string for the value
-			for (int idx = Math.max(2, s.length() - 16); idx < s.length(); idx++) {
-				int hex = hexValue(s.charAt(idx));
-				if (hex < 0) {
-					throw new NumberFormatException("Illegal character #" + idx + " in \"" + s + "\"");
-				}
-				l = l << 4 | hex;
-			}
-
-			return l;
+			value = negative ? -value : value;
 		}
 		else {
-			return Long.parseLong(s);
+			// accumulate negatively, so that the minimum integer fits too
+			for (; i < s.length() && isDigit(s.charAt(i)); i++, digits++) {
+				int d = s.charAt(i) - '0';
+				if (value < (Long.MIN_VALUE + d) / 10) {
+					throw new NumberFormatException("Integer overflow: \"" + s + "\"");
+				}
+				value = value * 10 - d;
+			}
+			if (!negative) {
+				if (value == Long.MIN_VALUE) {
+					throw new NumberFormatException("Integer overflow: \"" + s + "\"");
+				}
+				value = -value;
+			}
 		}
+		if (digits == 0 || skipSpace(s, i) != s.length()) {
+			throw new NumberFormatException("Not an integer numeral: \"" + s + "\"");
+		}
+		return value;
 	}
 
 	/**
 	 * Parses the string {@code s} as a float according to the Lua lexer rules.
 	 * When {@code s} is not a float numeral, throws a {@link NumberFormatException}.
 	 *
-	 * <p>This method ignores leading and trailing whitespace in {@code s}.</p>
+	 * <p>As Lua 5.3's {@code l_str2d}: an optional sign, then a decimal numeral (digits with an
+	 * optional decimal point, at least one digit, and an optional exponent {@code e}) or
+	 * {@code 0x} and a hexadecimal one (with the exponent {@code p}). Nothing else: no
+	 * {@code inf} or {@code nan}, and none of Java's suffixes such as {@code f} or
+	 * {@code d}.</p>
+	 *
+	 * <p>This method ignores leading and trailing whitespace in {@code s} (as C's
+	 * {@code isspace}).</p>
 	 *
 	 * @param s  the string to be parsed, must not be {@code null}
 	 * @return  the float value represented by {@code s}
@@ -252,18 +292,40 @@ public final class LuaFormat {
 	 *                                a float value
 	 */
 	public static double parseFloat(String s) throws NumberFormatException {
-		try {
-			return Double.parseDouble(s);
+		int start = skipSpace(s, 0);
+		int i = start;
+		if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) i++;
+		boolean hex = isHexPrefix(s, i);
+		if (hex) i += 2;
+		int digits = 0;
+		for (; i < s.length() && (hex ? hexValue(s.charAt(i)) >= 0 : isDigit(s.charAt(i))); i++) {
+			digits++;
 		}
-		catch (NumberFormatException e0) {
-			// might be missing the trailing exponent for hex floating point constants
-			try {
-				return Double.parseDouble(s.trim() + "p0");
-			}
-			catch (NumberFormatException e1) {
-				throw new NumberFormatException("Not a number: " + s);
+		if (i < s.length() && s.charAt(i) == '.') {
+			for (i++; i < s.length() && (hex ? hexValue(s.charAt(i)) >= 0 : isDigit(s.charAt(i))); i++) {
+				digits++;
 			}
 		}
+		if (digits == 0) {
+			throw new NumberFormatException("Not a number: " + s);
+		}
+		boolean exponent = false;
+		if (i < s.length() && (hex ? "pP" : "eE").indexOf(s.charAt(i)) >= 0) {
+			int e = i + 1;
+			if (e < s.length() && (s.charAt(e) == '-' || s.charAt(e) == '+')) e++;
+			if (e < s.length() && isDigit(s.charAt(e))) {
+				while (e < s.length() && isDigit(s.charAt(e))) e++;
+				i = e;
+				exponent = true;
+			}
+			// else: as strtod, the exponent mark is not part of the numeral (and then not the end)
+		}
+		if (skipSpace(s, i) != s.length()) {
+			throw new NumberFormatException("Not a number: " + s);
+		}
+		String numeral = s.substring(start, i);
+		// Java's syntax is a superset of what is left: a hexadecimal float needs its exponent
+		return Double.parseDouble(hex && !exponent ? numeral + "p0" : numeral);
 	}
 
 	/**

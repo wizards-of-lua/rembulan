@@ -45,13 +45,14 @@ public final class Conversions {
 	 *          representation), or {@code null} if {@code s} does not have a numerical value
 	 */
 	public static Number numericalValueOf(ByteString s) {
-		String trimmed = s.toString().trim();
+		// the parsers skip the white space Lua skips (Java's trim takes all control characters)
+		String string = s.toString();
 		try {
-			return Long.valueOf(LuaFormat.parseInteger(trimmed));
+			return Long.valueOf(LuaFormat.parseInteger(string));
 		}
 		catch (NumberFormatException ei) {
 			try {
-				return Double.valueOf(LuaFormat.parseFloat(trimmed));
+				return Double.valueOf(LuaFormat.parseFloat(string));
 			}
 			catch (NumberFormatException ef) {
 				return null;

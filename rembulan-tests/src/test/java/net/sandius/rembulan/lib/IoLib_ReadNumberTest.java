@@ -46,6 +46,14 @@ public class IoLib_ReadNumberTest extends TestBase {
   }
 
   @Test
+  public void test_signed_and_empty_hexadecimal_numerals() throws Exception {
+    // the conversion of what was read (#69)
+    assertThat(readNumber("-0x10")).containsExactly(-16L, "");
+    assertThat(readNumber("0x")).containsExactly(null, "");
+    assertThat(readNumber("0xg")).containsExactly(null, "g");
+  }
+
+  @Test
   public void test_several_numbers() throws Exception {
     Path path = createTempFile("12 0x10 abc");
     assertThat(run("local f = io.open(...) return f:read('n', 'n', 'n')", path.toString()))
