@@ -20,6 +20,7 @@ import java.util.List;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaFormat;
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.impl.DefaultUserdata;
@@ -480,7 +481,10 @@ public abstract class IoFile extends DefaultUserdata {
       WorkMeter bytes = WorkMeter.forWriteBytes(context);
 
       while (args.hasNext()) {
-        final ByteString s = args.nextString();
+        // as Lua 5.3: a float as %.14g, without the ".0" of tostring
+        final ByteString s = args.peek() instanceof Double
+            ? LuaFormat.toWriteByteString((Double) args.nextAny())
+            : args.nextString();
         bytes.steps(s.lengthEstimate());
         try {
           f.write(s);

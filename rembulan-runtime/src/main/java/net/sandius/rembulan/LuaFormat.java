@@ -16,6 +16,9 @@
 
 package net.sandius.rembulan;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Objects;
@@ -160,12 +163,188 @@ public final class LuaFormat {
 		return toByteString(f).toString();
 	}
 
+	/** As Lua 5.3's {@code LUAI_NUMFFORMAT}: {@code %.14g} of a finite {@code f}. */
+	private static String numberFormat(double f) {
+		boolean negative = f < 0 || (f == 0 && 1 / f < 0);
+		return (negative ? "-" : "") + formatDecimal(Math.abs(f), 'g', 14, false);
+	}
+
 	private static ByteString finiteDoubleToByteString(double f) {
-		// f assumed not to be NaN or infinite
-		// TODO: check precision used in Lua
-		// TODO: don't go via java.lang.String
-		String s = Double.toString(f).toLowerCase();
-		return ByteString.of(s);
+		String s = numberFormat(f);
+		// as Lua 5.3's tostringbuff: a float that looks like an integer gets ".0"
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c != '-' && (c < '0' || c > '9')) {
+				return ByteString.of(s);
+			}
+		}
+		return ByteString.of(s + ".0");
+	}
+
+	/**
+	 * Returns the float value {@code f} as Lua 5.3's {@code io.write} writes it: as
+	 * {@code %.14g}, without the {@code ".0"} that {@link #toByteString(double)} adds to a float
+	 * that looks like an integer ({@code 1.0} is {@code "1"}).
+	 *
+	 * @param f  the float value
+	 * @return  byte string representation of {@code f} for {@code io.write}
+	 */
+	public static ByteString toWriteByteString(double f) {
+		if (Double.isNaN(f)) return NAN;
+		else if (Double.isInfinite(f)) return f > 0 ? INF : NEG_INF;
+		else return ByteString.of(numberFormat(f));
+	}
+
+	/**
+	 * Formats a finite, non-negative number as C's printf does with {@code %f}, {@code %e} or
+	 * {@code %g}: rounding its exact binary value, ties to even.
+	 *
+	 * @param v  the number, finite and not negative
+	 * @param spec  {@code 'f'}, {@code 'e'} or {@code 'g'}
+	 * @param precision  the precision, or a negative number for the default (6)
+	 * @param altForm  whether to use the alternative form ({@code #})
+	 * @return  the formatted number, without a sign
+	 */
+	public static String formatDecimal(double v, char spec, int precision, boolean altForm) {
+		switch (spec) {
+			case 'f':
+				return fixed(new BigDecimal(v), precision < 0 ? 6 : precision, altForm);
+			case 'e': {
+				int p = precision < 0 ? 6 : precision;
+				return scientific(decimalOf(v, p + 1), p, altForm);
+			}
+			default: {
+				// %g: %e or %f, whichever suits the exponent, with precision significant digits
+				int p = precision < 0 ? 6 : Math.max(precision, 1);
+				BigDecimal value = decimalOf(v, p);
+				if (!altForm) {
+					return shortG(value.round(new MathContext(p, RoundingMode.HALF_EVEN)), p);
+				}
+				int x = exponent(value, p);
+				return p > x && x >= -4
+						? fixed(value, p - 1 - x, true)
+						: scientific(value, p - 1, true);
+			}
+		}
+	}
+
+	/**
+	 * Returns {@code %g} without the alternative form of {@code rounded}, which is rounded to
+	 * {@code p} significant digits already: without trailing zeros.
+	 */
+	private static String shortG(BigDecimal rounded, int p) {
+		if (rounded.signum() == 0) {
+			return "0";
+		}
+		int x = rounded.precision() - rounded.scale() - 1;  // the decimal exponent
+		String digits = rounded.unscaledValue().toString();
+		int end = digits.length();
+		while (end > 1 && digits.charAt(end - 1) == '0') end--;
+		digits = digits.substring(0, end);
+
+		StringBuilder bld = new StringBuilder(24);
+		if (x < -4 || x >= p) {
+			bld.append(digits.charAt(0));
+			if (digits.length() > 1) {
+				bld.append('.').append(digits, 1, digits.length());
+			}
+			bld.append(x < 0 ? "e-" : "e+");
+			if (Math.abs(x) < 10) bld.append('0');
+			bld.append(Math.abs(x));
+		}
+		else if (x >= 0) {
+			if (digits.length() > x + 1) {
+				bld.append(digits, 0, x + 1).append('.').append(digits, x + 1, digits.length());
+			}
+			else {
+				bld.append(digits);
+				for (int i = digits.length(); i <= x; i++) bld.append('0');
+			}
+		}
+		else {
+			bld.append("0.");
+			for (int i = -1; i > x; i--) bld.append('0');
+			bld.append(digits);
+		}
+		return bld.toString();
+	}
+
+	private static final long[] POWERS_OF_TEN = {
+			1L, 10L, 100L, 1000L, 10000L, 100000L, 1000000L, 10000000L, 100000000L, 1000000000L,
+			10000000000L, 100000000000L, 1000000000000L, 10000000000000L, 100000000000000L,
+			1000000000000000L, 10000000000000000L, 100000000000000000L, 1000000000000000000L };
+
+	/**
+	 * Returns a decimal that rounds to {@code significantDigits} digits (ties to even) as the
+	 * exact binary value of {@code v} does: Java's shortest decimal of {@code v} if that is
+	 * certain, else the exact value, which takes much longer to round.
+	 *
+	 * <p>The shortest decimal of a normal number (at most 17 significant digits) differs from the
+	 * exact value by at most half an ulp of {@code v}, which is less than 12 units of its 17th significant digit. Up
+	 * to 15 significant digits, both round alike if the shortest decimal has no more digits, or
+	 * if its digits that the rounding drops are further than that from a midpoint.</p>
+	 */
+	private static BigDecimal decimalOf(double v, int significantDigits) {
+		// a subnormal number has fewer significant bits: its shortest decimal can be far off
+		if (significantDigits > 15 || !(Math.abs(v) >= Double.MIN_NORMAL) || Double.isInfinite(v)) {
+			return new BigDecimal(v);
+		}
+		BigDecimal shortest = BigDecimal.valueOf(v);
+		int precision = shortest.precision();
+		if (precision <= significantDigits) {
+			return shortest;
+		}
+		if (precision <= 18) {
+			int dropped = precision - significantDigits;
+			long tail = shortest.unscaledValue().longValue() % POWERS_OF_TEN[dropped];
+			// the distance of the dropped digits from the midpoint, in units of the 17th digit
+			double fromMidpoint = Math.abs(2 * tail - POWERS_OF_TEN[dropped]) / 2.0
+					* Math.pow(10, 17 - precision);
+			if (fromMidpoint > 25) {
+				return shortest;
+			}
+		}
+		return new BigDecimal(v);
+	}
+
+	private static String fixed(BigDecimal v, int precision, boolean altForm) {
+		String s = v.setScale(precision, RoundingMode.HALF_EVEN).toPlainString();
+		return altForm && precision == 0 ? s + "." : s;
+	}
+
+	private static String scientific(BigDecimal v, int precision, boolean altForm) {
+		int x = exponent(v, precision + 1);
+		String digits = v.signum() == 0
+				? "0"
+				: v.round(new MathContext(precision + 1, RoundingMode.HALF_EVEN)).unscaledValue().toString();
+		// the rounded digits, without trailing zeros BigDecimal may have dropped
+		StringBuilder bld = new StringBuilder(padWithZeros(digits, precision + 1).substring(0, precision + 1));
+		if (precision > 0 || altForm) {
+			bld.insert(1, '.');
+		}
+		bld.append(x < 0 ? "e-" : "e+");
+		String exp = Integer.toString(Math.abs(x));
+		if (exp.length() < 2) {
+			bld.append('0');
+		}
+		return bld.append(exp).toString();
+	}
+
+	/** The decimal exponent of the number after rounding it to the given significant digits. */
+	private static int exponent(BigDecimal v, int significantDigits) {
+		if (v.signum() == 0) {
+			return 0;
+		}
+		BigDecimal rounded = v.round(new MathContext(significantDigits, RoundingMode.HALF_EVEN));
+		return rounded.precision() - rounded.scale() - 1;
+	}
+
+	private static String padWithZeros(String s, int width) {
+		StringBuilder bld = new StringBuilder(s);
+		while (bld.length() < width) {
+			bld.append('0');
+		}
+		return bld.toString();
 	}
 
 	private static final ByteString NEG_INF = ByteString.constOf("-" + INF);
