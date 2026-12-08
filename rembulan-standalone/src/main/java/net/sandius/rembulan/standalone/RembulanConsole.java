@@ -237,6 +237,12 @@ public class RembulanConsole {
 		}
 	}
 
+	/**
+	 * Runs the steps of the command line, then the interactive mode if it is on.
+	 *
+	 * @return  {@code true} if the steps ran without an error, {@code false} if one failed
+	 *          (the following steps and the interactive mode do not run)
+	 */
 	public boolean start() throws CallException, IOException {
 		try {
 			for (CommandLineArguments.Step step : config.steps()) {
@@ -425,7 +431,7 @@ public class RembulanConsole {
 
 		int rc;
 		try {
-			rc = console.start() ? 1 : 0;
+			rc = console.start() ? 0 : 1;
 		}
 		catch (CallException ex) {
 			// error while retrieving _PROMPT or _PROMPT2
