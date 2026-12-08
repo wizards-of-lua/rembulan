@@ -179,6 +179,12 @@ public class RembulanConsole {
 	private void executeProgram(String sourceText, String sourceFileName, String[] args)
 			throws LoaderException, CallException {
 
+		executeProgram(ByteString.of(Objects.requireNonNull(sourceText)), sourceFileName, args);
+	}
+
+	private void executeProgram(ByteString sourceText, String sourceFileName, String[] args)
+			throws LoaderException, CallException {
+
 		Objects.requireNonNull(sourceText);
 		Objects.requireNonNull(sourceFileName);
 		Objects.requireNonNull(args);
@@ -195,7 +201,7 @@ public class RembulanConsole {
 			throws LoaderException, CallException  {
 
 		Objects.requireNonNull(fileName);
-		final String source;
+		final ByteString source;
 		try {
 			source = Utils.readFile(fileName);
 		}
@@ -209,7 +215,7 @@ public class RembulanConsole {
 	private void executeStdin(String[] args)
 			throws LoaderException, CallException  {
 
-		final String source;
+		final ByteString source;
 		try {
 			source = Utils.readInputStream(in);
 		}

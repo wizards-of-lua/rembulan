@@ -1,5 +1,7 @@
 package net.sandius.rembulan.parser;
 
+import net.sandius.rembulan.ByteString;
+
 /**
  * Parse exceptions for errors that have a line but no parser state: lexical errors, errors found
  * in a grammar action or after parsing.
@@ -49,7 +51,9 @@ public final class ParseExceptions {
 	 */
 	static ParseException near(String message, Token t) {
 		boolean eof = t.kind == ParserConstants.EOF;
-		return at(message + " near " + (eof ? "<eof>" : "'" + t.image + "'"), t.beginLine, eof);
+		// the parser reads the raw form of the chunk's bytes: the message is text
+		String near = eof ? "<eof>" : "'" + ByteString.fromRaw(t.image).toString() + "'";
+		return at(message + " near " + near, t.beginLine, eof);
 	}
 
 }

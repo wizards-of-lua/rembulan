@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.compiler.analysis.DependencyAnalyser;
 import net.sandius.rembulan.compiler.analysis.DependencyInfo;
 import net.sandius.rembulan.compiler.analysis.LivenessAnalyser;
@@ -43,7 +44,7 @@ import net.sandius.rembulan.parser.analysis.NameResolver;
 import net.sandius.rembulan.parser.ast.Chunk;
 import net.sandius.rembulan.util.ByteVector;
 
-import java.io.ByteArrayInputStream;
+import java.io.StringReader;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
@@ -93,9 +94,9 @@ public class LuaCompiler {
 	/** The line in the message of a lexical error (JavaCC's {@code TokenMgrError.LexicalErr}). */
 	private static final Pattern LEXICAL_ERROR_LINE = Pattern.compile("^Lexical error at line (\\d+),");
 
-	private static Chunk parse(String sourceText) throws ParseException {
-		ByteArrayInputStream bais = new ByteArrayInputStream(sourceText.getBytes());
-		Parser parser = new Parser(bais);
+	private static Chunk parse(ByteString sourceText) throws ParseException {
+		// a character per byte, as Lua reads a chunk: string literals keep their bytes
+		Parser parser = new Parser(new StringReader(sourceText.toRawString()));
 		try {
 			return parser.Chunk();
 		}
@@ -221,7 +222,8 @@ public class LuaCompiler {
 	/**
 	 * Compiles the Lua source string {@code sourceText} into Java bytecode, giving the main
 	 * class the name {@code rootClassName}, and using {@code sourceFileName} as the name
-	 * of the source file (for debugging information),
+	 * of the source file (for debugging information). The source is the text's UTF-8 bytes
+	 * (see {@link #compile(ByteString, String, String)}).
 	 *
 	 * @param sourceText  source text, must not be {@code null}
 	 * @param sourceFileName  file name of the source, must not be {@code null}
@@ -237,6 +239,29 @@ public class LuaCompiler {
 	 */
 	public CompiledModule compile(String sourceText, String sourceFileName, String rootClassName)
 			throws ParseException, TokenMgrError {
+
+		return compile(ByteString.of(sourceText), sourceFileName, rootClassName);
+	}
+
+	/**
+	 * Compiles the Lua source {@code sourceText}, given as bytes, into Java bytecode, giving the
+	 * main class the name {@code rootClassName}, and using {@code sourceFileName} as the name
+	 * of the source file (for debugging information). As in Lua, a string literal keeps the
+	 * bytes it has in {@code sourceText}.
+	 *
+	 * @param sourceText  source text, must not be {@code null}
+	 * @param sourceFileName  file name of the source, must not be {@code null}
+	 * @param rootClassName  class name of the main class, must not be {@code null}
+	 * @return  {@code sourceText} compiled into a loadable module
+	 *
+	 * @throws NullPointerException  if {@code sourceText}, {@code sourceFileName}
+	 *                               or {@code rootClassName} is {@code null}
+	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
+	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
+	 *                         without a visible label); its {@code currentToken} gives the line
+	 */
+	public CompiledModule compile(ByteString sourceText, String sourceFileName, String rootClassName)
+			throws ParseException {
 
 		Objects.requireNonNull(sourceText);
 

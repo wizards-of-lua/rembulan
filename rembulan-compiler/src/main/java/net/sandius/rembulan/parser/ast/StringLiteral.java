@@ -259,9 +259,19 @@ public class StringLiteral extends Literal {
 		return fromString(ByteString.of(s));
 	}
 
-	// TODO: use a ByteString parameter
+	/**
+	 * Returns the literal of a long bracket: {@code s} as it is, without escapes.
+	 *
+	 * @param s  the bytes between the brackets, must not be {@code null}
+	 * @return  the literal
+	 */
+	public static StringLiteral verbatim(ByteString s) {
+		return new StringLiteral(Objects.requireNonNull(s));
+	}
+
+	@Deprecated
 	public static StringLiteral verbatim(String s) {
-		return new StringLiteral(ByteString.of(s));
+		return verbatim(ByteString.of(s));
 	}
 
 	public static StringLiteral fromName(Name n) {

@@ -8,26 +8,33 @@ import java.nio.file.Path;
 
 import org.junit.Test;
 
+import net.sandius.rembulan.ByteString;
+
 /**
- * The standalone console reads script files and standard input as UTF-8, as {@code load} treats
- * its strings, so that non-ASCII characters in string literals keep their bytes.
+ * The standalone console reads script files and standard input as bytes, as Lua does (#72), so
+ * that string literals keep their bytes: UTF-8 ones (#50) and others.
  */
 public class Utils_ReadFileTest {
 
   @Test
-  public void test_a_utf8_file_is_read_as_utf8() throws Exception {
-    Path file = Files.createTempFile("rembulan-utf8", ".lua");
+  public void test_a_file_is_read_as_its_bytes() throws Exception {
+    Path file = Files.createTempFile("rembulan-bytes", ".lua");
     try {
-      Files.write(file, "return \"汉字\"".getBytes(StandardCharsets.UTF_8));
-      assertThat(Utils.readFile(file.toString())).isEqualTo("return \"汉字\"");
+      byte[] bytes = "return \"汉字?\"".getBytes(StandardCharsets.UTF_8);
+      bytes[bytes.length - 2] = (byte) 0xff;  // not UTF-8
+      Files.write(file, bytes);
+      assertThat(Utils.readFile(file.toString())).isEqualTo(ByteString.copyOf(bytes));
     } finally {
       Files.delete(file);
     }
   }
 
   @Test
-  public void test_bytes_are_decoded_as_utf8() throws Exception {
-    assertThat(Utils.bytesToString("ä€".getBytes(StandardCharsets.UTF_8))).isEqualTo("ä€");
+  public void test_a_shebang_line_is_skipped_but_not_its_newline() throws Exception {
+    assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("#!/usr/bin/lua\nreturn '\u00ff'")))
+        .isEqualTo(ByteString.fromRaw("\nreturn '\u00ff'"));
+    assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("return 1")))
+        .isEqualTo(ByteString.fromRaw("return 1"));
   }
 
 }

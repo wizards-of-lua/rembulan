@@ -16,6 +16,7 @@ options {
 PARSER_BEGIN(Parser)
 package net.sandius.rembulan.parser;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.parser.ast.*;
 
 import java.util.*;
@@ -334,7 +335,8 @@ SourceElement<StringLiteral> Str() :
 	t=<LITERAL_STRING>
 		{
 			try {
-				return new SourceElement(src(t), StringLiteral.fromString(t.image));
+				// the source is the raw form of the chunk's bytes: a character per byte
+				return new SourceElement(src(t), StringLiteral.fromString(ByteString.fromRaw(t.image)));
 			}
 			catch (IllegalArgumentException ex) {
 				// an escape sequence out of range
@@ -349,9 +351,9 @@ SourceElement<StringLiteral> Str() :
 			return new SourceElement(
 					src(t),
 					// skip the leading newline if there is one
-					StringLiteral.verbatim(bld.length() > 0 && bld.charAt(0) == '\n'
+					StringLiteral.verbatim(ByteString.fromRaw(bld.length() > 0 && bld.charAt(0) == '\n'
 							? bld.substring(1)
-							: bld.toString()));
+							: bld.toString())));
 		}
 }
 

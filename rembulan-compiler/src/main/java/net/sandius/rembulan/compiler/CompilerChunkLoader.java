@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.load.ChunkClassLoader;
 import net.sandius.rembulan.load.ChunkLoader;
@@ -158,8 +159,18 @@ public class CompilerChunkLoader implements ChunkLoader {
 		return chunkClassLoader;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>The chunk is the UTF-8 bytes of {@code sourceText}.</p>
+	 */
 	@Override
 	public LuaFunction loadTextChunk(Variable env, String chunkName, String sourceText) throws LoaderException {
+		return loadTextChunk(env, chunkName, ByteString.of(Objects.requireNonNull(sourceText)));
+	}
+
+	@Override
+	public LuaFunction loadTextChunk(Variable env, String chunkName, ByteString sourceText) throws LoaderException {
 		Objects.requireNonNull(env);
 		Objects.requireNonNull(chunkName);
 		Objects.requireNonNull(sourceText);

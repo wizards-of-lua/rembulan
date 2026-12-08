@@ -16,12 +16,13 @@
 
 package net.sandius.rembulan.standalone;
 
+import net.sandius.rembulan.ByteString;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Objects;
@@ -32,38 +33,32 @@ final class Utils {
 		// not to be instantiated or extended
 	}
 
-	public static String bytesToString(byte[] bytes) {
-		// UTF-8, as load treats its strings: the compiler encodes string literals as UTF-8, so
-		// decoding as ISO-8859-1 encoded every non-ASCII character twice
-		return new String(bytes, StandardCharsets.UTF_8);
-	}
-
-	public static String readFile(String fileName) throws IOException {
+	/** Reads the file {@code fileName}: a chunk is bytes, as in Lua. */
+	public static ByteString readFile(String fileName) throws IOException {
 		Objects.requireNonNull(fileName);
-		return bytesToString(Files.readAllBytes(Paths.get(fileName)));
+		return ByteString.copyOf(Files.readAllBytes(Paths.get(fileName)));
 	}
 
-	public static String readInputStream(InputStream stream) throws IOException {
-		// FIXME: this ia a quick-and-dirty hack
-
+	/** Reads {@code stream} to its end: a chunk is bytes, as in Lua. */
+	public static ByteString readInputStream(InputStream stream) throws IOException {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-		int b;
-		do {
-			b = stream.read();
-			if (b != -1) {
-				baos.write(b);
-			}
-		} while (b != -1);
-
-		return bytesToString(baos.toByteArray());
+		byte[] buffer = new byte[8192];
+		int n;
+		while ((n = stream.read(buffer)) != -1) {
+			baos.write(buffer, 0, n);
+		}
+		return ByteString.copyOf(baos.toByteArray());
 	}
 
-	public static String skipLeadingShebang(String s) {
-		if (s.startsWith("#")) {
-			int endOfFirstLine = s.indexOf('\n');
+	/** Returns {@code s} without a first line that starts with {@code #}, but with its newline. */
+	public static ByteString skipLeadingShebang(ByteString s) {
+		String raw = s.toRawString();
+		if (raw.startsWith("#")) {
+			int endOfFirstLine = raw.indexOf('\n');
 			// don't skip the newline at the end of the shebang
-			return endOfFirstLine >= 0 ? s.substring(endOfFirstLine) : "";
+			return endOfFirstLine >= 0
+					? ByteString.fromRaw(raw.substring(endOfFirstLine))
+					: ByteString.empty();
 		}
 		else {
 			return s;

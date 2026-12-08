@@ -1694,7 +1694,7 @@ public final class BasicLib {
 		private void loadFromString(ExecutionContext context, String chunkName, Object env, ByteString chunkText) {
 			final LuaFunction fn;
 			try {
-				fn = loader.loadTextChunk(new Variable(env), chunkName, chunkText.toString());
+				fn = loader.loadTextChunk(new Variable(env), chunkName, chunkText);
 			}
 			catch (LoaderException ex) {
 				chargeCompiling(context, chunkText);
@@ -1850,7 +1850,7 @@ public final class BasicLib {
 			byte[] bytes = Files.readAllBytes(p);
 			ByteString chunkText = ByteString.copyOf(bytes);
 			try {
-				fn = loader.loadTextChunk(new Variable(env), fileName, chunkText.toString());
+				fn = loader.loadTextChunk(new Variable(env), fileName, chunkText);
 			}
 			finally {
 				chargeCompiling(context, chunkText);

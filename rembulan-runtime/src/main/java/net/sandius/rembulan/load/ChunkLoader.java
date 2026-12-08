@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.load;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.runtime.LuaFunction;
 
@@ -47,6 +48,32 @@ public interface ChunkLoader {
 	 *                               is {@code null}
 	 */
 	LuaFunction loadTextChunk(Variable env, String chunkName, String chunk) throws LoaderException;
+
+	/**
+	 * Loads the text chunk {@code chunk}, given as bytes as Lua reads it (for {@code load},
+	 * {@code loadfile}, {@code dofile} and {@code require}), and returns it as an instance of
+	 * {@link LuaFunction}, supplying {@code env} as the chunk's sole upvalue. As in Lua, a
+	 * string literal keeps the bytes it has in {@code chunk}.
+	 *
+	 * <p>The default implementation decodes {@code chunk} as UTF-8 and calls
+	 * {@link #loadTextChunk(Variable, String, String)}: a byte that is not part of valid UTF-8
+	 * does not survive that.</p>
+	 *
+	 * @param env  the variable to be used as the sole upvalue of {@code chunk},
+	 *             must not be {@code null}
+	 * @param chunkName  chunk name, must not be {@code null}
+	 * @param chunk  chunk text, must not be {@code null}
+	 * @return  a function object
+	 *
+	 * @throws LoaderException  if {@code chunk} cannot be converted to a Lua function object
+	 *
+	 * @throws NullPointerException  if {@code env}, {@code chunkName} or {@code chunk}
+	 *                               is {@code null}
+	 */
+	default LuaFunction loadTextChunk(Variable env, String chunkName, ByteString chunk)
+			throws LoaderException {
+		return loadTextChunk(env, chunkName, chunk.toString());
+	}
 
 	// TODO: binary chunks
 //	LuaFunction loadBinaryChunk(Variable env, String chunkName, byte[] chunk, int offset, int len) throws LoaderException;
