@@ -1300,14 +1300,68 @@ public final class StringLib {
 
 			if (o == null) s = LuaFormat.NIL.toString();
 			else if (o instanceof Boolean) s = LuaFormat.toString(((Boolean) o).booleanValue());
-			else if (o instanceof String) s = LuaFormat.escape((String) o);
-			else if (o instanceof ByteString) s = LuaFormat.escape((ByteString) o);
-			else if (o instanceof Number) s = Conversions.stringValueOf((Number) o).toString();
+			else if (o instanceof String) s = quoted(ByteString.of((String) o).toRawString());
+			else if (o instanceof ByteString) s = quoted(((ByteString) o).toRawString());
+			else if (o instanceof Number) s = literal(Conversions.toCanonicalNumber((Number) o));
 			else {
 				throw new BadArgumentException(args.position(), name(), "value has no literal form");
 			}
 
 			bld.append(s);
+		}
+
+		/**
+		 * As Lua 5.3's {@code addquoted}: {@code raw} (a byte per character) in double quotes, with
+		 * a backslash before {@code "}, {@code \} and a newline, a control character as a decimal
+		 * escape ({@code \9}, or {@code \009} if a digit follows), and every other byte as it is.
+		 */
+		private static String quoted(String raw) {
+			StringBuilder bld = new StringBuilder(raw.length() + 2);
+			bld.append('"');
+			for (int i = 0; i < raw.length(); i++) {
+				char c = raw.charAt(i);
+				if (c == '"' || c == '\\' || c == '\n') {
+					bld.append('\\').append(c);
+				}
+				else if (c < 32 || c == 127) {
+					// as C's iscntrl
+					String code = Integer.toString(c);
+					char next = i + 1 < raw.length() ? raw.charAt(i + 1) : 0;
+					bld.append('\\');
+					if (next >= '0' && next <= '9') {
+						bld.append("000", code.length(), 3);
+					}
+					bld.append(code);
+				}
+				else {
+					bld.append(c);
+				}
+			}
+			return bld.append('"').toString();
+		}
+
+		/**
+		 * As Lua 5.3's {@code addliteral} for a number: an integer in decimal (the minimum integer
+		 * in hexadecimal, as no decimal literal reads back as it), a float as C's {@code %a}.
+		 */
+		private static String literal(Number n) {
+			if (n instanceof Double) {
+				double d = n.doubleValue();
+				if (Double.isNaN(d) || Double.isInfinite(d)) {
+					return LuaFormat.toString(d);
+				}
+				// C's %a from Java's: "0x1.0p0" is "0x1p+0"
+				String s = Double.toHexString(d);
+				int p = s.indexOf('p');
+				String mantissa = s.substring(0, p);
+				if (mantissa.endsWith(".0")) {
+					mantissa = mantissa.substring(0, mantissa.length() - 2);
+				}
+				String exponent = s.substring(p + 1);
+				return mantissa + "p" + (exponent.startsWith("-") ? exponent : "+" + exponent);
+			}
+			long l = n.longValue();
+			return l == Long.MIN_VALUE ? "0x8000000000000000" : Long.toString(l);
 		}
 
 		private int placeholder(ExecutionContext context, WorkMeter work, String fmt, int from, StringBuilder bld, ArgumentIterator args)
