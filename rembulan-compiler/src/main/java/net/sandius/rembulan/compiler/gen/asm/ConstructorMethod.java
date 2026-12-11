@@ -47,6 +47,7 @@ class ConstructorMethod {
 		this.runMethod = Objects.requireNonNull(runMethod);
 	}
 
+	// the most upvalues: ASMBytecodeEmitter.maxUpvalues()
 	public Type methodType() {
 		Type[] args = new Type[context.fn.upvals().size()];
 		Arrays.fill(args, Type.getType(Variable.class));

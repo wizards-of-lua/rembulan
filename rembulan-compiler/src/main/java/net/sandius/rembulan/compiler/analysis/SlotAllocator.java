@@ -29,6 +29,10 @@ public class SlotAllocator {
 	private final Map<Var, Integer> varSlots;
 
 	private IRNode currentNode;
+	/** The line of the code being allocated (0 while not known). */
+	private int currentLine;
+	/** For each slot, the lowest line where something is put into it (0: not known). */
+	private int[] slotLines = new int[16];
 
 	public SlotAllocator(IRFunc fn) {
 		this.fn = Objects.requireNonNull(fn);
@@ -128,14 +132,25 @@ public class SlotAllocator {
 		if (hasSlot(v)) {
 			throw new IllegalStateException("Slot already assigned for variable " + v);
 		}
-		varSlots.put(v, findFreeSlot(liveness, node));
+		varSlots.put(v, noteLine(findFreeSlot(liveness, node)));
 	}
 
 	private void assignSlot(AbstractVal v, LivenessInfo liveness, IRNode node) {
 		if (hasSlot(v)) {
 			throw new IllegalStateException("Slot already assigned for value " + v);
 		}
-		valSlots.put(v, findFreeSlot(liveness, node));
+		valSlots.put(v, noteLine(findFreeSlot(liveness, node)));
+	}
+
+	/** Notes the current line for the slot {@code idx} (where a function needs too many). */
+	private int noteLine(int idx) {
+		if (idx >= slotLines.length) {
+			slotLines = Arrays.copyOf(slotLines, Math.max(idx + 1, slotLines.length * 2));
+		}
+		if (currentLine > 0 && (slotLines[idx] == 0 || currentLine < slotLines[idx])) {
+			slotLines[idx] = currentLine;
+		}
+		return idx;
 	}
 
 	public SlotAllocInfo process() {
@@ -164,11 +179,15 @@ public class SlotAllocator {
 
 		return new SlotAllocInfo(
 				Collections.unmodifiableMap(valSlots),
-				Collections.unmodifiableMap(varSlots));
+				Collections.unmodifiableMap(varSlots),
+				slotLines);
 	}
 
 	private void assignSlots(BasicBlock b, AllocatorVisitor visitor) {
 		for (BodyNode n : b.body()) {
+			if (n instanceof Line) {
+				currentLine = ((Line) n).lineNumber();
+			}
 			currentNode = n;  // FIXME
 			n.accept(visitor);
 			currentNode = null;

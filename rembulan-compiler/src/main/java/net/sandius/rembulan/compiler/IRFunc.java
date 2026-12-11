@@ -89,10 +89,10 @@ public class IRFunc {
 	private String origin;
 
 	/**
-	 * Code compiled with debug hooks: where the function is defined and under which name, for a
-	 * debugger that maps it to the same function in another version of the code:
-	 * {@code <line>.<column>} of its {@code function} keyword ({@code 0.0} for the main chunk),
-	 * {@code '|'}, and the name it is assigned to (such as {@code M.foo}; may be empty).
+	 * Where the function is defined and under which name, for error messages and (code compiled
+	 * with debug hooks) a debugger that maps it to the same function in another version of the
+	 * code: {@code <line>.<column>} of its {@code function} keyword ({@code 0.0} for the main
+	 * chunk), {@code '|'}, and the name it is assigned to (such as {@code M.foo}; may be empty).
 	 *
 	 * @return  the origin, or {@code null}
 	 */

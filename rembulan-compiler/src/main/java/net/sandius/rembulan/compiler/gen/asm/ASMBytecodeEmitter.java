@@ -61,6 +61,31 @@ import static org.objectweb.asm.Opcodes.V1_7;
 
 public class ASMBytecodeEmitter extends BytecodeEmitter {
 
+	/** The parameter slots a JVM method may have, {@code this} included. */
+	private static final int JVM_PARAMETER_SLOTS = 255;
+
+	/**
+	 * Returns the most registers a function may have: each is a parameter of its {@code run}
+	 * method (and of its segments), after {@code this}, the execution context, the resumption
+	 * point and, for a vararg function, the varargs ({@link RunMethod}).
+	 *
+	 * @param vararg  {@code true} for a vararg function
+	 * @return  the most registers
+	 */
+	public static int maxRegisters(boolean vararg) {
+		return JVM_PARAMETER_SLOTS - 3 - (vararg ? 1 : 0);
+	}
+
+	/**
+	 * Returns the most upvalues a function may have: each is a parameter of its constructor,
+	 * after {@code this} ({@link ConstructorMethod}).
+	 *
+	 * @return  the most upvalues
+	 */
+	public static int maxUpvalues() {
+		return JVM_PARAMETER_SLOTS - 1;
+	}
+
 	public final IRFunc fn;
 	public final SlotAllocInfo slots;
 	public final TypeInfo types;

@@ -269,9 +269,6 @@ class IRTranslatorTransformer extends Transformer {
 
 	/** Remembers the names the function literals among {@code exprs} are assigned to. */
 	private void nameFunctions(List<? extends Expr> targets, List<Expr> exprs) {
-		if (positions == null) {
-			return;
-		}
 		for (int i = 0; i < targets.size() && i < exprs.size(); i++) {
 			if (exprs.get(i) instanceof FunctionDefExpr) {
 				functionNames.put((FunctionDefExpr) exprs.get(i), targetName(targets.get(i)));
@@ -336,9 +333,7 @@ class IRTranslatorTransformer extends Transformer {
 				vararg,
 				Collections.unmodifiableList(upvals),
 				insns.build());
-		if (positions != null) {
-			result.setOrigin(functionOrigin);
-		}
+		result.setOrigin(functionOrigin);
 		return result;
 	}
 
@@ -1186,13 +1181,11 @@ class IRTranslatorTransformer extends Transformer {
 	public BodyStatement transform(LocalDeclStatement node) {
 		List<Val> ts = new ArrayList<>();
 		declared(TranslationUtils.varMapping(node).vars(), node.sourceInfo());
-		if (positions != null) {
-			List<VarExpr> targets = new ArrayList<>();
-			for (Name n : node.names()) {
-				targets.add(new VarExpr(Attributes.empty(), n));
-			}
-			nameFunctions(targets, node.initialisers());
+		List<VarExpr> targets = new ArrayList<>();
+		for (Name n : node.names()) {
+			targets.add(new VarExpr(Attributes.empty(), n));
 		}
+		nameFunctions(targets, node.initialisers());
 
 		Iterator<Expr> eit = node.initialisers().iterator();
 		while (eit.hasNext()) {

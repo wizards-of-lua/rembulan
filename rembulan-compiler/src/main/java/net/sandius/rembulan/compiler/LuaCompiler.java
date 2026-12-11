@@ -228,6 +228,90 @@ public class LuaCompiler {
 		return result;
 	}
 
+	/**
+	 * Rejects a function that the JVM would not load: every register of a function is a parameter
+	 * of its {@code run} method and every upvalue one of its constructor, and a JVM method has at
+	 * most 255 parameter slots ({@link ASMBytecodeEmitter#maxRegisters(boolean)},
+	 * {@link ASMBytecodeEmitter#maxUpvalues()}). Instead of a {@code ClassFormatError} when its
+	 * class is loaded, a compile error that names the function and the line where it needs too
+	 * many; of several, the first in the chunk. With debug hooks, local variables keep their
+	 * registers until the end of their block (a debugger shows them), so a function needs more.
+	 */
+	private void checkLimits(Iterable<ProcessedFunc> pfs) throws ParseException {
+		String message = null;
+		int messageLine = 0;
+		String forDebugging = settings.debugHooks() ? " for debugging" : "";
+		for (ProcessedFunc pf : pfs) {
+			int registers = pf.slots.numSlots();
+			int maxRegisters = ASMBytecodeEmitter.maxRegisters(pf.fn.isVararg());
+			int upvalues = pf.fn.upvals().size();
+			int maxUpvalues = ASMBytecodeEmitter.maxUpvalues();
+			String m;
+			int line;
+			if (registers > maxRegisters) {
+				line = pf.slots.firstLineBeyond(maxRegisters);
+				if (line <= 0) {
+					line = functionLine(pf.fn);
+				}
+				m = "too many local variables in " + functionDescription(pf.fn) + forDebugging
+						+ " (" + registers + " registers, limit is " + maxRegisters + ")"
+						+ ": move some of them into a table";
+			}
+			else if (upvalues > maxUpvalues) {
+				line = functionLine(pf.fn);
+				m = "too many upvalues in " + functionDescription(pf.fn) + forDebugging
+						+ " (" + upvalues + ", limit is " + maxUpvalues + ")"
+						+ ": move some of the local variables it uses from outside into a table";
+			}
+			else {
+				continue;
+			}
+			if (message == null || before(line, messageLine)
+					|| (line == messageLine && m.compareTo(message) < 0)) {
+				message = m;
+				messageLine = line;
+			}
+		}
+		if (message != null) {
+			throw ParseExceptions.at(message, messageLine, false);
+		}
+	}
+
+	/** Whether the line {@code a} comes before {@code b} (0, not known, comes last). */
+	private static boolean before(int a, int b) {
+		return a > 0 && (b <= 0 || a < b);
+	}
+
+	/** The line of the {@code function} keyword of a function; 0 for the main chunk. */
+	private static int functionLine(IRFunc fn) {
+		String origin = fn.origin();
+		if (origin == null || fn.id().isRoot()) {
+			return 0;
+		}
+		int dot = origin.indexOf('.');
+		try {
+			return Integer.parseInt(origin.substring(0, dot > 0 ? dot : origin.length()));
+		}
+		catch (NumberFormatException ex) {
+			return 0;
+		}
+	}
+
+	/** A function in an error message: the main chunk, its name, or its line. */
+	private static String functionDescription(IRFunc fn) {
+		if (fn.id().isRoot()) {
+			return "the main chunk";
+		}
+		String origin = fn.origin();
+		int bar = origin != null ? origin.indexOf('|') : -1;
+		String name = bar >= 0 ? origin.substring(bar + 1) : "";
+		int line = functionLine(fn);
+		if (!name.isEmpty()) {
+			return "function '" + name + "'" + (line > 0 ? " (line " + line + ")" : "");
+		}
+		return line > 0 ? "the function at line " + line : "a function";
+	}
+
 	private CompiledClass compileFunction(ProcessedFunc pf, String sourceFileName, String rootClassName) {
 		ClassNameTranslator classNameTranslator = new SuffixingClassNameTranslator(rootClassName);
 		BytecodeEmitter emitter = new ASMBytecodeEmitter(
@@ -253,7 +337,9 @@ public class LuaCompiler {
 	 * @throws TokenMgrError  no longer thrown: lexical errors are parse exceptions
 	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
 	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
-	 *                         without a visible label); its {@code currentToken} gives the line
+	 *                         without a visible label), or has a function that needs more
+	 *                         registers or upvalues than a JVM method can take; its
+	 *                         {@code currentToken} gives the line
 	 */
 	public CompiledModule compile(String sourceText, String sourceFileName, String rootClassName)
 			throws ParseException, TokenMgrError {
@@ -276,7 +362,9 @@ public class LuaCompiler {
 	 *                               or {@code rootClassName} is {@code null}
 	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
 	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
-	 *                         without a visible label); its {@code currentToken} gives the line
+	 *                         without a visible label), or has a function that needs more
+	 *                         registers or upvalues than a JVM method can take; its
+	 *                         {@code currentToken} gives the line
 	 */
 	public CompiledModule compile(ByteString sourceText, String sourceFileName, String rootClassName)
 			throws ParseException {
@@ -286,6 +374,7 @@ public class LuaCompiler {
 		// no locals for the syntax tree and the unprocessed module, so that the garbage collector
 		// can reclaim them while the rest is compiled (a large chunk takes hundreds of megabytes)
 		Iterable<ProcessedFunc> pfs = processModule(translate(parse(sourceText)));
+		checkLimits(pfs);
 
 		Map<String, ByteVector> classMap = new HashMap<>();
 		String mainClass = null;

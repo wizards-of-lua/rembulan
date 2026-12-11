@@ -28,10 +28,24 @@ public class SlotAllocInfo {
 	private final Map<AbstractVal, Integer> valSlots;
 	private final Map<Var, Integer> varSlots;
 	private final int numSlots;
+	private final int[] slotLines;
 
 	public SlotAllocInfo(Map<AbstractVal, Integer> valSlots, Map<Var, Integer> varSlots) {
+		this(valSlots, varSlots, new int[0]);
+	}
+
+	/**
+	 * Constructs the slot allocation.
+	 *
+	 * @param valSlots  the slots of the values
+	 * @param varSlots  the slots of the variables
+	 * @param slotLines  for each slot, the first line (the lowest) of the code where something is
+	 *                   put into it; 0 if not known
+	 */
+	public SlotAllocInfo(Map<AbstractVal, Integer> valSlots, Map<Var, Integer> varSlots, int[] slotLines) {
 		this.valSlots = Objects.requireNonNull(valSlots);
 		this.varSlots = Objects.requireNonNull(varSlots);
+		this.slotLines = slotLines.clone();
 
 		int n = 0;
 		for (Integer i : varSlots.values()) {
@@ -65,6 +79,23 @@ public class SlotAllocInfo {
 
 	public int numSlots() {
 		return numSlots;
+	}
+
+	/**
+	 * Returns where the code first needs more than {@code count} slots: the lowest line where
+	 * something is put into slot {@code count} or above.
+	 *
+	 * @param count  the number of slots
+	 * @return  the line, or 0 if not known (or the code needs no more slots)
+	 */
+	public int firstLineBeyond(int count) {
+		int line = 0;
+		for (int i = Math.max(count, 0); i < slotLines.length; i++) {
+			if (slotLines[i] > 0 && (line == 0 || slotLines[i] < line)) {
+				line = slotLines[i];
+			}
+		}
+		return line;
 	}
 
 }

@@ -272,6 +272,7 @@ class RunMethod {
 		return "run";
 	}
 
+	// the most registers: ASMBytecodeEmitter.maxRegisters(boolean)
 	private Type methodType(Type returnType) {
 		ArrayList<Type> args = new ArrayList<>();
 
