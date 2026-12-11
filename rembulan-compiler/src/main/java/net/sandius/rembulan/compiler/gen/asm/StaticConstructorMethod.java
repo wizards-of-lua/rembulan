@@ -34,6 +34,7 @@ import static org.objectweb.asm.Opcodes.DUP;
 import static org.objectweb.asm.Opcodes.INVOKESPECIAL;
 import static org.objectweb.asm.Opcodes.NEW;
 import static org.objectweb.asm.Opcodes.INVOKESTATIC;
+import static org.objectweb.asm.Opcodes.INVOKEVIRTUAL;
 import static org.objectweb.asm.Opcodes.PUTSTATIC;
 import static org.objectweb.asm.Opcodes.RETURN;
 
@@ -86,6 +87,25 @@ class StaticConstructorMethod {
 		il.add(runMethod.constants().instantiateInsns());
 
 		if (context.compilerSettings.debugHooks()) {
+			// the debug info, in pieces short enough for constant strings (it is ASCII)
+			String debug = context.debugInfo().encode();
+			final int piece = 60000;
+			il.add(new LdcInsnNode(debug.substring(0, Math.min(piece, debug.length()))));
+			for (int i = piece; i < debug.length(); i += piece) {
+				il.add(new LdcInsnNode(debug.substring(i, Math.min(i + piece, debug.length()))));
+				il.add(new MethodInsnNode(
+						INVOKEVIRTUAL,
+						Type.getInternalName(String.class),
+						"concat",
+						Type.getMethodDescriptor(Type.getType(String.class), Type.getType(String.class)),
+						false));
+			}
+			il.add(new FieldInsnNode(
+					PUTSTATIC,
+					context.thisClassType().getInternalName(),
+					DebugInfoBuilder.FIELD_NAME,
+					Type.getDescriptor(String.class)));
+
 			// the breakpoints of the chunk, one per line
 			il.add(new LdcInsnNode(context.sourceFile()));
 			il.add(ASMUtils.loadInt(context.debugInfo().maxLine() + 1));

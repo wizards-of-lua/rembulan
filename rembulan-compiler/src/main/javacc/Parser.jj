@@ -36,6 +36,51 @@ public class Parser {
 		return new SourceInfo(t.beginLine, t.beginColumn);
 	}
 
+	/** For the debug info: the first token of each statement, by the statement's source info. */
+	private final Map<SourceInfo, SourceInfo> statementStarts = new HashMap<SourceInfo, SourceInfo>();
+
+	/**
+	 * For the debug info: the positions of declared names, by the source info of their statement
+	 * (local declarations, for loops) or function (parameters; an implicit {@code self} has
+	 * {@link #NO_POSITION}).
+	 */
+	private final Map<SourceInfo, List<SourceInfo>> namePositions = new HashMap<SourceInfo, List<SourceInfo>>();
+
+	/** The positions of the parameters of the function body parsed last. */
+	private List<SourceInfo> lastParams = Collections.<SourceInfo>emptyList();
+
+	/** The position of a name that isn't in the source, such as an implicit {@code self}. */
+	public static final SourceInfo NO_POSITION = new SourceInfo(0, 0);
+
+	/**
+	 * Returns the first token of each statement parsed, by the statement's source info (which
+	 * is that of another token for some statements, such as the {@code =} of an assignment).
+	 *
+	 * @return  the start of each statement, by the statement's source info
+	 */
+	public Map<SourceInfo, SourceInfo> statementStarts() {
+		return statementStarts;
+	}
+
+	/**
+	 * Returns the positions of the names declared: those of a local declaration or a for loop
+	 * by the source info of the statement, the parameters of a function by the source info of
+	 * the function.
+	 *
+	 * @return  the positions of declared names
+	 */
+	public Map<SourceInfo, List<SourceInfo>> namePositions() {
+		return namePositions;
+	}
+
+	private static List<SourceInfo> positions(List<SourceElement<Name>> names) {
+		List<SourceInfo> result = new ArrayList<SourceInfo>();
+		for (SourceElement<Name> sn : names) {
+			result.add(sn.sourceInfo());
+		}
+		return Collections.unmodifiableList(result);
+	}
+
 	private static Attributes attr(Token t) {
 		return Attributes.of(src(t));
 	}
@@ -385,9 +430,20 @@ Block Block() :
 	List<BodyStatement> ss;
 	List<BodyStatement> stats = new ArrayList<BodyStatement>();
 	ReturnStatement ret = null;
+	Token st;
 }
 {
-	(ss=BodyStatement() { stats.addAll(ss); })* (ret=ReturnStatement())? { return new Block(Collections.unmodifiableList(stats), ret); }
+	( { st = getToken(1); } ss=BodyStatement()
+		{
+			for (BodyStatement s : ss) {
+				if (s.sourceInfo() != null) {
+					statementStarts.put(s.sourceInfo(), src(st));
+				}
+			}
+			stats.addAll(ss);
+		}
+	)*
+	(ret=ReturnStatement())? { return new Block(Collections.unmodifiableList(stats), ret); }
 }
 
 List<BodyStatement> BodyStatement() :
@@ -441,10 +497,14 @@ List<BodyStatement> BodyStatement() :
 |	s=IfStatement()  { return one(s); }
 
 	// numeric for
-|	LOOKAHEAD(3) t=<FOR> n=Name() <ASSIGN> e=Expr() <COMMA> f=Expr() (<COMMA> g=Expr())? <DO> b=Block() <END>  { return one(Statements.numericForStatement(src(t), n, e, f, g, b)); }
+|	LOOKAHEAD(3) t=<FOR> sn=SrcName() <ASSIGN> e=Expr() <COMMA> f=Expr() (<COMMA> g=Expr())? <DO> b=Block() <END>  {
+		namePositions.put(src(t), Collections.singletonList(sn.sourceInfo()));
+		return one(Statements.numericForStatement(src(t), sn.element(), e, f, g, b));
+	}
 
 	// generic for
 |	t=<FOR> names=NameList() <IN> exprs=ExprList() <DO> b=Block() <END>  {
+		namePositions.put(src(t), positions(names));
 		return one(Statements.genericForStatement(src(t), toNameList(names), exprs, b));
 	}
 
@@ -458,10 +518,16 @@ List<BodyStatement> BodyStatement() :
 			FunctionDefExpr.Params params = fb.params();
 			Block blk = fb.block();
 
+			List<SourceInfo> pps = lastParams;
 			if (fnb.isMethod()) {
 				// defining a method: change fb's signature by prepending a "self" field
 				params = params.update(prependName(Name.fromString("self"), params.names()), params.isVararg());
+				List<SourceInfo> withSelf = new ArrayList<SourceInfo>();
+				withSelf.add(NO_POSITION);
+				withSelf.addAll(pps);
+				pps = withSelf;
 			}
+			namePositions.put(src(t), pps);
 
 			// re-instantiate with adjusted param list and source information
 			fb = Exprs.functionDef(src(t), params, blk);
@@ -472,6 +538,8 @@ List<BodyStatement> BodyStatement() :
 
 	// local function definition
 |	LOOKAHEAD(2) t=<LOCAL> u=<FUNCTION> sn=SrcName() fb=FunctionBody()  {
+		namePositions.put(src(u), lastParams);
+		namePositions.put(src(t), Collections.singletonList(sn.sourceInfo()));
 		return pair(
 				Statements.localDeclStatement(src(t), sn.element()),
 				Statements.assignStatement(src(t),
@@ -481,6 +549,7 @@ List<BodyStatement> BodyStatement() :
 
 	// locals declaration
 |	t=<LOCAL> names=NameList() (<ASSIGN> exprs=ExprList())?  {
+		namePositions.put(src(t), positions(names));
 		return one(Statements.localDeclStatement(src(t), toNameList(names), exprs));
 	}
 }
@@ -517,7 +586,10 @@ Expr SimpleExpr() :
 |	sn=Num()  { return Exprs.literal(sn.sourceInfo(), sn.element()); }
 |	ss=Str()  {return Exprs.literal(ss.sourceInfo(), ss.element()); }
 |	t=<VARARGS>  { return Exprs.varargs(src(t)); }
-|	t=<FUNCTION> fn=FunctionBody()  { return Exprs.functionDef(src(t), fn.params(), fn.block()); }
+|	t=<FUNCTION> fn=FunctionBody()  {
+		namePositions.put(src(t), lastParams);
+		return Exprs.functionDef(src(t), fn.params(), fn.block());
+	}
 |	e=PrefixExpr()  { return e; }
 |	e=TableConstructor()  { return e; }
 }
@@ -717,9 +789,14 @@ FunctionDefExpr FunctionBody() :
 	Token t;
 	FunctionDefExpr.Params params = FunctionDefExpr.Params.empty();
 	Block block;
+	List<SourceInfo> pps = Collections.<SourceInfo>emptyList();
 }
 {
-	t=<PAREN_OPEN> (params=FunctionParams())? <PAREN_CLOSE> block=Block() <END>  { return Exprs.functionDef(src(t), params, block); }
+	t=<PAREN_OPEN> (params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() <END>  {
+		// set last: the functions in the block have set it too
+		lastParams = pps;
+		return Exprs.functionDef(src(t), params, block);
+	}
 }
 
 FunctionDefExpr.Params FunctionParams() :
@@ -728,8 +805,14 @@ FunctionDefExpr.Params FunctionParams() :
 	boolean vararg = false;
 }
 {
-	params=NameList() (<COMMA> <VARARGS> { vararg = true; })?  { return new FunctionDefExpr.Params(toNameList(params), vararg); }
-|	<VARARGS>  { return new FunctionDefExpr.Params(Collections.<Name>emptyList(), true); }
+	params=NameList() (<COMMA> <VARARGS> { vararg = true; })?  {
+		lastParams = positions(params);
+		return new FunctionDefExpr.Params(toNameList(params), vararg);
+	}
+|	<VARARGS>  {
+		lastParams = Collections.<SourceInfo>emptyList();
+		return new FunctionDefExpr.Params(Collections.<Name>emptyList(), true);
+	}
 }
 
 TableConstructorExpr TableConstructor() :

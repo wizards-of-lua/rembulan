@@ -35,15 +35,55 @@ public class Line extends BodyNode {
 	private final int lineNumber;
 	private final List<Var> inScope;
 	private final boolean hook;
+	private final int column;
+	private final String anchor;
 
-	public Line(int lineNumber, List<Var> inScope, boolean hook) {
+	/**
+	 * @param lineNumber  the line
+	 * @param inScope  the local variables in scope (code compiled with debug hooks)
+	 * @param hook  whether the line hook is called here
+	 * @param column  the column of the statement that starts here, or 0
+	 * @param anchor  code compiled with debug hooks: the statement that starts here
+	 *                ({@code S<line>.<column>} of its first token) or the loop whose head this
+	 *                is ({@code H<line>.<column>}), where the code can be resumed; or
+	 *                {@code null}
+	 */
+	public Line(int lineNumber, List<Var> inScope, boolean hook, int column, String anchor) {
 		this.lineNumber = Check.positive(lineNumber);
 		this.inScope = Objects.requireNonNull(inScope);
 		this.hook = hook;
+		this.column = column;
+		this.anchor = anchor;
+	}
+
+	public Line(int lineNumber, List<Var> inScope, boolean hook) {
+		this(lineNumber, inScope, hook, 0, null);
 	}
 
 	public Line(int lineNumber) {
 		this(lineNumber, Collections.<Var>emptyList(), false);
+	}
+
+	/**
+	 * Returns the column of the statement that starts here (1 = the first byte of the line), or
+	 * 0 if none does or it is unknown.
+	 *
+	 * @return  the column, or 0
+	 */
+	public int column() {
+		return column;
+	}
+
+	/**
+	 * Code compiled with debug hooks: the statement that starts here or the loop whose head this
+	 * is, where the code can be resumed (a debugger moves a paused frame there); {@code null} if
+	 * this line is neither.
+	 *
+	 * @return  {@code S<line>.<column>} or {@code H<line>.<column>} of the statement's first
+	 *          token, or {@code null}
+	 */
+	public String anchor() {
+		return anchor;
 	}
 
 	public int lineNumber() {

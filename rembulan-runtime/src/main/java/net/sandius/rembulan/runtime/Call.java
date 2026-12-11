@@ -411,11 +411,21 @@ class Call {
 
 		@Override
 		public void lineHook(String chunkName, int line) {
+			schedulingContext.lineHook(chunkName, line, debugDepth());
+		}
+
+		/** The depth for the hooks: see {@link SchedulingContext#lineHook(String, int, int)}. */
+		private int debugDepth() {
 			int depth = 0;
 			for (Cons<Coroutine> cs = coroutineStack; cs != null; cs = cs.cdr) {
 				depth += cs.car.debugDepth;
 			}
-			schedulingContext.lineHook(chunkName, line, depth);
+			return depth;
+		}
+
+		@Override
+		public void afterCallHook(String chunkName, int line) {
+			schedulingContext.afterCallHook(chunkName, line, debugDepth());
 		}
 
 		@Override

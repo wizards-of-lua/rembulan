@@ -69,9 +69,17 @@ class IRTranslatorTransformer extends Transformer {
 	 */
 	private final List<Var> scope;
 
-	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, boolean debugScopes) {
+	/** Code compiled with debug hooks: the positions the parser found; otherwise {@code null}. */
+	private final SourcePositions positions;
+
+	/** Code compiled with debug hooks: the start of the statement being translated, or null. */
+	private SourceInfo statementStart;
+
+	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, SourcePositions positions) {
 		this.moduleBuilder = Objects.requireNonNull(moduleBuilder);
 		this.id = Objects.requireNonNull(id);
+		this.positions = positions;
+		boolean debugScopes = positions != null;
 
 		this.provider = new RegProvider();
 
@@ -110,7 +118,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	public IRTranslatorTransformer(ModuleBuilder moduleBuilder) {
-		this(moduleBuilder, false);
+		this(moduleBuilder, (SourcePositions) null);
 	}
 
 	/**
@@ -118,8 +126,36 @@ class IRTranslatorTransformer extends Transformer {
 	 * @param debugScopes  whether the lines carry the local variables in scope, for code compiled
 	 *                     with debug hooks
 	 */
-	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, boolean debugScopes) {
-		this(moduleBuilder, FunctionId.root(), debugScopes);
+	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions) {
+		this(moduleBuilder, FunctionId.root(), positions);
+	}
+
+	/**
+	 * Code compiled with debug hooks: a statement starts; outside them, nothing.
+	 *
+	 * @param statement  the source info of the statement
+	 */
+	private void startStatement(SourceInfo statement) {
+		if (positions != null && statement != null) {
+			SourceInfo start = positions.start(statement);
+			statementStart = start;
+			insns.atStatement(start.line(), start.column());
+		}
+	}
+
+	/** The column of a source position, or 0. */
+	private static int column(SourceInfo si) {
+		return si != null ? si.column() : 0;
+	}
+
+	/** Adds the head of a loop: with debug hooks, a place to resume at, for the loop {@code start}. */
+	private void loopHead(Label label, SourceInfo start) {
+		if (positions != null && start != null) {
+			insns.addLoopHead(label, start.column(), "H" + start.line() + "." + start.column());
+		}
+		else {
+			insns.addLoopHead(label);
+		}
 	}
 
 	/** The size of the scope, to end the scope of the locals declared after it. */
@@ -497,7 +533,7 @@ class IRTranslatorTransformer extends Transformer {
 		VList vl = vlist(e.args());
 
 		MultiVal result = provider.newMultiVal();
-		return new Call(result, fn, vl);
+		return new Call(result, fn, vl, column(e.sourceInfo()), null);
 	}
 
 	private Call call(CallExpr.MethodCallExpr e) {
@@ -513,7 +549,7 @@ class IRTranslatorTransformer extends Transformer {
 		VList vl = vlist(obj, e.args());
 
 		MultiVal result = provider.newMultiVal();
-		return new Call(result, fn, vl);
+		return new Call(result, fn, vl, column(e.sourceInfo()), null);
 	}
 
 	@Override
@@ -535,7 +571,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b) {
-		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), scope != null);
+		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), positions);
 		visitor.addParamsAndUpvals(fi);
 		visitor.mainBlock(b);
 		IRFunc result = visitor.result();
@@ -672,14 +708,20 @@ class IRTranslatorTransformer extends Transformer {
 			}
 		}
 		for (BodyStatement bs : b.statements()) {
+			SourceInfo outerStart = statementStart;
+			startStatement(bs.sourceInfo());
 			bs.accept(this);
+			statementStart = outerStart;
 			insns.keepScope();
 			if (bs == localScopeEnd) {
 				endScope(mark);
 			}
 		}
 		if (b.returnStatement() != null) {
+			SourceInfo outerStart = statementStart;
+			startStatement(b.returnStatement().sourceInfo());
 			b.returnStatement().accept(this);
+			statementStart = outerStart;
 		}
 	}
 
@@ -957,7 +999,7 @@ class IRTranslatorTransformer extends Transformer {
 		Var v_var = provider.newVar();  // the hidden loop counter
 		insns.add(new VarInit(v_var, t_var1));
 
-		insns.addLoopHead(l_top);
+		loopHead(l_top, statementStart);
 
 		Val t_var2 = provider.newVal();
 		insns.add(new VarLoad(t_var2, v_var));
@@ -1056,7 +1098,7 @@ class IRTranslatorTransformer extends Transformer {
 			insns.add(new VarInit(v_var, t_var0));
 		}
 
-		insns.addLoopHead(l_top);
+		loopHead(l_top, statementStart);
 
 		Val t_var1 = provider.newVal();
 		insns.add(new VarLoad(t_var1, v_var));
@@ -1106,7 +1148,7 @@ class IRTranslatorTransformer extends Transformer {
 		insns.atLine(node.line());
 		// TODO: any more lines to insert?
 
-		insns.addLoopHead(l_test);
+		loopHead(l_test, statementStart);
 		node.condition().accept(this);
 		Val c = popVal();
 		insns.addBranch(new Branch.Condition.Bool(c, false), l_done);
@@ -1131,7 +1173,7 @@ class IRTranslatorTransformer extends Transformer {
 		insns.atLine(node.line());
 		// TODO: any more lines to insert?
 
-		insns.addLoopHead(l_body);
+		loopHead(l_body, statementStart);
 		int mark = scopeMark();
 		breakLabels.push(l_done);
 		// the condition sees the locals of the block

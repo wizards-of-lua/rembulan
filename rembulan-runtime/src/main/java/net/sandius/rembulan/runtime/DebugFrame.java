@@ -27,6 +27,40 @@ public final class DebugFrame {
 	public final String chunkName;
 	/** The line the frame stopped at, or 0 if unknown. */
 	public final int line;
+	/**
+	 * The column the frame stopped at, or 0 if unknown: of the statement that starts there, or
+	 * of the call (its arguments) that the frame waits for or that has just returned. Columns
+	 * count bytes of the source, the first is 1.
+	 */
+	public final int column;
+	/** What kind of place the frame stopped at. */
+	public final Place place;
+
+	/** The kind of place a frame stopped at. */
+	public enum Place {
+		/** a statement starts */
+		STATEMENT,
+		/** the head of a loop (the next round starts) */
+		LOOP_HEAD,
+		/** a call: the frame waits for the function it called */
+		CALL,
+		/** a call has just returned, inside the statement that made it */
+		AFTER_CALL,
+		/** another place inside a statement */
+		OTHER,
+		/** a function without debug info */
+		UNKNOWN;
+
+		static Place of(char kind) {
+			switch (kind) {
+				case 'S': return STATEMENT;
+				case 'H': return LOOP_HEAD;
+				case 'C': return CALL;
+				case 'A': return AFTER_CALL;
+				default: return OTHER;
+			}
+		}
+	}
 	/** The local variables in scope there, by name, in the order of their declaration. */
 	public final Map<String, Object> locals;
 	/**
@@ -43,11 +77,13 @@ public final class DebugFrame {
 	private ResumeInfo resumeInfo;
 	private final Info info;
 
-	private DebugFrame(Object function, String chunkName, int line, Map<String, Object> locals,
-			Coroutine coroutine, ResumeInfo resumeInfo, Info info) {
+	private DebugFrame(Object function, String chunkName, int line, int column, Place place,
+			Map<String, Object> locals, Coroutine coroutine, ResumeInfo resumeInfo, Info info) {
 		this.function = function;
 		this.chunkName = chunkName;
 		this.line = line;
+		this.column = column;
+		this.place = place;
 		this.localValues = locals;
 		this.locals = Collections.unmodifiableMap(locals);
 		this.upvalueValues = upvaluesOf(function);
@@ -83,10 +119,10 @@ public final class DebugFrame {
 
 	/** The register of the local that {@link #locals} shows under this name, or {@code null}. */
 	private Integer register(DefaultSavedState state, String name) {
-		List<Map.Entry<String, Integer>> registers = info.locals.get(state.resumptionPoint());
+		Point p = info.points.get(state.resumptionPoint());
 		Integer register = null;
-		if (registers != null) {
-			for (Map.Entry<String, Integer> e : registers) {
+		if (p != null) {
+			for (Map.Entry<String, Integer> e : p.locals) {
 				if (e.getKey().equals(name)) {
 					register = e.getValue(); // the last one: it shadows the others
 				}
@@ -218,7 +254,8 @@ public final class DebugFrame {
 
 	@Override
 	public String toString() {
-		return (chunkName != null ? chunkName : function.getClass().getName()) + ":" + line + " " + locals
+		return (chunkName != null ? chunkName : function.getClass().getName()) + ":" + line
+				+ (column > 0 ? ":" + column : "") + " " + locals
 				+ (upvalues.isEmpty() ? "" : " up" + upvalues.keySet());
 	}
 
@@ -243,16 +280,15 @@ public final class DebugFrame {
 		Object fn = ri.resumable;
 		Info info = INFO.get(fn.getClass());
 		if (info == null || !(ri.savedState instanceof DefaultSavedState)) {
-			return new DebugFrame(fn, info != null ? info.chunkName : null, 0, new LinkedHashMap<>(),
-					coroutine, ri, info);
+			return new DebugFrame(fn, info != null ? info.chunkName : null, 0, 0, Place.UNKNOWN,
+					new LinkedHashMap<>(), coroutine, ri, info);
 		}
 		DefaultSavedState state = (DefaultSavedState) ri.savedState;
-		Integer line = info.lines.get(state.resumptionPoint());
+		Point p = info.points.get(state.resumptionPoint());
 		Map<String, Object> locals = new LinkedHashMap<>();
-		List<Map.Entry<String, Integer>> registers = info.locals.get(state.resumptionPoint());
-		if (registers != null) {
+		if (p != null) {
 			Object[] regs = state.registers();
-			for (Map.Entry<String, Integer> e : registers) {
+			for (Map.Entry<String, Integer> e : p.locals) {
 				Object value = e.getValue() < regs.length ? regs[e.getValue()] : null;
 				if (value instanceof Variable) {
 					value = ((Variable) value).get();
@@ -262,15 +298,50 @@ public final class DebugFrame {
 				locals.put(e.getKey(), value);
 			}
 		}
-		return new DebugFrame(fn, info.chunkName, line != null ? line : 0, locals, coroutine, ri,
-				info);
+		return p != null
+				? new DebugFrame(fn, info.chunkName, p.line, p.column, p.place, locals, coroutine, ri, info)
+				: new DebugFrame(fn, info.chunkName, 0, 0, Place.UNKNOWN, locals, coroutine, ri, info);
+	}
+
+	/** The debug info of a resumption point. */
+	static final class Point {
+		final int line;
+		final int column;
+		final Place place;
+		final String anchor;
+		/** The registers in use, by register: what each holds (see {@code DebugInfoBuilder}). */
+		final Map<Integer, String> registers = new LinkedHashMap<>();
+		/** The named locals, in the order of their declaration, with their registers. */
+		final List<Map.Entry<String, Integer>> locals = new ArrayList<>();
+
+		Point(String encoded) {
+			// <state>:<line>:<column>:<kind>:<anchor>:<registers>
+			String[] parts = encoded.split(":", 6);
+			line = Integer.parseInt(parts[1]);
+			column = Integer.parseInt(parts[2]);
+			place = Place.of(parts[3].isEmpty() ? 'O' : parts[3].charAt(0));
+			anchor = parts[4];
+			if (!parts[5].isEmpty()) {
+				for (String r : parts[5].split(",")) {
+					int eq = r.indexOf('=');
+					int register = Integer.parseInt(r.substring(0, eq));
+					String what = r.substring(eq + 1);
+					registers.put(register, what);
+					if (what.startsWith("L")) {
+						int at = what.indexOf('@');
+						locals.add(new java.util.AbstractMap.SimpleImmutableEntry<>(
+								what.substring(1, at), register));
+					}
+				}
+			}
+		}
 	}
 
 	/** The decoded debug info of a compiled function class. */
-	private static final class Info {
+	static final class Info {
 		final String chunkName;
-		final Map<Integer, Integer> lines = new HashMap<>();
-		final Map<Integer, List<Map.Entry<String, Integer>>> locals = new HashMap<>();
+		/** The resumption points, by state. */
+		final Map<Integer, Point> points = new HashMap<>();
 
 		Info(String chunkName, String encoded) {
 			this.chunkName = chunkName;
@@ -278,20 +349,15 @@ public final class DebugFrame {
 				return;
 			}
 			for (String entry : encoded.split(";")) {
-				String[] parts = entry.split(":", 3);
-				int state = Integer.parseInt(parts[0]);
-				lines.put(state, Integer.parseInt(parts[1]));
-				if (parts.length > 2) {
-					List<Map.Entry<String, Integer>> m = new ArrayList<>();
-					for (String v : parts[2].split(",")) {
-						int eq = v.lastIndexOf('=');
-						m.add(new java.util.AbstractMap.SimpleImmutableEntry<>(
-								v.substring(0, eq), Integer.parseInt(v.substring(eq + 1))));
-					}
-					locals.put(state, m);
-				}
+				int state = Integer.parseInt(entry.substring(0, entry.indexOf(':')));
+				points.put(state, new Point(entry));
 			}
 		}
+	}
+
+	/** The debug info of a compiled function class, or {@code null} if it has none. */
+	static Info info(Class<?> type) {
+		return INFO.get(type);
 	}
 
 	private static final ClassValue<Info> INFO = new ClassValue<Info>() {

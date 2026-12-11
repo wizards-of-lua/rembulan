@@ -57,6 +57,18 @@ public abstract class ExecutionContextMethods {
 				true);
 	}
 
+	public static MethodInsnNode afterCallHook() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"afterCallHook",
+				Type.getMethodDescriptor(
+						Type.VOID_TYPE,
+						Type.getType(String.class),
+						Type.INT_TYPE),
+				true);
+	}
+
 	public static MethodInsnNode callHook() {
 		return new MethodInsnNode(
 				INVOKEINTERFACE,

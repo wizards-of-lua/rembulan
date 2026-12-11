@@ -102,4 +102,25 @@ public interface SchedulingContext {
 		// no-op
 	}
 
+	/**
+	 * Called by code compiled with debug hooks right after a call has returned, inside the
+	 * statement that made it, while {@link DebugHooks#stepping} is set, before
+	 * {@link #shouldPause()} is asked: a debugger that steps out of a function stops there,
+	 * in the middle of its caller's statement, by returning {@code true} from the next
+	 * {@link #shouldPause()}. The call's results wait while the code is paused there.
+	 *
+	 * <p>{@code depth} is that of the function that made the call, as in
+	 * {@link #lineHook(String, int, int)}: a debugger that stopped in the called function, at
+	 * a greater depth, has come back out of it.</p>
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 *
+	 * @param chunkName  the name of the chunk the call is in
+	 * @param line  the line of the call
+	 * @param depth  the depth of the function that made the call
+	 */
+	default void afterCallHook(String chunkName, int line, int depth) {
+		// no-op
+	}
+
 }

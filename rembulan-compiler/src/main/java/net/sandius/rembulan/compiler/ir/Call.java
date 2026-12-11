@@ -24,10 +24,47 @@ public class Call extends BodyNode {
 	private final Val fn;
 	private final VList args;
 
+	private final int column;
+	private final String site;
+
 	public Call(MultiVal dest, Val fn, VList args) {
+		this(dest, fn, args, 0, null);
+	}
+
+	/**
+	 * @param dest  the results
+	 * @param fn  the function called
+	 * @param args  the arguments
+	 * @param column  the column of the call (its arguments' first token), or 0
+	 * @param site  code compiled with debug hooks: which call of its statement this is, for a
+	 *              debugger that maps it to the same call in another version of the code; or
+	 *              {@code null}
+	 */
+	public Call(MultiVal dest, Val fn, VList args, int column, String site) {
 		this.dest = Objects.requireNonNull(dest);
 		this.fn = Objects.requireNonNull(fn);
 		this.args = Objects.requireNonNull(args);
+		this.column = column;
+		this.site = site;
+	}
+
+	/**
+	 * Returns the column of the call (the first token of its arguments), or 0 if unknown.
+	 *
+	 * @return  the column, or 0
+	 */
+	public int column() {
+		return column;
+	}
+
+	/**
+	 * Returns which call of its statement this is (code compiled with debug hooks), or
+	 * {@code null}.
+	 *
+	 * @return  the call site, or {@code null}
+	 */
+	public String site() {
+		return site;
 	}
 
 	public MultiVal dest() {

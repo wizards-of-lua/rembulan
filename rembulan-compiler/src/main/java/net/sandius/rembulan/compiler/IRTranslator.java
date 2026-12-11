@@ -33,8 +33,26 @@ public class IRTranslator {
 	 * @return  the module
 	 */
 	public static Module translate(Chunk chunk, boolean debugScopes) {
+		return translate(chunk, debugScopes ? new SourcePositions(
+				java.util.Collections.<net.sandius.rembulan.parser.ast.SourceInfo, net.sandius.rembulan.parser.ast.SourceInfo>emptyMap(),
+				java.util.Collections.<net.sandius.rembulan.parser.ast.SourceInfo, java.util.List<net.sandius.rembulan.parser.ast.SourceInfo>>emptyMap())
+				: null);
+	}
+
+	/**
+	 * Translates a chunk into IR, for code compiled with debug hooks if {@code positions} is
+	 * given: the lines carry the local variables in scope
+	 * ({@link net.sandius.rembulan.compiler.ir.Line#inScope()}), and the statements and calls
+	 * where they are in the source.
+	 *
+	 * @param chunk  the chunk
+	 * @param positions  the positions the parser found, for code compiled with debug hooks; or
+	 *                   {@code null}
+	 * @return  the module
+	 */
+	public static Module translate(Chunk chunk, SourcePositions positions) {
 		ModuleBuilder moduleBuilder = new ModuleBuilder();
-		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, debugScopes);
+		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, positions);
 		translator.transform(chunk);
 		return moduleBuilder.build();
 	}

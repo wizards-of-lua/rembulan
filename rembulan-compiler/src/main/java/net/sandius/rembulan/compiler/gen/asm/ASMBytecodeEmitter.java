@@ -310,12 +310,13 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		classNode.fields.addAll(runMethod.constants().fieldNodes());
 
 		if (compilerSettings.debugHooks()) {
+			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
 					DebugInfoBuilder.FIELD_NAME,
 					Type.getDescriptor(String.class),
 					null,
-					debugInfo.encode()));
+					null));
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
 					DebugInfoBuilder.CHUNK_FIELD_NAME,

@@ -113,6 +113,29 @@ public class CodeBuilder {
 		add(label, true);
 	}
 
+	/**
+	 * Like {@link #addLoopHead(Label)}; with debug hooks, the head is a place where the code can
+	 * be resumed: {@code anchor} is the loop ({@link Line#anchor()}).
+	 *
+	 * @param label  the label
+	 * @param column  the column of the loop statement
+	 * @param anchor  the loop, {@code H<line>.<column>}
+	 */
+	public void addLoopHead(Label label, int column, String anchor) {
+		pendingColumn = column;
+		pendingAnchor = anchor;
+		try {
+			add(label, true);
+		}
+		finally {
+			pendingColumn = 0;
+			pendingAnchor = null;
+		}
+	}
+
+	private int pendingColumn;
+	private String pendingAnchor;
+
 	private void add(Label label, boolean loopHead) {
 		Objects.requireNonNull(label);
 		pending.remove(label);
@@ -162,8 +185,35 @@ public class CodeBuilder {
 
 	private void addLine(int line, boolean hook) {
 		add(scope != null
-				? new Line(line, Collections.unmodifiableList(new ArrayList<>(scope.get())), hook)
+				? new Line(line, Collections.unmodifiableList(new ArrayList<>(scope.get())), hook,
+						pendingColumn, pendingAnchor)
 				: new Line(line));
+	}
+
+	/**
+	 * Code compiled with debug hooks: a statement starts, at the position of its first token.
+	 * A new line calls the line hook; any statement start is a place where the code can be
+	 * resumed (see {@link Line#anchor()}).
+	 *
+	 * @param line  the line of the statement's first token
+	 * @param column  its column
+	 */
+	public void atStatement(int line, int column) {
+		if (scope == null || line <= 0) {
+			atLine(line);
+			return;
+		}
+		pendingColumn = column;
+		pendingAnchor = "S" + line + "." + column;
+		try {
+			boolean newLine = line != currentLine;
+			currentLine = line;
+			addLine(line, newLine);
+		}
+		finally {
+			pendingColumn = 0;
+			pendingAnchor = null;
+		}
 	}
 
 	/**

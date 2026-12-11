@@ -266,14 +266,36 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	}
 
 	protected ResumptionPoint newResumptionPoint() {
+		return newResumptionPoint('O', 0, null);
+	}
+
+	/**
+	 * A new resumption point; with debug hooks, its debug info.
+	 *
+	 * @param kind  the kind of place (see {@link DebugInfoBuilder}): {@code S}, {@code H},
+	 *              {@code C}, {@code A} or {@code O}
+	 * @param column  the column of the statement or call, or 0
+	 * @param anchor  which statement, loop or call it is, or {@code null}
+	 */
+	protected ResumptionPoint newResumptionPoint(char kind, int column, String anchor) {
 		int idx = resumptionPoints.size();
 		ResumptionPoint rp = new ResumptionPoint(idx);
 		resumptionPoints.add(rp.label());
 		if (context.compilerSettings.debugHooks()) {
-			context.debugInfo().resumptionPoint(rp.state(), currentLine);
-			context.debugInfo().locals(rp.state(), liveLocals(currentNode));
+			context.debugInfo().resumptionPoint(rp.state(), currentLine, column, kind, anchor,
+					registers(currentNode));
 		}
 		return rp;
+	}
+
+	/** The registers in use at {@code node}, for the debug info ({@link DebugInfoBuilder}). */
+	private java.util.List<String> registers(IRNode node) {
+		java.util.List<String> result = new java.util.ArrayList<>();
+		for (java.util.Map.Entry<Var, Integer> e : liveLocals(node)) {
+			Var v = e.getKey();
+			result.add(e.getValue() + "=L" + v.name() + "@0.0" + (types.isReified(v) ? "*" : ""));
+		}
+		return result;
 	}
 
 	/**
@@ -283,8 +305,8 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 * debug hooks, a local holds its value to the end of its scope (see {@link Line#inScope()}).
 	 * Empty for a node without liveness info (code added when a large function is split).
 	 */
-	private java.util.List<java.util.Map.Entry<String, Integer>> liveLocals(IRNode node) {
-		java.util.List<java.util.Map.Entry<String, Integer>> result = new java.util.ArrayList<>();
+	private java.util.List<java.util.Map.Entry<Var, Integer>> liveLocals(IRNode node) {
+		java.util.List<java.util.Map.Entry<Var, Integer>> result = new java.util.ArrayList<>();
 		if (node == null || !context.liveness().has(node)) {
 			return result;
 		}
@@ -302,7 +324,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		});
 		int offset = context.isVararg() ? 1 : 0;
 		for (Var v : vars) {
-			result.add(new java.util.AbstractMap.SimpleImmutableEntry<>(v.name(), offset + slots.slotOf(v)));
+			result.add(new java.util.AbstractMap.SimpleImmutableEntry<>(v, offset + slots.slotOf(v)));
 		}
 		return result;
 	}
@@ -828,7 +850,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(Call node) {
-		ResumptionPoint rp = newResumptionPoint();
+		ResumptionPoint rp = newResumptionPoint('C', node.column(), node.site());
 		il.add(rp.save());
 
 		il.add(loadExecutionContext());
@@ -837,6 +859,29 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		il.add(DispatchMethods.call(kind));
 
 		il.add(rp.resume());
+
+		if (context.compilerSettings.debugHooks()) {
+			// a debugger that steps may stop right after the call has returned (its results
+			// wait in the return buffer): the hook, then a pause; only while it steps
+			ResumptionPoint after = newResumptionPoint('A', node.column(), node.site());
+			LabelNode skip = new LabelNode();
+			il.add(new FieldInsnNode(
+					GETSTATIC,
+					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					"stepping",
+					Type.BOOLEAN_TYPE.getDescriptor()));
+			il.add(new JumpInsnNode(IFEQ, skip));
+			il.add(after.save());
+			il.add(loadExecutionContext());
+			il.add(new InsnNode(DUP));
+			il.add(new LdcInsnNode(context.sourceFile()));
+			il.add(ASMUtils.loadInt(currentLine));
+			il.add(ExecutionContextMethods.afterCallHook());
+			il.add(ExecutionContextMethods.checkCallYield());
+			il.add(after.resume());
+			il.add(skip);
+			il.add(ASMUtils.frameSame());
+		}
 	}
 
 	@Override
@@ -1130,10 +1175,17 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		il.add(l);
 		il.add(new LineNumberNode(node.lineNumber(), l));
 
+		char kind = node.anchor() != null ? node.anchor().charAt(0) : 'O';
+		if (context.compilerSettings.debugHooks() && !node.hook() && node.anchor() != null) {
+			// a statement starts: a place where a debugger may resume the code, no code
+			ResumptionPoint rp = newResumptionPoint(kind, node.column(), node.anchor());
+			il.add(rp.resume());
+		}
+
 		if (context.compilerSettings.debugHooks() && node.hook()) {
 			// a debugger may stop here: the hook, then a pause like the CPU accounting's; only
 			// while a debugger steps or the line has a breakpoint
-			ResumptionPoint rp = newResumptionPoint();
+			ResumptionPoint rp = newResumptionPoint(kind, node.column(), node.anchor());
 			LabelNode hook = new LabelNode();
 			il.add(new FieldInsnNode(
 					GETSTATIC,

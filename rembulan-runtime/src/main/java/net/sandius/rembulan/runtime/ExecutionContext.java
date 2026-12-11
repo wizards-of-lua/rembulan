@@ -224,6 +224,21 @@ public interface ExecutionContext extends StateContext {
 	}
 
 	/**
+	 * Called by code compiled with debug hooks right after a call has returned, while a debugger
+	 * steps ({@link DebugHooks#stepping}), followed by {@link #pauseIfRequested()}: see
+	 * {@link SchedulingContext#afterCallHook(String, int, int)}.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 *
+	 * @param chunkName  the name of the chunk the call is in
+	 * @param line  the line of the call
+	 */
+	@SuppressWarnings("unused")
+	default void afterCallHook(String chunkName, int line) {
+		// no-op
+	}
+
+	/**
 	 * Called by code compiled with debug hooks when a function starts (not when it resumes
 	 * after a pause): see {@link SchedulingContext#lineHook(String, int, int)}, {@code depth}.
 	 *

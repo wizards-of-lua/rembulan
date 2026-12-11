@@ -94,11 +94,23 @@ public class LuaCompiler {
 	/** The line in the message of a lexical error (JavaCC's {@code TokenMgrError.LexicalErr}). */
 	private static final Pattern LEXICAL_ERROR_LINE = Pattern.compile("^Lexical error at line (\\d+),");
 
-	private static Chunk parse(ByteString sourceText) throws ParseException {
+	/** A parsed chunk, and the positions the parser found for the debug info. */
+	private static final class Parsed {
+		final Chunk chunk;
+		final SourcePositions positions;
+
+		Parsed(Chunk chunk, SourcePositions positions) {
+			this.chunk = chunk;
+			this.positions = positions;
+		}
+	}
+
+	private static Parsed parse(ByteString sourceText) throws ParseException {
 		// a character per byte, as Lua reads a chunk: string literals keep their bytes
 		Parser parser = new Parser(new StringReader(sourceText.toRawString()));
 		try {
-			return parser.Chunk();
+			Chunk chunk = parser.Chunk();
+			return new Parsed(chunk, new SourcePositions(parser.statementStarts(), parser.namePositions()));
 		}
 		catch (TokenMgrError ex) {
 			// a lexical error: the token manager keeps its line only in the message
@@ -110,10 +122,10 @@ public class LuaCompiler {
 		}
 	}
 
-	private Module translate(Chunk chunk) throws ParseException {
+	private Module translate(Parsed parsed) throws ParseException {
 		try {
-			chunk = NameResolver.resolveNames(chunk);
-			return IRTranslator.translate(chunk, settings.debugHooks());
+			Chunk chunk = NameResolver.resolveNames(parsed.chunk);
+			return IRTranslator.translate(chunk, settings.debugHooks() ? parsed.positions : null);
 		}
 		catch (NameResolutionException ex) {
 			// a compile error found after parsing (goto, label, break, varargs)
