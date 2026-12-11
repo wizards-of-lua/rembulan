@@ -87,23 +87,18 @@ class StaticConstructorMethod {
 		il.add(runMethod.constants().instantiateInsns());
 
 		if (context.compilerSettings.debugHooks()) {
-			// the debug info, in pieces short enough for constant strings (it is ASCII)
-			String debug = context.debugInfo().encode();
-			final int piece = 60000;
-			il.add(new LdcInsnNode(debug.substring(0, Math.min(piece, debug.length()))));
-			for (int i = piece; i < debug.length(); i += piece) {
-				il.add(new LdcInsnNode(debug.substring(i, Math.min(i + piece, debug.length()))));
-				il.add(new MethodInsnNode(
-						INVOKEVIRTUAL,
-						Type.getInternalName(String.class),
-						"concat",
-						Type.getMethodDescriptor(Type.getType(String.class), Type.getType(String.class)),
-						false));
-			}
+			// the debug info and the function's description
+			il.add(longString(context.debugInfo().encode()));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
 					DebugInfoBuilder.FIELD_NAME,
+					Type.getDescriptor(String.class)));
+			il.add(longString(context.debugInfo().function()));
+			il.add(new FieldInsnNode(
+					PUTSTATIC,
+					context.thisClassType().getInternalName(),
+					DebugInfoBuilder.FUNCTION_FIELD_NAME,
 					Type.getDescriptor(String.class)));
 
 			// the breakpoints of the chunk, one per line
@@ -126,6 +121,24 @@ class StaticConstructorMethod {
 		il.add(end);
 
 		return node;
+	}
+
+
+	/** Loads a string that may be too long for a constant: in pieces (it is ASCII). */
+	private static InsnList longString(String s) {
+		InsnList il = new InsnList();
+		final int piece = 60000;
+		il.add(new LdcInsnNode(s.substring(0, Math.min(piece, s.length()))));
+		for (int i = piece; i < s.length(); i += piece) {
+			il.add(new LdcInsnNode(s.substring(i, Math.min(i + piece, s.length()))));
+			il.add(new MethodInsnNode(
+					INVOKEVIRTUAL,
+					Type.getInternalName(String.class),
+					"concat",
+					Type.getMethodDescriptor(Type.getType(String.class), Type.getType(String.class)),
+					false));
+		}
+		return il;
 	}
 
 }

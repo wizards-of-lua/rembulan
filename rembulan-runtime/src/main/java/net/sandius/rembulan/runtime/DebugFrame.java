@@ -3,13 +3,13 @@ package net.sandius.rembulan.runtime;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.exec.Continuation;
+import net.sandius.rembulan.exec.InvalidContinuationException;
 import net.sandius.rembulan.impl.DefaultSavedState;
 import net.sandius.rembulan.util.Cons;
 
@@ -35,6 +35,16 @@ public final class DebugFrame {
 	public final int column;
 	/** What kind of place the frame stopped at. */
 	public final Place place;
+	/**
+	 * The name of the frame's function where the code defines it: {@code M.inner} for
+	 * {@code function M.inner()} (also {@code function M:inner()}), {@code helper} for
+	 * {@code local function helper()} or {@code local helper = function() ... end}; {@code ""}
+	 * for a function without one (a function literal passed on, the main chunk, a function
+	 * without debug info).
+	 */
+	public final String functionName;
+	/** Whether the frame's function is the main chunk of its chunk (code with debug info). */
+	public final boolean mainChunk;
 
 	/** The kind of place a frame stopped at. */
 	public enum Place {
@@ -84,6 +94,9 @@ public final class DebugFrame {
 		this.line = line;
 		this.column = column;
 		this.place = place;
+		HotReload.Fn fn = function != null && info != null ? HotReload.fn(function.getClass()) : null;
+		this.functionName = fn != null ? fn.name : "";
+		this.mainChunk = fn != null && fn.position.equals("0.0");
 		this.localValues = locals;
 		this.locals = Collections.unmodifiableMap(locals);
 		this.upvalueValues = upvaluesOf(function);
@@ -238,7 +251,8 @@ public final class DebugFrame {
 			List<Field> result = new ArrayList<>();
 			for (Field f : type.getDeclaredFields()) {
 				if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())
-						&& Variable.class.isAssignableFrom(f.getType())) {
+						&& Variable.class.isAssignableFrom(f.getType())
+						&& !f.getName().startsWith("$")) {
 					try {
 						f.setAccessible(true);
 						result.add(f);
@@ -263,14 +277,19 @@ public final class DebugFrame {
 	 * Returns the frames of the paused call that {@code continuation} continues: the running
 	 * coroutine's first, the innermost frame first, then those of the coroutines that resumed it.
 	 *
-	 * @param continuation  the continuation of a paused call
+	 * @param continuation  the continuation of a paused call, must not be {@code null}
 	 * @return  the frames, empty if {@code continuation} isn't one of a call
+	 *
+	 * @throws NullPointerException  if {@code continuation} is {@code null}
+	 * @throws InvalidContinuationException  if the call has gone on since {@code continuation}
 	 */
 	public static List<DebugFrame> of(Continuation continuation) {
 		List<DebugFrame> result = new ArrayList<>();
 		for (Cons<Coroutine> cs = Call.coroutinesOf(continuation); cs != null; cs = cs.cdr) {
 			for (Cons<ResumeInfo> fs = cs.car.pausedCallStack(); fs != null; fs = fs.cdr) {
-				result.add(frameOf(cs.car, fs.car));
+				if (!HotReload.returnsNothing(fs.car)) {
+					result.add(frameOf(cs.car, fs.car));
+				}
 			}
 		}
 		return result;
@@ -305,24 +324,31 @@ public final class DebugFrame {
 
 	/** The debug info of a resumption point. */
 	static final class Point {
+		final int state;
 		final int line;
 		final int column;
+		final char kind;
 		final Place place;
 		final String anchor;
+		/** The position of the statement, {@code Z} (the end of the function) or empty. */
+		final String statement;
 		/** The registers in use, by register: what each holds (see {@code DebugInfoBuilder}). */
 		final Map<Integer, String> registers = new LinkedHashMap<>();
 		/** The named locals, in the order of their declaration, with their registers. */
 		final List<Map.Entry<String, Integer>> locals = new ArrayList<>();
 
 		Point(String encoded) {
-			// <state>:<line>:<column>:<kind>:<anchor>:<registers>
-			String[] parts = encoded.split(":", 6);
+			// <state>:<line>:<column>:<kind>:<anchor>:<statement>:<registers>
+			String[] parts = encoded.split(":", 7);
+			state = Integer.parseInt(parts[0]);
 			line = Integer.parseInt(parts[1]);
 			column = Integer.parseInt(parts[2]);
-			place = Place.of(parts[3].isEmpty() ? 'O' : parts[3].charAt(0));
+			kind = parts[3].isEmpty() ? 'O' : parts[3].charAt(0);
+			place = Place.of(kind);
 			anchor = parts[4];
-			if (!parts[5].isEmpty()) {
-				for (String r : parts[5].split(",")) {
+			statement = parts[5];
+			if (!parts[6].isEmpty()) {
+				for (String r : parts[6].split(",")) {
 					int eq = r.indexOf('=');
 					int register = Integer.parseInt(r.substring(0, eq));
 					String what = r.substring(eq + 1);
@@ -341,7 +367,7 @@ public final class DebugFrame {
 	static final class Info {
 		final String chunkName;
 		/** The resumption points, by state. */
-		final Map<Integer, Point> points = new HashMap<>();
+		final Map<Integer, Point> points = new java.util.TreeMap<>();
 
 		Info(String chunkName, String encoded) {
 			this.chunkName = chunkName;

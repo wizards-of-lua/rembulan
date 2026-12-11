@@ -60,6 +60,7 @@ class InvokeMethod {
 		il.add(begin);
 
 		if (context.compilerSettings.debugHooks()) {
+			il.add(hotReloadRedirect(invokeKind));
 			il.add(DebugHookInsns.callHook());
 		}
 
@@ -281,6 +282,52 @@ class InvokeMethod {
 		}
 
 		return node;
+	}
+
+	/**
+	 * Code compiled with debug hooks: if a hot reload has given this function a new version
+	 * ({@code $swap} set), the call goes to the new version (this closure's, made once, with the
+	 * same upvalues), before the call hook.
+	 */
+	private InsnList hotReloadRedirect(int invokeKind) {
+		InsnList il = new InsnList();
+		LabelNode go = new LabelNode();
+		il.add(new FieldInsnNode(
+				GETSTATIC,
+				context.thisClassType().getInternalName(),
+				DebugInfoBuilder.SWAP_FIELD_NAME,
+				Type.getDescriptor(Object.class)));
+		il.add(new JumpInsnNode(IFNULL, go));
+		il.add(new VarInsnNode(ALOAD, 0));
+		il.add(new VarInsnNode(ALOAD, 1));
+		if (invokeKind > 0) {
+			int n = invokeKind - 1;
+			il.add(ASMUtils.loadInt(n));
+			il.add(new TypeInsnNode(ANEWARRAY, Type.getInternalName(Object.class)));
+			for (int i = 0; i < n; i++) {
+				il.add(new InsnNode(DUP));
+				il.add(ASMUtils.loadInt(i));
+				il.add(new VarInsnNode(ALOAD, 2 + i));
+				il.add(new InsnNode(AASTORE));
+			}
+		}
+		else {
+			il.add(new VarInsnNode(ALOAD, 2));
+		}
+		il.add(new MethodInsnNode(
+				INVOKESTATIC,
+				"net/sandius/rembulan/runtime/HotReload",
+				"redirect",
+				Type.getMethodDescriptor(
+						Type.VOID_TYPE,
+						Type.getType(Object.class),
+						Type.getType(ExecutionContext.class),
+						Type.getType(Object[].class)),
+				false));
+		il.add(new InsnNode(RETURN));
+		il.add(go);
+		il.add(ASMUtils.frameSame());
+		return il;
 	}
 
 }

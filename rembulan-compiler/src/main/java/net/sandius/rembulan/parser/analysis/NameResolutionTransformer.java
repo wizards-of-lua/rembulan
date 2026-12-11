@@ -34,6 +34,14 @@ class NameResolutionTransformer extends Transformer {
 		this(null);
 	}
 
+	/** Whether every function captures {@code _ENV} (see {@link NameResolver#resolveNames(Chunk, boolean)}). */
+	private boolean captureEnv;
+
+	public NameResolutionTransformer(boolean captureEnv) {
+		this(null);
+		this.captureEnv = captureEnv;
+	}
+
 	protected void enterFunction() {
 		fnScope = new FunctionVarInfoBuilder(fnScope);
 	}
@@ -134,6 +142,11 @@ class NameResolutionTransformer extends Transformer {
 		}
 
 		e = e.update(ps, transform(e.block()));
+		if (captureEnv) {
+			// last: the function's own upvalues keep their indices (the compiler hides an
+			// _ENV that the code does not use from the debug library)
+			fnScope.resolve(Variable.ENV_NAME);
+		}
 		fnScope.leaveBlock();
 
 		int varargsLine = fnScope.firstVarargsLine();

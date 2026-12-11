@@ -262,13 +262,67 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return s;
 	}
 
+	/** The description of the function for a hot reload ({@link DebugInfoBuilder#FUNCTION_FIELD_NAME}). */
+	private void describeFunction() {
+		List<String> upvalues = new ArrayList<>();
+		for (UpVar uv : fn.upvals()) {
+			upvalues.add(getUpvalueFieldName(uv) + "=" + uv.name().value() + "@"
+					+ (uv.origin() != null ? uv.origin() : "0.0"));
+		}
+		List<String> nested = new ArrayList<>();
+		for (java.util.Iterator<net.sandius.rembulan.compiler.ir.BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
+			for (net.sandius.rembulan.compiler.ir.BodyNode n : it.next().body()) {
+				if (n instanceof net.sandius.rembulan.compiler.ir.Closure) {
+					String name = ((net.sandius.rembulan.compiler.ir.Closure) n).id().toClassName(classNameTranslator);
+					if (!nested.contains(name)) {
+						nested.add(name);
+					}
+				}
+			}
+		}
+		debugInfo.function(fn.origin() != null ? fn.origin() : "0.0|", fn.isVararg(),
+				slots.numSlots() + (fn.isVararg() ? 1 : 0), upvalues, nested);
+	}
+
 	private static String preferredUpvalueName(UpVar uv) {
 		return uv.name().value();
 	}
 
+	/**
+	 * The upvalues the function's code uses: with debug hooks, every function captures
+	 * {@code _ENV} for a hot reload (a new version may use a global); one the code doesn't use
+	 * gets a field name with a leading {@code $}, which the debug library does not see.
+	 */
+	private java.util.Set<UpVar> usedUpvalues() {
+		java.util.Set<UpVar> used = new java.util.HashSet<>();
+		for (java.util.Iterator<net.sandius.rembulan.compiler.ir.BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
+			for (net.sandius.rembulan.compiler.ir.BodyNode n : it.next().body()) {
+				if (n instanceof net.sandius.rembulan.compiler.ir.UpLoad) {
+					used.add(((net.sandius.rembulan.compiler.ir.UpLoad) n).upval());
+				}
+				else if (n instanceof net.sandius.rembulan.compiler.ir.UpStore) {
+					used.add(((net.sandius.rembulan.compiler.ir.UpStore) n).upval());
+				}
+				else if (n instanceof net.sandius.rembulan.compiler.ir.Closure) {
+					for (Object a : ((net.sandius.rembulan.compiler.ir.Closure) n).args()) {
+						if (a instanceof UpVar) {
+							used.add((UpVar) a);
+						}
+					}
+				}
+			}
+		}
+		return used;
+	}
+
 	private void addUpvalueFields() {
+		java.util.Set<UpVar> used = compilerSettings.debugHooks() ? usedUpvalues() : null;
 		for (UpVar uv : fn.upvals()) {
-			String name = toFieldName(ensureUnique(upvalueFieldNames.values(), preferredUpvalueName(uv)));
+			String preferred = preferredUpvalueName(uv);
+			if (used != null && !used.contains(uv) && uv.name().value().equals("_ENV")) {
+				preferred = "$" + preferred;
+			}
+			String name = toFieldName(ensureUnique(upvalueFieldNames.values(), preferred));
 			upvalueFieldNames.put(uv, name);
 
 			FieldNode fieldNode = new FieldNode(
@@ -329,6 +383,26 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					"[Z",
 					null,
 					null));
+			// hot reload: the function's description, the redirect to a new version
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+					DebugInfoBuilder.FUNCTION_FIELD_NAME,
+					Type.getDescriptor(String.class),
+					null,
+					null));
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_STATIC + org.objectweb.asm.Opcodes.ACC_VOLATILE,
+					DebugInfoBuilder.SWAP_FIELD_NAME,
+					Type.getDescriptor(Object.class),
+					null,
+					null));
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + org.objectweb.asm.Opcodes.ACC_VOLATILE + org.objectweb.asm.Opcodes.ACC_TRANSIENT,
+					DebugInfoBuilder.NEXT_FIELD_NAME,
+					Type.getDescriptor(Object.class),
+					null,
+					null));
+			describeFunction();
 		}
 
 		ConstructorMethod ctor = new ConstructorMethod(this, runMethod);

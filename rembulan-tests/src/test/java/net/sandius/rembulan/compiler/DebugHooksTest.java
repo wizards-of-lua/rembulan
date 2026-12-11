@@ -18,10 +18,12 @@ import net.sandius.rembulan.env.RuntimeEnvironments;
 import net.sandius.rembulan.exec.CallPausedException;
 import net.sandius.rembulan.exec.Continuation;
 import net.sandius.rembulan.exec.DirectCallExecutor;
+import net.sandius.rembulan.exec.InvalidContinuationException;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.lib.StandardLibrary;
 import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.SchedulingContext;
 import net.sandius.rembulan.testenv.TestBase;
@@ -347,7 +349,7 @@ public class DebugHooksTest extends TestBase {
     Object[] result = executor.call(state, main);
     assertThat(result).isEqualTo(new Object[] {2L, 10L});
     assertThat(debugger.hooks).containsExactly(
-        "co.lua:1@1", "after co.lua:1@1", "co.lua:5@1", "co.lua:2@2", "after co.lua:5@1",
+        "co.lua:1@1", "after co.lua:4@1", "co.lua:5@1", "co.lua:2@2", "after co.lua:5@1",
         "co.lua:6@1", "after co.lua:2@2", "co.lua:3@2", "after co.lua:6@1", "co.lua:7@1");
   }
 
@@ -361,10 +363,11 @@ public class DebugHooksTest extends TestBase {
     DebugHooks.stepping = true;
     Object[] result = executor.call(state, main);
     assertThat(result).isEqualTo(new Object[] {3L});
-    // line 3: the statement, then the loop head before each test of the condition
+    // line 3: the statement, then the loop head each time it comes back to test the condition
+    // (n is 1 already: two rounds)
     assertThat(debugger.hooks).containsExactly(
         "once.lua:1@1", "once.lua:2@1", "once.lua:3@1", "once.lua:3@1", "once.lua:3@1",
-        "once.lua:3@1", "once.lua:4@1");
+        "once.lua:4@1");
   }
 
   @Test
@@ -569,16 +572,16 @@ public class DebugHooksTest extends TestBase {
     DebugHooks.setBreakpoint("or.lua", 2, false);
     debugger.breakpoints.clear();
 
-    // out of a: in f's statement, right after a has returned (column of "(x)")
+    // out of a: in f's statement, right after a has returned (right after "(x)")
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("8:14 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("8:17 AFTER_CALL");
     assertThat(DebugFrame.of(cont).get(0).locals.get("x")).isEqualTo(false);
     // in: a returned false, so b is called
     cont = step(cont, Mode.INTO);
     assertThat(lines(DebugFrame.of(cont))).isEqualTo("5 8 11");
     // out of b, over the rest: line 9 with r = "b"
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("8:22 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("8:24 AFTER_CALL");
     cont = step(cont, Mode.OVER);
     assertThat(where(cont)).isEqualTo("9:3 STATEMENT");
     assertThat(String.valueOf(DebugFrame.of(cont).get(0).locals.get("r"))).isEqualTo("b");
@@ -591,7 +594,7 @@ public class DebugHooksTest extends TestBase {
     debugger.breakpoints.clear();
     assertThat(DebugFrame.of(cont).get(1).locals.get("x")).isEqualTo(true);
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("8:14 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("8:17 AFTER_CALL");
     cont = step(cont, Mode.INTO);
     assertThat(where(cont)).isEqualTo("9:3 STATEMENT");
     Object[] result = executor.resume(cont);
@@ -615,15 +618,15 @@ public class DebugHooksTest extends TestBase {
     cont = step(cont, Mode.INTO);
     assertThat(lines(DebugFrame.of(cont))).isEqualTo("1 4");
     cont = step(cont, Mode.INTO);
-    assertThat(where(cont)).isEqualTo("4:14 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("4:16 AFTER_CALL");
     cont = step(cont, Mode.INTO);
     assertThat(lines(DebugFrame.of(cont))).isEqualTo("2 4");
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("4:19 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("4:21 AFTER_CALL");
     cont = step(cont, Mode.INTO);
     assertThat(lines(DebugFrame.of(cont))).isEqualTo("3 4");
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("4:12 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("4:22 AFTER_CALL");
     cont = step(cont, Mode.OVER);
     assertThat(where(cont)).isEqualTo("5:1 STATEMENT");
     assertThat(executor.resume(cont)).isEqualTo(new Object[] {3L});
@@ -664,7 +667,7 @@ public class DebugHooksTest extends TestBase {
     DebugHooks.setBreakpoint("pcallout.lua", 2, false);
     debugger.breakpoints.clear();
     cont = step(cont, Mode.OUT);
-    assertThat(where(cont)).isEqualTo("4:20 AFTER_CALL");
+    assertThat(where(cont)).isEqualTo("4:23 AFTER_CALL");
     assertThat(executor.resume(cont)).isEqualTo(new Object[] {5L});
   }
 
@@ -690,6 +693,161 @@ public class DebugHooksTest extends TestBase {
     cont = step(cont, Mode.OUT);
     assertThat(where(cont)).isEqualTo("6:0 OTHER");
     assertThat(executor.resume(cont)).isEqualTo(new Object[] {6L});
+  }
+
+  @Test
+  public void test_w_a_frame_that_waits_in_a_call_is_where_the_call_starts() throws Exception {
+    LuaFunction main = compile("start.lua", String.join("\n", //
+        "local M = {}", //                             1
+        "function M.inner(x)", //                      2
+        "  return x", //                               3
+        "end", //                                      4
+        "function M:m(x) local y = M.inner(x) return y end", // 5
+        "local r = M:m(1) +", //                       6
+        "  M", //                                      7
+        "  .inner(2)", //                              8
+        "return r")); //                               9
+    breakAt("start.lua", 3);
+    Continuation cont = runToPause(main);
+    List<DebugFrame> frames = DebugFrame.of(cont);
+    // at the "M" of M.inner(x) and of M:m(1), not at their "("
+    assertThat(frames.get(1).line + ":" + frames.get(1).column + " " + frames.get(1).place)
+        .isEqualTo("5:27 CALL");
+    assertThat(frames.get(2).line + ":" + frames.get(2).column + " " + frames.get(2).place)
+        .isEqualTo("6:11 CALL");
+    cont = resumeToPause(cont);
+    frames = DebugFrame.of(cont);
+    // a call over three lines: where it starts, in its own line
+    assertThat(frames.get(1).line + ":" + frames.get(1).column + " " + frames.get(1).place)
+        .isEqualTo("7:3 CALL");
+    DebugHooks.setBreakpoint("start.lua", 3, false);
+    debugger.breakpoints.clear();
+    cont = step(cont, Mode.OUT);
+    assertThat(where(cont)).isEqualTo("8:12 AFTER_CALL");
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {3L});
+  }
+
+  @Test
+  public void test_x_a_frame_knows_the_name_of_its_function() throws Exception {
+    LuaFunction main = compile("names.lua", String.join("\n", //
+        "local M = {}", //                                                1
+        "function M.inner(x)", //                                         2
+        "  return x", //                                                  3
+        "end", //                                                         4
+        "function M:m(x) local y = M.inner(x) return y end", //           5
+        "local helper = function(f) local r = f() return r end", //       6
+        "local r = helper(function() local v = M:m(1) return v end)", //  7
+        "return r")); //                                                  8
+    breakAt("names.lua", 3);
+    Continuation cont = runToPause(main);
+    List<String> names = new ArrayList<>();
+    for (DebugFrame f : DebugFrame.of(cont)) {
+      if (f.chunkName != null) {
+        names.add(f.line + " " + (f.mainChunk ? "main" : "'" + f.functionName + "'"));
+      }
+    }
+    // a method is named as the field it is assigned to; a function literal passed on has none
+    assertThat(names).containsExactly("3 'M.inner'", "5 'M.m'", "7 ''", "6 'helper'", "7 main");
+    DebugHooks.setBreakpoint("names.lua", 3, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {1L});
+  }
+
+  @Test
+  public void test_x_a_frame_knows_the_name_of_its_function_also_with_a_semicolon() throws Exception {
+    LuaFunction main = compile("semicolon.lua", String.join("\n", //
+        "local t = {}", //                   1
+        "t[\"a;b\"] = function(x)", //       2
+        "  return x", //                     3
+        "end", //                            4
+        "return t[\"a;b\"](1)")); //         5
+    breakAt("semicolon.lua", 3);
+    Continuation cont = runToPause(main);
+    DebugFrame f = DebugFrame.of(cont).get(0);
+    assertThat(f.line).isEqualTo(3);
+    assertThat(f.functionName).isEqualTo("t.a;b");
+    assertThat(f.locals.get("x")).isEqualTo(1L);
+    DebugHooks.setBreakpoint("semicolon.lua", 3, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(cont)).isEqualTo(new Object[] {1L});
+  }
+
+  @Test
+  public void test_y_a_continuation_the_call_has_gone_on_from_is_refused() throws Exception {
+    LuaFunction main = compile("stale.lua", ADD);
+    breakAt("stale.lua", 3);
+    Continuation first = runToPause(main);
+    Continuation second = resumeToPause(first);
+    // the frames of the first pause are gone: neither shown nor changed
+    assertThatThrownBy(() -> DebugFrame.of(first)).isInstanceOf(InvalidContinuationException.class);
+    assertThatThrownBy(() -> HotReload.rebuild(first)).isInstanceOf(InvalidContinuationException.class);
+    assertThatThrownBy(() -> HotReload.jumpTargets(first, 2)).isInstanceOf(InvalidContinuationException.class);
+    assertThatThrownBy(() -> HotReload.jump(first, 2, 0)).isInstanceOf(InvalidContinuationException.class);
+    assertThatThrownBy(() -> DebugFrame.of(null)).isInstanceOf(NullPointerException.class);
+    // the second pause: the second round of the loop
+    assertThat(DebugFrame.of(second).get(0).locals.get("s")).isEqualTo(3L);
+    DebugHooks.setBreakpoint("stale.lua", 3, false);
+    debugger.breakpoints.clear();
+    assertThat(executor.resume(second)).isEqualTo(new Object[] {6L});
+  }
+
+  /** The lines whose line hook a chunk calls, while a debugger steps (it never stops). */
+  private String lineHooks(String chunkName, String... program) throws Exception {
+    LuaFunction main = compile(chunkName, String.join("\n", program));
+    DebugHooks.stepping = true;
+    executor.call(state, main);
+    DebugHooks.stepping = false;
+    StringBuilder sb = new StringBuilder();
+    for (String h : debugger.hooks) {
+      if (!h.startsWith("after ")) {
+        sb.append(sb.length() > 0 ? " " : "")
+            .append(h.substring(h.indexOf(':') + 1, h.indexOf('@')));
+      }
+    }
+    return sb.toString();
+  }
+
+  @Test
+  public void test_v_a_loop_calls_the_hook_of_its_line_once_before_each_round() throws Exception {
+    // as in PUC-Lua: once when the loop starts, then each time it comes back for the next round
+    // (a breakpoint in the loop's line stops once before the first round, not twice)
+    assertThat(lineHooks("nfor.lua", //
+        "local n = 0", //            1
+        "for i = 1, 3 do", //        2
+        "  n = n + i", //            3
+        "end", //                    4
+        "return n")) //              5
+            .isEqualTo("1 2 3 2 3 2 3 2 5");
+    assertThat(lineHooks("gfor.lua", //
+        "local n = 0", //                     1
+        "for _, v in ipairs({1, 2}) do", //   2
+        "  n = n + v", //                     3
+        "end", //                             4
+        "return n")) //                       5
+            .isEqualTo("1 2 3 2 3 2 5");
+    assertThat(lineHooks("while.lua", //
+        "local n = 0", //          1
+        "while n < 2 do", //       2
+        "  n = n + 1", //          3
+        "end", //                  4
+        "return n")) //            5
+            .isEqualTo("1 2 3 2 3 2 5");
+    // repeat: its line too, then the body each round
+    assertThat(lineHooks("repeat.lua", //
+        "local n = 0", //          1
+        "repeat", //               2
+        "  n = n + 1", //          3
+        "until n >= 2", //         4
+        "return n")) //            5
+            .isEqualTo("1 2 3 4 2 3 4 5");
+    // a loop that doesn't run: its line once
+    assertThat(lineHooks("none.lua", //
+        "local n = 0", //          1
+        "for i = 1, 0 do", //      2
+        "  n = n + i", //          3
+        "end", //                  4
+        "return n")) //            5
+            .isEqualTo("1 2 5");
   }
 
 }

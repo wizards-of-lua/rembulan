@@ -573,7 +573,9 @@ public final class DebugLib {
 			int idx = 0;
 			for (Field fld : f.getClass().getDeclaredFields()) {
 				Class<?> fldType = fld.getType();
-				if (Variable.class.isAssignableFrom(fldType)) {
+				// a name with '$': the compiler's own (with debug hooks, an _ENV kept for a
+				// hot reload), not an upvalue of the Lua function
+				if (Variable.class.isAssignableFrom(fldType) && !fld.getName().startsWith("$")) {
 					if (idx == index) {
 						// found it
 						fld.setAccessible(true);

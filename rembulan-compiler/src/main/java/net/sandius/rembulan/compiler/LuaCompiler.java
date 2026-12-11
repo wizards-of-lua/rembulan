@@ -110,7 +110,8 @@ public class LuaCompiler {
 		Parser parser = new Parser(new StringReader(sourceText.toRawString()));
 		try {
 			Chunk chunk = parser.Chunk();
-			return new Parsed(chunk, new SourcePositions(parser.statementStarts(), parser.namePositions()));
+			return new Parsed(chunk, new SourcePositions(parser.statementStarts(), parser.namePositions(),
+					parser.callStarts(), parser.callEnds()));
 		}
 		catch (TokenMgrError ex) {
 			// a lexical error: the token manager keeps its line only in the message
@@ -124,7 +125,7 @@ public class LuaCompiler {
 
 	private Module translate(Parsed parsed) throws ParseException {
 		try {
-			Chunk chunk = NameResolver.resolveNames(parsed.chunk);
+			Chunk chunk = NameResolver.resolveNames(parsed.chunk, settings.debugHooks());
 			return IRTranslator.translate(chunk, settings.debugHooks() ? parsed.positions : null);
 		}
 		catch (NameResolutionException ex) {

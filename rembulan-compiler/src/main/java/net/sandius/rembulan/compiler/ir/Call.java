@@ -24,32 +24,87 @@ public class Call extends BodyNode {
 	private final Val fn;
 	private final VList args;
 
+	private final int line;
 	private final int column;
 	private final String site;
+	private final int endLine;
+	private final int endColumn;
 
 	public Call(MultiVal dest, Val fn, VList args) {
 		this(dest, fn, args, 0, null);
 	}
 
 	/**
+	 * A call in the line of its statement.
+	 *
 	 * @param dest  the results
 	 * @param fn  the function called
 	 * @param args  the arguments
-	 * @param column  the column of the call (its arguments' first token), or 0
-	 * @param site  code compiled with debug hooks: which call of its statement this is, for a
-	 *              debugger that maps it to the same call in another version of the code; or
-	 *              {@code null}
+	 * @param column  the column where the call starts, or 0
+	 * @param site  which call of its statement this is (see below), or {@code null}
 	 */
 	public Call(MultiVal dest, Val fn, VList args, int column, String site) {
-		this.dest = Objects.requireNonNull(dest);
-		this.fn = Objects.requireNonNull(fn);
-		this.args = Objects.requireNonNull(args);
-		this.column = column;
-		this.site = site;
+		this(dest, fn, args, 0, column, site, 0, 0);
 	}
 
 	/**
-	 * Returns the column of the call (the first token of its arguments), or 0 if unknown.
+	 * @param dest  the results
+	 * @param fn  the function called
+	 * @param args  the arguments
+	 * @param line  the line where the call starts (the first token of the expression it calls;
+	 *              code compiled with debug hooks, where a debugger shows a frame that waits in
+	 *              the call), or 0 for the line of its statement
+	 * @param column  the column where the call starts, or 0
+	 * @param site  code compiled with debug hooks: which call of its statement this is, for a
+	 *              debugger that maps it to the same call in another version of the code; or
+	 *              {@code null}
+	 * @param endLine  the line right after the arguments (code compiled with debug hooks, where
+	 *                 a debugger stops after the call has returned), or 0 if unknown
+	 * @param endColumn  the column right after the arguments, or 0
+	 */
+	public Call(MultiVal dest, Val fn, VList args, int line, int column, String site, int endLine,
+			int endColumn) {
+		this.dest = Objects.requireNonNull(dest);
+		this.fn = Objects.requireNonNull(fn);
+		this.args = Objects.requireNonNull(args);
+		this.line = line;
+		this.column = column;
+		this.site = site;
+		this.endLine = endLine;
+		this.endColumn = endColumn;
+	}
+
+	/**
+	 * Returns the line right after the call's arguments (where a debugger stops after the call
+	 * has returned), or 0 if unknown.
+	 *
+	 * @return  the line, or 0
+	 */
+	public int endLine() {
+		return endLine;
+	}
+
+	/**
+	 * Returns the column right after the call's arguments, or 0 if unknown.
+	 *
+	 * @return  the column, or 0
+	 */
+	public int endColumn() {
+		return endColumn;
+	}
+
+	/**
+	 * Returns the line where the call starts, or 0 for the line of its statement.
+	 *
+	 * @return  the line, or 0
+	 */
+	public int line() {
+		return line;
+	}
+
+	/**
+	 * Returns the column where the call starts (the first token of the expression it calls), or
+	 * 0 if unknown.
 	 *
 	 * @return  the column, or 0
 	 */

@@ -18,4 +18,27 @@ package net.sandius.rembulan.compiler.ir;
 
 public abstract class AbstractVar {
 
+	private String origin;
+
+	/**
+	 * Code compiled with debug hooks: where the local this variable stands for is declared
+	 * ({@code <line>.<column>} of its name; for an upvalue, of the local it captures), or what
+	 * a hidden variable is (such as the counter of a loop), for a debugger that carries it over
+	 * to another version of the code; {@code null} if unknown.
+	 *
+	 * @return  the origin, or {@code null}
+	 */
+	public String origin() {
+		return origin;
+	}
+
+	/**
+	 * Sets the origin (see {@link #origin()}).
+	 *
+	 * @param origin  the origin
+	 */
+	public void setOrigin(String origin) {
+		this.origin = origin;
+	}
+
 }

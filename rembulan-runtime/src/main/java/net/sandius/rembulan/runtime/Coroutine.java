@@ -54,6 +54,28 @@ public final class Coroutine {
 	 */
 	int debugDepth;
 
+	/** The hot reloads ({@link HotReload}) that {@link #callStack} has been rebuilt for. */
+	private int generation = HotReload.generation;
+
+	/**
+	 * Rebuilds the paused call stack in the newest versions of its functions after a hot
+	 * reload ({@link HotReload}).
+	 *
+	 * @return  {@code true} if it changed
+	 */
+	synchronized boolean refresh() {
+		int g = HotReload.generation;
+		if (generation == g || callStack == null) {
+			generation = g;
+			return false;
+		}
+		generation = g;
+		Cons<ResumeInfo> rebuilt = HotReload.rebuild(this, callStack);
+		boolean changed = rebuilt != callStack;
+		callStack = rebuilt;
+		return changed;
+	}
+
 	/** The paused call stack, the innermost frame first, for {@link DebugFrame}. */
 	Cons<ResumeInfo> pausedCallStack() {
 		return callStack;
@@ -65,11 +87,19 @@ public final class Coroutine {
 	 * @return  {@code false} if {@code frame} isn't on the stack
 	 */
 	boolean replacePausedFrame(ResumeInfo frame, ResumeInfo replacement) {
+		return replacePausedFrame(frame, replacement, false);
+	}
+
+	/**
+	 * Like {@link #replacePausedFrame(ResumeInfo, ResumeInfo)}; if {@code dropAbove}, the frames
+	 * above it are dropped.
+	 */
+	boolean replacePausedFrame(ResumeInfo frame, ResumeInfo replacement, boolean dropAbove) {
 		List<ResumeInfo> above = new ArrayList<>();
 		for (Cons<ResumeInfo> cs = callStack; cs != null; cs = cs.cdr) {
 			if (cs.car == frame) {
 				Cons<ResumeInfo> result = new Cons<>(replacement, cs.cdr);
-				for (int i = above.size() - 1; i >= 0; i--) {
+				for (int i = above.size() - 1; i >= 0 && !dropAbove; i--) {
 					result = new Cons<>(above.get(i), result);
 				}
 				callStack = result;
@@ -141,6 +171,7 @@ public final class Coroutine {
 			if (a.status == Status.RUNNING) {
 				synchronized (b) {
 					if (b.status == Status.SUSPENDED) {
+						b.refresh();
 						Cons<ResumeInfo> result = b.callStack;
 						a.callStack = cs;
 						b.callStack = null;
@@ -170,6 +201,7 @@ public final class Coroutine {
 			if (a.status == Status.NORMAL) {
 				synchronized (b) {
 					if (b.status == Status.RUNNING) {
+						a.refresh();
 						Cons<ResumeInfo> result = a.callStack;
 						a.callStack = null;
 						b.callStack = cs;
@@ -196,6 +228,7 @@ public final class Coroutine {
 	synchronized Cons<ResumeInfo> unpause() {
 		// TODO: check status?
 		status = Status.RUNNING;
+		refresh();
 		Cons<ResumeInfo> result = callStack;
 		callStack = null;
 		return result;

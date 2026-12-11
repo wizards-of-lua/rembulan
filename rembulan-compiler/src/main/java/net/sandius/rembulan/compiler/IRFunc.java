@@ -80,8 +80,33 @@ public class IRFunc {
 			return this;
 		}
 		else {
-			return new IRFunc(id, params, vararg, upvals, code);
+			IRFunc result = new IRFunc(id, params, vararg, upvals, code);
+			result.origin = origin;
+			return result;
 		}
+	}
+
+	private String origin;
+
+	/**
+	 * Code compiled with debug hooks: where the function is defined and under which name, for a
+	 * debugger that maps it to the same function in another version of the code:
+	 * {@code <line>.<column>} of its {@code function} keyword ({@code 0.0} for the main chunk),
+	 * {@code '|'}, and the name it is assigned to (such as {@code M.foo}; may be empty).
+	 *
+	 * @return  the origin, or {@code null}
+	 */
+	public String origin() {
+		return origin;
+	}
+
+	/**
+	 * Sets the origin (see {@link #origin()}).
+	 *
+	 * @param origin  the origin
+	 */
+	public void setOrigin(String origin) {
+		this.origin = origin;
 	}
 
 }

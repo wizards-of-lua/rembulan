@@ -144,12 +144,22 @@ class Call {
 
 	/**
 	 * The coroutines of the call that {@code continuation} continues, the running one first, for
-	 * {@link DebugFrame}; {@code null} if it isn't a continuation of a call.
+	 * {@link DebugFrame} and {@link HotReload}; {@code null} if it isn't a continuation of a call.
+	 *
+	 * @throws NullPointerException  if {@code continuation} is {@code null}
+	 * @throws InvalidContinuationException  if the call is not paused at {@code continuation}
+	 *                                       (it has gone on since)
 	 */
 	static Cons<Coroutine> coroutinesOf(Continuation continuation) {
-		return continuation instanceof CallContinuation
-				? ((CallContinuation) continuation).outer().coroutineStack
-				: null;
+		Objects.requireNonNull(continuation);
+		if (!(continuation instanceof CallContinuation)) {
+			return null;
+		}
+		CallContinuation c = (CallContinuation) continuation;
+		if (!c.isCurrent()) {
+			throw new InvalidContinuationException("Cannot look into call: not paused at this continuation");
+		}
+		return c.outer().coroutineStack;
 	}
 
 	private class CallContinuation implements OneShotContinuation {

@@ -136,6 +136,72 @@ public class CodeBuilder {
 	private int pendingColumn;
 	private String pendingAnchor;
 
+	/** Code compiled with debug hooks: the statement whose blocks start now, or null. */
+	private String blockAnchor;
+	/** How many blocks each statement has started. */
+	private final Map<String, Integer> blockCounts = new HashMap<>();
+
+	/**
+	 * Code compiled with debug hooks: the blocks that start from now on are in this statement
+	 * (their lines get the anchor {@code <statement>~<n>}, for the n-th block), until it is set
+	 * again.
+	 *
+	 * @param statement  {@code W<line>.<column>#<shape>} of the statement, or {@code null}
+	 */
+	public void setBlockAnchor(String statement) {
+		this.blockAnchor = statement;
+	}
+
+	/**
+	 * Returns the statement whose blocks start now ({@link #setBlockAnchor(String)}).
+	 *
+	 * @return  the statement, or {@code null}
+	 */
+	public String blockAnchor() {
+		return blockAnchor;
+	}
+
+	/**
+	 * Code compiled with debug hooks: the end of a function without a return statement, a place
+	 * where a debugger may resume the code (anchor {@code Z}).
+	 */
+	public void atFunctionEnd() {
+		if (scope == null || currentLine <= 0) {
+			return;
+		}
+		pendingAnchor = "Z";
+		try {
+			addLine(currentLine, false);
+		}
+		finally {
+			pendingAnchor = null;
+		}
+	}
+
+	/**
+	 * Code compiled with debug hooks: the end of a block, a place where a debugger may resume
+	 * the code (anchor {@code B<line>.<column>}, the position of the token that ends the block).
+	 * Doesn't change the current line.
+	 *
+	 * @param line  the line of the token that ends the block
+	 * @param column  its column
+	 */
+	public void atBlockEnd(int line, int column) {
+		if (scope == null || line <= 0) {
+			return;
+		}
+		pendingColumn = column;
+		pendingAnchor = "B" + line + "." + column;
+		try {
+			add(new Line(line, Collections.unmodifiableList(new ArrayList<>(scope.get())), false,
+					pendingColumn, pendingAnchor));
+		}
+		finally {
+			pendingColumn = 0;
+			pendingAnchor = null;
+		}
+	}
+
 	private void add(Label label, boolean loopHead) {
 		Objects.requireNonNull(label);
 		pending.remove(label);
@@ -144,7 +210,18 @@ public class CodeBuilder {
 			throw new IllegalStateException("Label already used: " + label);
 		}
 
-		if (currentBlock != null) {
+		// with debug hooks, the first round of a loop goes past the line hook of its head: the
+		// hook of the loop's statement came just before, the head's is for each jump back (as in
+		// PUC-Lua; else a breakpoint in the loop's line would stop twice before the first round)
+		Label firstRound = loopHead && scope != null && currentLine > 0 && currentBlock != null
+				? newLabel()
+				: null;
+
+		if (firstRound != null) {
+			useLabel(firstRound);
+			closeCurrentBlock(new Jmp(firstRound));
+		}
+		else if (currentBlock != null) {
 			closeCurrentBlock(new ToNext(label));
 		}
 
@@ -152,7 +229,37 @@ public class CodeBuilder {
 
 		currentBlock = new Block(label);
 		if (currentLine > 0) {
-			addLine(currentLine, loopHead);
+			if (!loopHead && blockAnchor != null && pendingAnchor == null) {
+				// a block inside a statement: which one, for a pause at its start
+				Integer n = blockCounts.get(blockAnchor);
+				int k = n != null ? n : 0;
+				blockCounts.put(blockAnchor, k + 1);
+				pendingAnchor = blockAnchor + "~" + k;
+				try {
+					addLine(currentLine, false);
+				}
+				finally {
+					pendingAnchor = null;
+				}
+			}
+			else {
+				addLine(currentLine, loopHead);
+			}
+		}
+
+		if (firstRound != null) {
+			// a block of its own (like any block in a statement), without the head's anchor
+			String anchor = pendingAnchor;
+			int column = pendingColumn;
+			pendingAnchor = null;
+			pendingColumn = 0;
+			try {
+				add(firstRound, false);
+			}
+			finally {
+				pendingAnchor = anchor;
+				pendingColumn = column;
+			}
 		}
 	}
 

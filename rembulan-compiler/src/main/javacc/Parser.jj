@@ -36,6 +36,41 @@ public class Parser {
 		return new SourceInfo(t.beginLine, t.beginColumn);
 	}
 
+	/** The position right after a token. */
+	private static SourceInfo after(Token t) {
+		return new SourceInfo(t.endLine, t.endColumn + 1);
+	}
+
+	/**
+	 * For the debug info: where each call starts (the first token of the expression it calls), by
+	 * its source info.
+	 */
+	private final Map<SourceInfo, SourceInfo> callStarts = new HashMap<SourceInfo, SourceInfo>();
+
+	/**
+	 * Returns where each call parsed starts: the first token of the expression it calls (the
+	 * {@code f} of {@code f(x)}, the {@code t} of {@code t.m(x)} and {@code t:m(x)}), by the
+	 * call's source info (that of its arguments' first token).
+	 *
+	 * @return  the start of each call
+	 */
+	public Map<SourceInfo, SourceInfo> callStarts() {
+		return callStarts;
+	}
+
+	/** For the debug info: the position right after the arguments of each call, by its source info. */
+	private final Map<SourceInfo, SourceInfo> callEnds = new HashMap<SourceInfo, SourceInfo>();
+
+	/**
+	 * Returns where the arguments of each call parsed end (right after their last token), by the
+	 * call's source info (that of its arguments' first token).
+	 *
+	 * @return  the end of each call's arguments
+	 */
+	public Map<SourceInfo, SourceInfo> callEnds() {
+		return callEnds;
+	}
+
 	/** For the debug info: the first token of each statement, by the statement's source info. */
 	private final Map<SourceInfo, SourceInfo> statementStarts = new HashMap<SourceInfo, SourceInfo>();
 
@@ -443,7 +478,7 @@ Block Block() :
 			stats.addAll(ss);
 		}
 	)*
-	(ret=ReturnStatement())? { return new Block(Collections.unmodifiableList(stats), ret); }
+	(ret=ReturnStatement())? { return new Block(Collections.unmodifiableList(stats), ret, src(getToken(1))); }
 }
 
 List<BodyStatement> BodyStatement() :
@@ -599,13 +634,23 @@ Expr PrefixExpr() :
 	Expr e;
 	PostfixOp op;
 	boolean paren;
+	Token first;
 }
 {
+	{ first = getToken(1); }
 	(
 		e=VarExpr() { paren = false; }
 	|	<PAREN_OPEN> e=Expr() <PAREN_CLOSE>  { e = Exprs.paren(e); paren = true; }
 	)
-	(LOOKAHEAD(2) op=__PostfixOp() { e=op.on(e); paren = false; })*
+	(LOOKAHEAD(2) op=__PostfixOp()
+		{
+			e=op.on(e);
+			paren = false;
+			if (op instanceof PostfixOp.Invoke) {
+				callStarts.put(e.sourceInfo(), src(first));
+			}
+		}
+	)*
 	{
 		// set last: the expression in the parentheses has set it too
 		parenthesised = paren;
@@ -710,11 +755,17 @@ SourceElement<List<Expr>> Args() :
 	Expr e;
 	SourceElement<StringLiteral> ss;
 	List<Expr> es = Collections.emptyList();
+	SourceElement<List<Expr>> result;
 }
 {
-	t=<PAREN_OPEN> (es=ExprList())? <PAREN_CLOSE>  { return new SourceElement<List<Expr>>(src(t), es); }
-|	e=TableConstructor()  { return new SourceElement<List<Expr>>(e.sourceInfo(), Collections.<Expr>singletonList(e)); }
-|	ss=Str()  { return new SourceElement<List<Expr>>(ss.sourceInfo(), Collections.<Expr>singletonList(Exprs.literal(ss.sourceInfo(), ss.element()))); }
+	(	t=<PAREN_OPEN> (es=ExprList())? <PAREN_CLOSE>  { result = new SourceElement<List<Expr>>(src(t), es); }
+	|	e=TableConstructor()  { result = new SourceElement<List<Expr>>(e.sourceInfo(), Collections.<Expr>singletonList(e)); }
+	|	ss=Str()  { result = new SourceElement<List<Expr>>(ss.sourceInfo(), Collections.<Expr>singletonList(Exprs.literal(ss.sourceInfo(), ss.element()))); }
+	)
+	{
+		callEnds.put(result.sourceInfo(), after(getToken(0)));
+		return result;
+	}
 }
 
 IfStatement IfStatement() :

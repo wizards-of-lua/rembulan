@@ -9,23 +9,32 @@ import net.sandius.rembulan.parser.ast.SourceInfo;
 
 /**
  * Positions in the source that the parser knows and the syntax tree doesn't keep, for the debug
- * info of code compiled with debug hooks: where each statement starts, and where the names of
- * locals and parameters are declared.
+ * info of code compiled with debug hooks: where each statement starts, where the names of
+ * locals and parameters are declared, and where the arguments of each call end.
  */
 public final class SourcePositions {
 
 	private final Map<SourceInfo, SourceInfo> statementStarts;
 	private final Map<SourceInfo, List<SourceInfo>> namePositions;
+	private final Map<SourceInfo, SourceInfo> callStarts;
+	private final Map<SourceInfo, SourceInfo> callEnds;
 
 	/**
 	 * @param statementStarts  the first token of each statement, by the statement's source info
 	 * @param namePositions  the positions of declared names, by the source info of their
 	 *                       statement or function
+	 * @param callStarts  the first token of the expression each call calls, by the call's source
+	 *                    info
+	 * @param callEnds  the position right after the arguments of each call, by the call's source
+	 *                  info
 	 */
 	public SourcePositions(Map<SourceInfo, SourceInfo> statementStarts,
-			Map<SourceInfo, List<SourceInfo>> namePositions) {
+			Map<SourceInfo, List<SourceInfo>> namePositions, Map<SourceInfo, SourceInfo> callStarts,
+			Map<SourceInfo, SourceInfo> callEnds) {
 		this.statementStarts = Objects.requireNonNull(statementStarts);
 		this.namePositions = Objects.requireNonNull(namePositions);
+		this.callStarts = Objects.requireNonNull(callStarts);
+		this.callEnds = Objects.requireNonNull(callEnds);
 	}
 
 	/**
@@ -48,6 +57,27 @@ public final class SourcePositions {
 	public List<SourceInfo> names(SourceInfo owner) {
 		List<SourceInfo> result = owner != null ? namePositions.get(owner) : null;
 		return result != null ? result : Collections.<SourceInfo>emptyList();
+	}
+
+	/**
+	 * Returns where a call starts: the first token of the expression it calls.
+	 *
+	 * @param call  the source info of the call
+	 * @return  the position, or {@code null} if unknown
+	 */
+	public SourceInfo callStart(SourceInfo call) {
+		return call != null ? callStarts.get(call) : null;
+	}
+
+	/**
+	 * Returns where the arguments of a call end: right after their last token (the closing
+	 * parenthesis, brace or string).
+	 *
+	 * @param call  the source info of the call
+	 * @return  the position after its arguments, or {@code null} if unknown
+	 */
+	public SourceInfo callEnd(SourceInfo call) {
+		return call != null ? callEnds.get(call) : null;
 	}
 
 }

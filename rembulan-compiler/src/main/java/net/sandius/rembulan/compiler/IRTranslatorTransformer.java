@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -75,10 +76,33 @@ class IRTranslatorTransformer extends Transformer {
 	/** Code compiled with debug hooks: the start of the statement being translated, or null. */
 	private SourceInfo statementStart;
 
-	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, SourcePositions positions) {
+	// ---- the debug info for a debugger that maps a paused frame to another version of the code
+
+	/** Where the locals of the chunk are declared (shared by the translators of its functions). */
+	private final Map<Variable, SourceInfo> declarations;
+	/** The expressions being translated, the innermost first: what a new value holds. */
+	private final Deque<SyntaxElement> exprStack = new ArrayDeque<>();
+	/** The statement being translated. */
+	private SyntaxElement currentStatement;
+	/** How many values each expression or statement has made so far. */
+	private final Map<SyntaxElement, int[]> valCounts = new IdentityHashMap<>();
+	/** The shapes computed so far. */
+	private final Map<SyntaxElement, String> shapes = new IdentityHashMap<>();
+	/** How many calls of each callee the statement being translated has made so far. */
+	private Map<String, Integer> callCounts = new HashMap<>();
+	/** The names the function literals of an assignment are assigned to. */
+	private final Map<FunctionDefExpr, String> functionNames = new IdentityHashMap<>();
+	/** This function: where it is defined and its name ({@link IRFunc#origin()}). */
+	private String functionOrigin = "0.0|";
+	/** The source info of this function (its {@code function} keyword), or null for the main chunk. */
+	private SourceInfo functionSource;
+
+	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, SourcePositions positions,
+			Map<Variable, SourceInfo> declarations) {
 		this.moduleBuilder = Objects.requireNonNull(moduleBuilder);
 		this.id = Objects.requireNonNull(id);
 		this.positions = positions;
+		this.declarations = Objects.requireNonNull(declarations);
 		boolean debugScopes = positions != null;
 
 		this.provider = new RegProvider();
@@ -123,11 +147,136 @@ class IRTranslatorTransformer extends Transformer {
 
 	/**
 	 * @param moduleBuilder  the module builder
-	 * @param debugScopes  whether the lines carry the local variables in scope, for code compiled
-	 *                     with debug hooks
+	 * @param positions  the positions the parser found, for code compiled with debug hooks; or
+	 *                   {@code null}
 	 */
 	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions) {
-		this(moduleBuilder, FunctionId.root(), positions);
+		this(moduleBuilder, FunctionId.root(), positions, new HashMap<Variable, SourceInfo>());
+	}
+
+	/** {@code <line>.<column>} of a source position; {@code 0.0} if unknown. */
+	private static String pos(SourceInfo si) {
+		return si != null ? si.line() + "." + si.column() : "0.0";
+	}
+
+	/** The shape of an expression or statement ({@link ShapePrinter}). */
+	private String shape(SyntaxElement node) {
+		String result = shapes.get(node);
+		if (result == null) {
+			result = ShapePrinter.shape(node, declarations);
+			shapes.put(node, result);
+		}
+		return result;
+	}
+
+	private void enterExpr(SyntaxElement e) {
+		if (positions != null) {
+			exprStack.push(e);
+		}
+	}
+
+	private void leaveExpr() {
+		if (positions != null) {
+			exprStack.pop();
+		}
+	}
+
+	private static boolean isSimpleStatement(SyntaxElement s) {
+		return s instanceof AssignStatement || s instanceof LocalDeclStatement
+				|| s instanceof CallStatement || s instanceof ReturnStatement;
+	}
+
+	/**
+	 * Code compiled with debug hooks: what a new value holds ({@link AbstractVal#origin()}), from
+	 * the expression being translated: {@code T<line>.<column>#<shape>~<n>}, the n-th value made
+	 * for the expression at that position; for a value of a simple statement outside its
+	 * expressions, the same with the statement's start.
+	 */
+	private void tag(AbstractVal v) {
+		if (positions == null || v.origin() != null) {
+			return;
+		}
+		SyntaxElement owner = exprStack.peek();
+		SourceInfo at;
+		if (owner != null) {
+			at = owner.sourceInfo();
+		}
+		else if (currentStatement != null && isSimpleStatement(currentStatement)) {
+			owner = currentStatement;
+			at = statementStart;
+		}
+		else {
+			return;
+		}
+		int[] count = valCounts.get(owner);
+		if (count == null) {
+			count = new int[1];
+			valCounts.put(owner, count);
+		}
+		v.setOrigin("T" + pos(at) + "#" + shape(owner) + "~" + (count[0]++));
+	}
+
+	private Val newVal() {
+		Val v = provider.newVal();
+		tag(v);
+		return v;
+	}
+
+	private PhiVal newPhiVal() {
+		PhiVal v = provider.newPhiVal();
+		tag(v);
+		return v;
+	}
+
+	/** A local is declared at {@code si}: where a debugger finds it in another version. */
+	private void declared(Variable v, SourceInfo si) {
+		if (positions != null && si != null) {
+			declarations.put(v, si);
+			var(v).setOrigin(pos(si));
+		}
+	}
+
+	/** The locals {@code vs} are declared at the positions recorded for {@code owner}. */
+	private void declared(List<Variable> vs, SourceInfo owner) {
+		if (positions != null) {
+			List<SourceInfo> ps = positions.names(owner);
+			for (int i = 0; i < vs.size() && i < ps.size(); i++) {
+				declared(vs.get(i), ps.get(i));
+			}
+		}
+	}
+
+	/** A name for a function assigned to {@code target}, such as {@code M.foo}; "" if none. */
+	private static String targetName(Expr target) {
+		if (target instanceof VarExpr) {
+			return ((VarExpr) target).name().value();
+		}
+		else if (target instanceof IndexExpr) {
+			IndexExpr ie = (IndexExpr) target;
+			if (ie.key() instanceof LiteralExpr
+					&& ((LiteralExpr) ie.key()).value() instanceof StringLiteral) {
+				String key = ((StringLiteral) ((LiteralExpr) ie.key()).value()).value().toString();
+				if (ie.object() instanceof VarExpr
+						&& ((VarExpr) ie.object()).name().equals(net.sandius.rembulan.parser.analysis.Variable.ENV_NAME)) {
+					return key;  // a global
+				}
+				String prefix = targetName(ie.object());
+				return prefix.isEmpty() ? "" : prefix + "." + key;
+			}
+		}
+		return "";
+	}
+
+	/** Remembers the names the function literals among {@code exprs} are assigned to. */
+	private void nameFunctions(List<? extends Expr> targets, List<Expr> exprs) {
+		if (positions == null) {
+			return;
+		}
+		for (int i = 0; i < targets.size() && i < exprs.size(); i++) {
+			if (exprs.get(i) instanceof FunctionDefExpr) {
+				functionNames.put((FunctionDefExpr) exprs.get(i), targetName(targets.get(i)));
+			}
+		}
 	}
 
 	/**
@@ -135,10 +284,14 @@ class IRTranslatorTransformer extends Transformer {
 	 *
 	 * @param statement  the source info of the statement
 	 */
-	private void startStatement(SourceInfo statement) {
+	private void startStatement(SyntaxElement node, SourceInfo statement) {
 		if (positions != null && statement != null) {
 			SourceInfo start = positions.start(statement);
 			statementStart = start;
+			currentStatement = node;
+			callCounts = new HashMap<>();
+			// the blocks that start inside the statement (a pause may come at their start)
+			insns.setBlockAnchor("W" + pos(start) + "#" + shape(node));
 			insns.atStatement(start.line(), start.column());
 		}
 	}
@@ -178,11 +331,15 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private IRFunc result() {
-		return new IRFunc(id,
+		IRFunc result = new IRFunc(id,
 				Collections.unmodifiableList(params),
 				vararg,
 				Collections.unmodifiableList(upvals),
 				insns.build());
+		if (positions != null) {
+			result.setOrigin(functionOrigin);
+		}
+		return result;
 	}
 
 	private boolean onStack() {
@@ -193,7 +350,7 @@ class IRTranslatorTransformer extends Transformer {
 		if (!vals.isEmpty()) {
 			AbstractVal aval = vals.pop();
 			if (aval instanceof PhiVal) {
-				Val v = provider.newVal();
+				Val v = newVal();
 				insns.add(new PhiLoad(v, (PhiVal) aval));
 				return v;
 			}
@@ -205,7 +362,7 @@ class IRTranslatorTransformer extends Transformer {
 			}
 		}
 		else if (!multis.isEmpty()) {
-			Val v = provider.newVal();
+			Val v = newVal();
 			MultiVal mv = multis.pop();
 			insns.add(new MultiGet(v, mv, 0));
 			return v;
@@ -234,6 +391,10 @@ class IRTranslatorTransformer extends Transformer {
 		}
 		else {
 			w = provider.newUpVar(v.var().name());
+			SourceInfo decl = declarations.get(v.var());
+			if (positions != null && decl != null) {
+				w.setOrigin(pos(decl));
+			}
 			uvs.put(v, w);
 			return w;
 		}
@@ -258,6 +419,16 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public LValueExpr transform(VarExpr e) {
+		enterExpr(e);
+		try {
+			return translateVar(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private LValueExpr translateVar(VarExpr e) {
 		ResolvedVariable rv = TranslationUtils.resolved(e);
 
 		insns.atLine(e.line());
@@ -270,7 +441,7 @@ class IRTranslatorTransformer extends Transformer {
 				insns.add(new UpStore(upVar(ref), src));
 			}
 			else {
-				Val dest = provider.newVal();
+				Val dest = newVal();
 				vals.push(dest);
 				insns.add(new UpLoad(dest, upVar(ref)));
 			}
@@ -283,7 +454,7 @@ class IRTranslatorTransformer extends Transformer {
 				insns.add(new VarStore(var(var), src));
 			}
 			else {
-				Val dest = provider.newVal();
+				Val dest = newVal();
 				vals.push(dest);
 				insns.add(new VarLoad(dest, var(var)));
 			}
@@ -294,6 +465,16 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public LValueExpr transform(IndexExpr e) {
+		enterExpr(e);
+		try {
+			return translateIndex(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private LValueExpr translateIndex(IndexExpr e) {
 		Val value = null;
 		if (assigning) {
 			value = popVal();
@@ -315,7 +496,7 @@ class IRTranslatorTransformer extends Transformer {
 			insns.add(new TabSet(obj, key, value));
 		}
 		else {
-			Val dest = provider.newVal();
+			Val dest = newVal();
 			vals.push(dest);
 			insns.add(new TabGet(dest, obj, key));
 		}
@@ -325,13 +506,23 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(LiteralExpr e) {
+		enterExpr(e);
+		try {
+			return translateLiteral(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateLiteral(LiteralExpr e) {
 		insns.atLine(e.line());
 		return super.transform(e);
 	}
 
 	@Override
 	public Literal transform(NilLiteral l) {
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 		insns.add(new LoadConst.Nil(dest));
 		return l;
@@ -339,7 +530,7 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Literal transform(BooleanLiteral l) {
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 		insns.add(new LoadConst.Bool(dest, l.value()));
 		return l;
@@ -347,7 +538,7 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Literal transform(Numeral.IntegerNumeral l) {
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 		insns.add(new LoadConst.Int(dest, l.value()));
 		return l;
@@ -355,7 +546,7 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Literal transform(Numeral.FloatNumeral l) {
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 		insns.add(new LoadConst.Flt(dest, l.value()));
 		return l;
@@ -363,14 +554,14 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Literal transform(StringLiteral l) {
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 		insns.add(new LoadConst.Str(dest, l.value()));
 		return l;
 	}
 
 	private void and(Expr left, Expr right) {
-		PhiVal dest = provider.newPhiVal();
+		PhiVal dest = newPhiVal();
 		Label l_false = insns.newLabel();
 		Label l_done = insns.newLabel();
 
@@ -394,7 +585,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private void or(Expr left, Expr right) {
-		PhiVal dest = provider.newPhiVal();
+		PhiVal dest = newPhiVal();
 		Label l_true = insns.newLabel();
 		Label l_done = insns.newLabel();
 
@@ -435,7 +626,7 @@ class IRTranslatorTransformer extends Transformer {
 		right.accept(this);
 		Val r = popVal();
 
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 
 		// TODO: line
@@ -445,6 +636,16 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(BinaryOperationExpr e) {
+		enterExpr(e);
+		try {
+			return translateBinaryOperation(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateBinaryOperation(BinaryOperationExpr e) {
 		switch (e.op()) {
 			case AND: and(e.left(), e.right()); break;
 			case OR: or(e.left(), e.right()); break;
@@ -455,10 +656,20 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(UnaryOperationExpr e) {
+		enterExpr(e);
+		try {
+			return translateUnaryOperation(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateUnaryOperation(UnaryOperationExpr e) {
 		e.arg().accept(this);
 
 		Val arg = popVal();
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		vals.push(dest);
 
 		insns.atLine(e.line());
@@ -469,6 +680,16 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(VarargsExpr e) {
+		enterExpr(e);
+		try {
+			return translateVarargs(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateVarargs(VarargsExpr e) {
 		insns.atLine(e.line());
 		MultiVal mv = provider.newMultiVal();
 		insns.add(new Vararg(mv));
@@ -478,13 +699,23 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(ParenExpr e) {
+		enterExpr(e);
+		try {
+			return translateParen(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateParen(ParenExpr e) {
 		e.multiExpr().accept(this);
 
 		if (multis.isEmpty()) {
 			throw new IllegalStateException("empty multival stack");
 		}
 
-		Val dest = provider.newVal();
+		Val dest = newVal();
 		MultiVal mv = multis.pop();
 		insns.add(new MultiGet(dest, mv, 0));
 
@@ -533,7 +764,33 @@ class IRTranslatorTransformer extends Transformer {
 		VList vl = vlist(e.args());
 
 		MultiVal result = provider.newMultiVal();
-		return new Call(result, fn, vl, column(e.sourceInfo()), null);
+		return newCall(result, fn, vl, e.sourceInfo(),
+				positions != null ? callSite(shape(e.fn())) : null);
+	}
+
+	/**
+	 * A call; with debug hooks, it knows where it starts (a frame that waits in it is there) and
+	 * where its arguments end (a stop after it is there).
+	 */
+	private Call newCall(MultiVal result, Val fn, VList args, SourceInfo call, String site) {
+		SourceInfo start = positions != null ? positions.callStart(call) : null;
+		SourceInfo end = positions != null ? positions.callEnd(call) : null;
+		return new Call(result, fn, args, start != null ? start.line() : 0,
+				start != null ? start.column() : column(call), site, end != null ? end.line() : 0,
+				end != null ? end.column() : 0);
+	}
+
+	/**
+	 * Code compiled with debug hooks: which call of its statement a call is, for a debugger that
+	 * finds it in another version of the code: {@code <line>.<column>} of the statement's start,
+	 * the callee's shape, and how many calls of that callee the statement made before, separated
+	 * by {@code '|'}.
+	 */
+	private String callSite(String callee) {
+		Integer n = callCounts.get(callee);
+		int ordinal = n != null ? n : 0;
+		callCounts.put(callee, ordinal + 1);
+		return pos(statementStart) + "|" + callee + "|" + ordinal;
 	}
 
 	private Call call(CallExpr.MethodCallExpr e) {
@@ -543,17 +800,28 @@ class IRTranslatorTransformer extends Transformer {
 		transform(StringLiteral.fromName(e.methodName()));
 		Val method = popVal();
 
-		Val fn = provider.newVal();
+		Val fn = newVal();
 		insns.add(new TabGet(fn, obj, method));
 
 		VList vl = vlist(obj, e.args());
 
 		MultiVal result = provider.newMultiVal();
-		return new Call(result, fn, vl, column(e.sourceInfo()), null);
+		return newCall(result, fn, vl, e.sourceInfo(),
+				positions != null ? callSite(shape(e.target()) + "!" + e.methodName().value()) : null);
 	}
 
 	@Override
 	public Expr transform(CallExpr.FunctionCallExpr e) {
+		enterExpr(e);
+		try {
+			return translateFunctionCall(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateFunctionCall(CallExpr.FunctionCallExpr e) {
 		Call c = call(e);
 		insns.atLine(e.line());
 		insns.add(c);
@@ -563,6 +831,16 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(CallExpr.MethodCallExpr e) {
+		enterExpr(e);
+		try {
+			return translateMethodCall(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateMethodCall(CallExpr.MethodCallExpr e) {
 		Call c = call(e);
 		insns.atLine(e.line());
 		insns.add(c);
@@ -570,8 +848,11 @@ class IRTranslatorTransformer extends Transformer {
 		return e;
 	}
 
-	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b) {
-		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), positions);
+	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, SourceInfo fnSource, String fnName) {
+		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), positions,
+				declarations);
+		visitor.functionSource = fnSource;
+		visitor.functionOrigin = pos(fnSource) + "|" + (fnName != null ? fnName : "");
 		visitor.addParamsAndUpvals(fi);
 		visitor.mainBlock(b);
 		IRFunc result = visitor.result();
@@ -581,11 +862,25 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(FunctionDefExpr e) {
+		enterExpr(e);
+		try {
+			return translateFunctionDef(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateFunctionDef(FunctionDefExpr e) {
 		FunctionVarInfo info = TranslationUtils.funcVarInfo(e);
 
-		FunctionId id = nestedFunc(info, nextNestedFnIdx++, e.block());
+		FunctionId id = nestedFunc(info, nextNestedFnIdx++, e.block(), e.sourceInfo(), functionNames.get(e));
 
-		Val dest = provider.newVal();
+		Val dest = newVal();
+		if (positions != null) {
+			// the closure: a debugger carries it over as the same function
+			dest.setOrigin("F" + pos(e.sourceInfo()));
+		}
 
 		List<AbstractVar> args = new ArrayList<>();
 		for (Variable.Ref uv : info.upvalues()) {
@@ -614,10 +909,24 @@ class IRTranslatorTransformer extends Transformer {
 
 	@Override
 	public Expr transform(TableConstructorExpr e) {
+		enterExpr(e);
+		try {
+			return translateTableConstructor(e);
+		}
+		finally {
+			leaveExpr();
+		}
+	}
+
+	private Expr translateTableConstructor(TableConstructorExpr e) {
 		int array = 0;
 		int hash = 0;
 
-		Val dest = provider.newVal();
+		Val dest = newVal();
+		if (positions != null) {
+			// the table being built: never nil (a debugger makes a new one if it must)
+			dest.setOrigin("N" + pos(e.sourceInfo()));
+		}
 
 		for (TableConstructorExpr.FieldInitialiser fi : e.fields()) {
 			if (fi.key() == null) {
@@ -709,9 +1018,15 @@ class IRTranslatorTransformer extends Transformer {
 		}
 		for (BodyStatement bs : b.statements()) {
 			SourceInfo outerStart = statementStart;
-			startStatement(bs.sourceInfo());
+			SyntaxElement outerStatement = currentStatement;
+			Map<String, Integer> outerCalls = callCounts;
+			String outerBlocks = insns.blockAnchor();
+			startStatement(bs, bs.sourceInfo());
 			bs.accept(this);
 			statementStart = outerStart;
+			currentStatement = outerStatement;
+			callCounts = outerCalls;
+			insns.setBlockAnchor(outerBlocks);
 			insns.keepScope();
 			if (bs == localScopeEnd) {
 				endScope(mark);
@@ -719,9 +1034,20 @@ class IRTranslatorTransformer extends Transformer {
 		}
 		if (b.returnStatement() != null) {
 			SourceInfo outerStart = statementStart;
-			startStatement(b.returnStatement().sourceInfo());
+			SyntaxElement outerStatement = currentStatement;
+			Map<String, Integer> outerCalls = callCounts;
+			String outerBlocks = insns.blockAnchor();
+			startStatement(b.returnStatement(), b.returnStatement().sourceInfo());
 			b.returnStatement().accept(this);
 			statementStart = outerStart;
+			currentStatement = outerStatement;
+			callCounts = outerCalls;
+			insns.setBlockAnchor(outerBlocks);
+		}
+		else if (positions != null && b.end() != null) {
+			// the end of the block: where a debugger moves a frame whose statement is gone and
+			// no statement of the block follows (a loop goes on with its next round)
+			insns.atBlockEnd(b.end().line(), b.end().column());
 		}
 	}
 
@@ -734,11 +1060,18 @@ class IRTranslatorTransformer extends Transformer {
 	private void mainBlock(Block b) {
 		nestedBlock(b);
 		if (b.returnStatement() == null) {
+			if (positions != null) {
+				// the end of the function: where a debugger moves a frame whose statement is gone
+				// and no statement follows
+				insns.setBlockAnchor(null);
+				insns.atFunctionEnd();
+			}
 			insns.add(new Ret(vlist(Collections.<Expr>emptyList())));
 		}
 	}
 
 	private void addParamsAndUpvals(FunctionVarInfo fi) {
+		declared(fi.params(), functionSource);
 		for (Variable v : fi.params()) {
 			Var w = var(v);
 			params.add(w);
@@ -796,6 +1129,7 @@ class IRTranslatorTransformer extends Transformer {
 	@Override
 	public BodyStatement transform(AssignStatement node) {
 		List<Val> ts = new ArrayList<>();
+		nameFunctions(node.vars(), node.exprs());
 
 		Iterator<Expr> eit = node.exprs().iterator();
 		while (eit.hasNext()) {
@@ -825,7 +1159,7 @@ class IRTranslatorTransformer extends Transformer {
 				src = it.next();
 			}
 			else {
-				src = provider.newVal();
+				src = newVal();
 				if (onStack()) {
 					insns.add(new MultiGet(src, multis.peek(), i++));
 				}
@@ -851,6 +1185,14 @@ class IRTranslatorTransformer extends Transformer {
 	@Override
 	public BodyStatement transform(LocalDeclStatement node) {
 		List<Val> ts = new ArrayList<>();
+		declared(TranslationUtils.varMapping(node).vars(), node.sourceInfo());
+		if (positions != null) {
+			List<VarExpr> targets = new ArrayList<>();
+			for (Name n : node.names()) {
+				targets.add(new VarExpr(Attributes.empty(), n));
+			}
+			nameFunctions(targets, node.initialisers());
+		}
 
 		Iterator<Expr> eit = node.initialisers().iterator();
 		while (eit.hasNext()) {
@@ -879,7 +1221,7 @@ class IRTranslatorTransformer extends Transformer {
 				src = it.next();
 			}
 			else {
-				src = provider.newVal();
+				src = newVal();
 				if (onStack()) {
 					insns.add(new MultiGet(src, multis.peek(), i++));
 				}
@@ -955,13 +1297,13 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private Val toNumber(Val addr, String desc) {
-		Val t = provider.newVal();
+		Val t = newVal();
 		insns.add(new ToNumber(t, addr, desc));
 		return t;
 	}
 
 	private Val loadConst(int i) {
-		Val t = provider.newVal();
+		Val t = newVal();
 		insns.add(new LoadConst.Int(t, i));
 		return t;
 	}
@@ -993,18 +1335,27 @@ class IRTranslatorTransformer extends Transformer {
 		Val t_var0 = toNumber(popVal(), "'for' initial value");
 
 		// var = var - step
-		Val t_var1 = provider.newVal();
+		Val t_var1 = newVal();
 		insns.add(new BinOp(BinOp.Op.SUB, t_var1, t_var0, t_step));
 
 		Var v_var = provider.newVar();  // the hidden loop counter
 		insns.add(new VarInit(v_var, t_var1));
 
+		if (positions != null) {
+			// the loop's hidden state: a debugger carries it over to the same loop
+			String loop = "@" + pos(statementStart);
+			t_limit.setOrigin("Hlimit" + loop);
+			t_step.setOrigin("Hstep" + loop);
+			v_var.setOrigin("Hvar" + loop);
+			declared(TranslationUtils.varMapping(node).vars(), node.sourceInfo());
+		}
+
 		loopHead(l_top, statementStart);
 
-		Val t_var2 = provider.newVal();
+		Val t_var2 = newVal();
 		insns.add(new VarLoad(t_var2, v_var));
 
-		Val t_var3 = provider.newVal();
+		Val t_var3 = newVal();
 		insns.add(new BinOp(BinOp.Op.ADD, t_var3, t_var2, t_step));
 
 		// check end-condition
@@ -1041,9 +1392,9 @@ class IRTranslatorTransformer extends Transformer {
 
 		VarMapping vm = TranslationUtils.varMapping(node);
 
-		Val t_f = provider.newVal();
-		Val t_s = provider.newVal();
-		Val t_var0 = provider.newVal();
+		Val t_f = newVal();
+		Val t_s = newVal();
+		Val t_var0 = newVal();
 
 		Var v_var = provider.newVar();  // FIXME
 
@@ -1098,25 +1449,35 @@ class IRTranslatorTransformer extends Transformer {
 			insns.add(new VarInit(v_var, t_var0));
 		}
 
+		if (positions != null) {
+			// the loop's hidden state: a debugger carries it over to the same loop
+			String loop = "@" + pos(statementStart);
+			t_f.setOrigin("Hf" + loop);
+			t_s.setOrigin("Hs" + loop);
+			v_var.setOrigin("Hctl" + loop);
+			declared(vm.vars(), node.sourceInfo());
+		}
+
 		loopHead(l_top, statementStart);
 
-		Val t_var1 = provider.newVal();
+		Val t_var1 = newVal();
 		insns.add(new VarLoad(t_var1, v_var));
 
 		List<Val> ts = new ArrayList<>();
 		ts.add(t_s);
 		ts.add(t_var1);
 		MultiVal mv = provider.newMultiVal();
-		insns.add(new Call(mv, t_f, new VList(Collections.unmodifiableList(ts), null)));
+		insns.add(new Call(mv, t_f, new VList(Collections.unmodifiableList(ts), null),
+				column(statementStart), positions != null ? callSite("for") : null));
 
 		for (int i = 0; i < node.names().size(); i++) {
 			Var v = var(vm.get(i));
-			Val t = provider.newVal();
+			Val t = newVal();
 			insns.add(new MultiGet(t, mv, i));
 			insns.add(new VarInit(v, t));
 		}
 
-		Val t_v1 = provider.newVal();
+		Val t_v1 = newVal();
 		insns.add(new VarLoad(t_v1, var(vm.get(0))));
 
 		insns.addBranch(new Branch.Condition.Nil(t_v1), l_done);

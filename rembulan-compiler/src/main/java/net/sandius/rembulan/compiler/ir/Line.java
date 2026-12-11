@@ -56,12 +56,8 @@ public class Line extends BodyNode {
 		this.anchor = anchor;
 	}
 
-	public Line(int lineNumber, List<Var> inScope, boolean hook) {
-		this(lineNumber, inScope, hook, 0, null);
-	}
-
 	public Line(int lineNumber) {
-		this(lineNumber, Collections.<Var>emptyList(), false);
+		this(lineNumber, Collections.<Var>emptyList(), false, 0, null);
 	}
 
 	/**
