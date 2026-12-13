@@ -856,11 +856,13 @@ public final class BasicLib {
 			private final int state;
 			private final Object tostring;
 			private final Object[] args;
+			private final int index;
 
-			SuspendedState(int state, Object tostring, Object[] args) {
+			SuspendedState(int state, Object tostring, Object[] args, int index) {
 				this.state = state;
 				this.tostring = tostring;
 				this.args = args;
+				this.index = index;
 			}
 
 		}
@@ -878,7 +880,12 @@ public final class BasicLib {
 			return "print";
 		}
 
-		private void run(ExecutionContext context, int state, Object tostring, Object[] args) throws ResolvedControlThrowable {
+		/**
+		 * States: 0 = start, 1 = {@code tostring} looked up, 2 = the call of {@code tostring} for
+		 * {@code args[index]} returned after a pause: its result is in the return buffer and must
+		 * be written before the next argument (#76).
+		 */
+		private void run(ExecutionContext context, int state, Object tostring, Object[] args, int index) throws ResolvedControlThrowable {
 
 			switch (state) {
 
@@ -887,61 +894,74 @@ public final class BasicLib {
 						Dispatch.index(context, envTable, ToString.KEY);
 					}
 					catch (UnresolvedControlThrowable ct) {
-						throw ct.resolve(this, new SuspendedState(1, null, args));
+						throw ct.resolve(this, new SuspendedState(1, null, args, 0));
 					}
 
 				case 1:
 					tostring = context.getReturnBuffer().get0();
+					printFrom(context, tostring, args, 0);
+					return;
 
 				case 2:
-					try {
-						for (int i = 0; i < args.length; i++) {
-							Object a = args[i];
-							try {
-								Dispatch.call(context, tostring, a);
-							}
-							catch (UnresolvedControlThrowable ct) {
-								throw ct.resolve(this, new SuspendedState(2, tostring, Arrays.copyOfRange(args, i + 1, args.length)));
-							}
-
-							Object s = context.getReturnBuffer().get0();
-							s = Conversions.canonicalRepresentationOf(s);
-
-							if (s instanceof ByteString) {
-								((ByteString) s).writeTo(out);
-							}
-							else {
-								throw new LuaRuntimeException("error calling 'print' ('tostring' must return a string to 'print')");
-							}
-
-							if (i + 1 < args.length) {
-								out.write((byte) '\t');
-							}
-						}
-						out.write((byte) '\n');
-						out.flush();
-					}
-					catch (IOException ex) {
-						throw new LuaRuntimeException(ex);
-					}
-
-					// returning nothing
-					context.getReturnBuffer().setTo();
+					write(context, args, index);
+					printFrom(context, tostring, args, index + 1);
 					return;
 
 				default: throw new IllegalStateException("Illegal state: " + state);
+			}
+
+		}
+
+		private void printFrom(ExecutionContext context, Object tostring, Object[] args, int first) throws ResolvedControlThrowable {
+			for (int i = first; i < args.length; i++) {
+				try {
+					Dispatch.call(context, tostring, args[i]);
+				}
+				catch (UnresolvedControlThrowable ct) {
+					throw ct.resolve(this, new SuspendedState(2, tostring, args, i));
+				}
+				write(context, args, i);
+			}
+			try {
+				out.write((byte) '\n');
+				out.flush();
+			}
+			catch (IOException ex) {
+				throw new LuaRuntimeException(ex);
+			}
+
+			// returning nothing
+			context.getReturnBuffer().setTo();
+		}
+
+		/** Writes the string that {@code tostring} returned for {@code args[i]}, and a tab if more follow. */
+		private void write(ExecutionContext context, Object[] args, int i) {
+			Object s = context.getReturnBuffer().get0();
+			s = Conversions.canonicalRepresentationOf(s);
+
+			if (!(s instanceof ByteString)) {
+				throw new LuaRuntimeException("error calling 'print' ('tostring' must return a string to 'print')");
+			}
+			try {
+				((ByteString) s).writeTo(out);
+				if (i + 1 < args.length) {
+					out.write((byte) '\t');
+				}
+			}
+			catch (IOException ex) {
+				throw new LuaRuntimeException(ex);
 			}
 		}
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			run(context, 0, null, args.copyAll());
+			run(context, 0, null, args.copyAll(), 0);
 		}
 
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
-			run(context, ss.state, ss.tostring, ss.args);
+			run(context, ss.state, ss.tostring, ss.args, ss.index);
 		}
 
 	}
