@@ -1927,7 +1927,7 @@ public final class BasicLib {
 				Dispatch.call(context, fn);
 			}
 			catch (UnresolvedControlThrowable ct) {
-				ct.resolve(this, null);
+				throw ct.resolve(this, null);
 			}
 		}
 
