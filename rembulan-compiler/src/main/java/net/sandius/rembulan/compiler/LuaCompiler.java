@@ -334,7 +334,6 @@ public class LuaCompiler {
 	 *
 	 * @throws NullPointerException  if {@code sourceText}, {@code sourceFileName}
 	 *                               or {@code rootClassName} is {@code null}
-	 * @throws TokenMgrError  no longer thrown: lexical errors are parse exceptions
 	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
 	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
 	 *                         without a visible label), or has a function that needs more
@@ -342,7 +341,7 @@ public class LuaCompiler {
 	 *                         {@code currentToken} gives the line
 	 */
 	public CompiledModule compile(String sourceText, String sourceFileName, String rootClassName)
-			throws ParseException, TokenMgrError {
+			throws ParseException {
 
 		return compile(ByteString.of(sourceText), sourceFileName, rootClassName);
 	}

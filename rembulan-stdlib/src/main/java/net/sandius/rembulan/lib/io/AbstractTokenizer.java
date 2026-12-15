@@ -86,19 +86,11 @@ public abstract class AbstractTokenizer<R> {
 
   /**
    * Handles the bytes {@code buf[from]} to {@code buf[to - 1]} (at least one): writes those of
-   * the token to {@link #output} and counts those it skips in {@link #skip}. The default hands
-   * them to {@link #handleByte} one by one; tokenizers that take runs of bytes copy them at once.
+   * the token to {@link #output} and counts those it skips in {@link #skip}.
    *
    * @return {@code true} if the token goes on after these bytes, {@code false} if it has ended
    */
-  protected boolean handleBytes(byte[] buf, int from, int to) {
-    for (int i = from; i < to; i++) {
-      if (!handleByte(buf[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
+  protected abstract boolean handleBytes(byte[] buf, int from, int to);
 
   /** Whether the last token has a result, or else reading it failed at the end of the file. */
   protected boolean hasResult() {
@@ -106,8 +98,6 @@ public abstract class AbstractTokenizer<R> {
   }
 
   protected abstract void reset();
-
-  protected abstract boolean handleByte(byte b);
 
   protected abstract R toResult();
 

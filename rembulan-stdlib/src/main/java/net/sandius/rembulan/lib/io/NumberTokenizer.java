@@ -79,7 +79,16 @@ public class NumberTokenizer extends AbstractTokenizer<Number> {
   }
 
   @Override
-  protected boolean handleByte(byte b) {
+  protected boolean handleBytes(byte[] buf, int from, int to) {
+    for (int i = from; i < to; i++) {
+      if (!handleByte(buf[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean handleByte(byte b) {
     while (true) {
       switch (state) {
         case SPACE:

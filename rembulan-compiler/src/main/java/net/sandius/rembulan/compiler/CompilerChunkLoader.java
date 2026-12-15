@@ -23,7 +23,6 @@ import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.parser.ParseException;
 import net.sandius.rembulan.parser.Parser;
-import net.sandius.rembulan.parser.TokenMgrError;
 import net.sandius.rembulan.runtime.LuaFunction;
 
 import java.util.Objects;
@@ -184,12 +183,6 @@ public class CompilerChunkLoader implements ChunkLoader {
 				Class<?> clazz = chunkClassLoader.loadClass(mainClassName);
 
 				return (LuaFunction) clazz.getConstructor(Variable.class).newInstance(env);
-			}
-			catch (TokenMgrError ex) {
-				String msg = ex.getMessage();
-				int line = 0;  // TODO
-				boolean partial = msg != null && msg.contains("Encountered: <EOF>");  // TODO: is there really no better way?
-				throw new LoaderException(ex, chunkName, line, partial);
 			}
 			catch (ParseException ex) {
 				boolean partial = ex.currentToken != null

@@ -30,12 +30,6 @@ public class RestOfFileTokenizer extends AbstractTokenizer<ByteString> {
   protected void reset() {}
 
   @Override
-  protected boolean handleByte(byte b) {
-    output.write(b);
-    return true;
-  }
-
-  @Override
   protected boolean handleBytes(byte[] buf, int from, int to) {
     output.write(buf, from, to - from);
     return true;

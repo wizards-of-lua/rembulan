@@ -41,18 +41,6 @@ public class ChunkTokenizer extends AbstractTokenizer<ByteString> {
   }
 
   @Override
-  protected boolean handleByte(byte b) {
-    if (length <= 0) {
-      // read(0) only tests for the end of the file, so the byte stays unread
-      peeked = true;
-      return false;
-    }
-    output.write(b);
-    count++;
-    return count < length;
-  }
-
-  @Override
   protected boolean handleBytes(byte[] buf, int from, int to) {
     if (length <= 0) {
       // read(0) only tests for the end of the file, so the byte stays unread

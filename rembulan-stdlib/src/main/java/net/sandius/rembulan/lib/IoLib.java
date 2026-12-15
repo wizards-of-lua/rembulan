@@ -570,8 +570,7 @@ public final class IoLib {
       case UPDATE_APPEND:
         return track(openFileForUpdateAppend(path));
       default:
-        throw new UnsupportedOperationException(
-            "open file with mode " + mode + " is not supported right now");
+        throw new IllegalStateException("Illegal mode: " + mode);
     }
   }
 
