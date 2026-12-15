@@ -859,9 +859,15 @@ public final class StringLib {
 			int init = args.nextOptionalInt(1);
 			boolean plain = args.nextOptionalBoolean(false);
 
+			init = lowerBound(init, str.length());
+			if (init > str.length() + 1) {
+				// the search starts after the end of the string: nothing can be found
+				context.getReturnBuffer().setTo(null);
+				return;
+			}
+
 			if (plain || noSpecials(patternStr)) {
 				// find a substring (as in PUC-Lua also when the pattern has no special characters)
-				init = lowerBound(init, str.length());
 				int at = indexOf(str, patternStr, init - 1, WorkMeter.forBytes(context));
 				if (at >= 0) {
 					context.getReturnBuffer().setTo(
@@ -877,7 +883,6 @@ public final class StringLib {
 				chargePreparation(context, (long) str.lengthEstimate() + patternStr.lengthEstimate(), patternStr);
 				String s = str.toRawString();
 				String pattern = patternStr.toRawString();
-				init = lowerBound(init, s.length());
 
 				StringPattern pat = StringPattern.fromString(pattern);
 
