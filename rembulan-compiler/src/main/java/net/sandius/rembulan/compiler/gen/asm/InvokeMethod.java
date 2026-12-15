@@ -21,6 +21,7 @@ import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
 import net.sandius.rembulan.compiler.gen.asm.helpers.VariableMethods;
 import net.sandius.rembulan.compiler.ir.Var;
 import net.sandius.rembulan.runtime.ExecutionContext;
+import net.sandius.rembulan.runtime.HotReload;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -295,7 +296,7 @@ class InvokeMethod {
 		il.add(new FieldInsnNode(
 				GETSTATIC,
 				context.thisClassType().getInternalName(),
-				DebugInfoBuilder.SWAP_FIELD_NAME,
+				HotReload.SWAP_FIELD_NAME,
 				Type.getDescriptor(Object.class)));
 		il.add(new JumpInsnNode(IFNULL, go));
 		il.add(new VarInsnNode(ALOAD, 0));

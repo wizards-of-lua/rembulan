@@ -40,6 +40,15 @@ import net.sandius.rembulan.util.Cons;
  */
 public final class DebugFrame {
 
+	/**
+	 * The name of the static string field of a function compiled with debug hooks that holds its
+	 * debug info: its lines, statements, calls and locals.
+	 */
+	public static final String DEBUG_FIELD_NAME = "$debug";
+
+	/** The name of the constant string field of a compiled function that holds its chunk name. */
+	public static final String CHUNK_FIELD_NAME = "$chunk";
+
 	/** The function of this frame. */
 	public final Object function;
 	/** The chunk the function is in, or {@code null} if it has no debug info. */
@@ -409,8 +418,8 @@ public final class DebugFrame {
 		@Override
 		protected Info computeValue(Class<?> type) {
 			try {
-				Field debug = type.getField("$debug");
-				Field chunk = type.getField("$chunk");
+				Field debug = type.getField(DEBUG_FIELD_NAME);
+				Field chunk = type.getField(CHUNK_FIELD_NAME);
 				return new Info((String) chunk.get(null), (String) debug.get(null));
 			}
 			catch (NoSuchFieldException | IllegalAccessException ex) {

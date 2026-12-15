@@ -49,9 +49,6 @@ public final class SuspendedCallers extends Throwable {
 	 */
 	public static final String LINES_FIELD_NAME = "$resumeLines";
 
-	/** The name of the constant string field of a compiled function with its chunk name. */
-	static final String CHUNK_FIELD_NAME = "$chunk";
-
 	private SuspendedCallers() {
 		super("the calls that waited for the one that failed", null, false, true);
 	}
@@ -140,7 +137,7 @@ public final class SuspendedCallers extends Throwable {
 		protected Lines computeValue(Class<?> type) {
 			String chunkName;
 			try {
-				Field chunk = type.getField(CHUNK_FIELD_NAME);
+				Field chunk = type.getField(DebugFrame.CHUNK_FIELD_NAME);
 				chunkName = (String) chunk.get(null);
 			}
 			catch (NoSuchFieldException | IllegalAccessException | ClassCastException ex) {

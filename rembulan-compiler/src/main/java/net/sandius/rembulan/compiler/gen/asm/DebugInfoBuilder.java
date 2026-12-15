@@ -16,6 +16,9 @@
 
 package net.sandius.rembulan.compiler.gen.asm;
 
+import net.sandius.rembulan.runtime.DebugFrame;
+import net.sandius.rembulan.runtime.HotReload;
+
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -24,9 +27,8 @@ import java.util.TreeMap;
  * Collects the debug info of a compiled function while its code is emitted: for each resumption
  * point (where the function can be paused), its line and column, what kind of place it is, and
  * which registers hold what there. It is stored in the generated class as the static string field
- * {@value #FIELD_NAME}, read by {@code net.sandius.rembulan.runtime.DebugFrame} and
- * {@code net.sandius.rembulan.runtime.HotReload}; the function itself is described in
- * {@value #FUNCTION_FIELD_NAME} (see {@link #function}).
+ * {@value DebugFrame#DEBUG_FIELD_NAME}, read by {@link DebugFrame} and {@link HotReload}; the
+ * function itself is described in {@value HotReload#FUNCTION_FIELD_NAME} (see {@link #function}).
  *
  * <p>Positions are {@code <line>.<column>} (byte columns, 1 = the line's first byte; {@code 0.0}
  * if unknown). Format: entries separated by {@code ';'}, one per resumption point:
@@ -57,22 +59,6 @@ import java.util.TreeMap;
  * placeholder, then the positions of their declarations.</p>
  */
 public class DebugInfoBuilder {
-
-	public static final String FIELD_NAME = "$debug";
-	/** The name of the constant string field that holds the chunk name. */
-	public static final String CHUNK_FIELD_NAME = "$chunk";
-	/**
-	 * The name of the static string field that describes the function:
-	 * {@code <origin>;<vararg 0|1>;<registers>;<upvalues>;<nested functions>}: the origin
-	 * {@code <pos of function keyword>|<name>} ({@code 0.0|} for a chunk), the length of the
-	 * saved state's register array, the upvalues {@code <field>@<pos>} in the constructor's
-	 * order, the class names of the functions defined in it; lists separated by {@code ','}.
-	 */
-	public static final String FUNCTION_FIELD_NAME = "$fn";
-	/** The name of the static field a hot reload sets in an old version (code redirects). */
-	public static final String SWAP_FIELD_NAME = "$swap";
-	/** The name of the instance field that holds an old closure's new version. */
-	public static final String NEXT_FIELD_NAME = "$next";
 
 	private static final class Entry {
 		final int line;
@@ -136,7 +122,7 @@ public class DebugInfoBuilder {
 		return sb.toString();
 	}
 
-	/** Sets the description of the function ({@value #FUNCTION_FIELD_NAME}). */
+	/** Sets the description of the function ({@value HotReload#FUNCTION_FIELD_NAME}). */
 	void function(String origin, boolean vararg, int registers, List<String> upvalues,
 			List<String> nested) {
 		function = origin + ";" + (vararg ? 1 : 0) + ";" + registers + ";"

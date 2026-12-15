@@ -17,7 +17,9 @@
 package net.sandius.rembulan.compiler.gen.asm;
 
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
+import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -105,13 +107,13 @@ class StaticConstructorMethod {
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
-					DebugInfoBuilder.FIELD_NAME,
+					DebugFrame.DEBUG_FIELD_NAME,
 					Type.getDescriptor(String.class)));
 			il.add(longString(context.debugInfo().function()));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
-					DebugInfoBuilder.FUNCTION_FIELD_NAME,
+					HotReload.FUNCTION_FIELD_NAME,
 					Type.getDescriptor(String.class)));
 
 			// the breakpoints of the chunk, one per line

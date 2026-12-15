@@ -62,6 +62,19 @@ import java.util.regex.Pattern;
  */
 public final class HotReload {
 
+	/**
+	 * The name of the static string field that describes a function compiled with debug hooks:
+	 * {@code <origin>;<vararg 0|1>;<registers>;<upvalues>;<nested functions>}: the origin
+	 * {@code <pos of function keyword>|<name>} ({@code 0.0|} for a chunk), the length of the
+	 * saved state's register array, the upvalues {@code <field>@<pos>} in the constructor's
+	 * order, the class names of the functions defined in it; lists separated by {@code ','}.
+	 */
+	public static final String FUNCTION_FIELD_NAME = "$fn";
+	/** The name of the static field a hot reload sets in an old version (code redirects). */
+	public static final String SWAP_FIELD_NAME = "$swap";
+	/** The name of the instance field that holds an old closure's new version. */
+	public static final String NEXT_FIELD_NAME = "$next";
+
 	private HotReload() {
 		// not to be instantiated
 	}
@@ -1024,7 +1037,7 @@ public final class HotReload {
 
 	// ---------------------------------------------------------------- class info
 
-	/** The description of a compiled function ({@code $fn}). */
+	/** The description of a compiled function ({@link #FUNCTION_FIELD_NAME}). */
 	static final class Fn {
 		final String position;
 		final String name;
@@ -1074,7 +1087,7 @@ public final class HotReload {
 		@Override
 		protected Fn computeValue(Class<?> type) {
 			try {
-				Field f = type.getField("$fn");
+				Field f = type.getField(FUNCTION_FIELD_NAME);
 				Object v = f.get(null);
 				return v instanceof String ? new Fn((String) v) : null;
 			}
@@ -1088,7 +1101,7 @@ public final class HotReload {
 		@Override
 		protected Field computeValue(Class<?> type) {
 			try {
-				Field f = type.getField("$swap");
+				Field f = type.getField(SWAP_FIELD_NAME);
 				return Modifier.isStatic(f.getModifiers()) ? f : null;
 			}
 			catch (NoSuchFieldException | RuntimeException ex) {
@@ -1101,7 +1114,7 @@ public final class HotReload {
 		@Override
 		protected Field computeValue(Class<?> type) {
 			try {
-				return type.getField("$next");
+				return type.getField(NEXT_FIELD_NAME);
 			}
 			catch (NoSuchFieldException | RuntimeException ex) {
 				return null;

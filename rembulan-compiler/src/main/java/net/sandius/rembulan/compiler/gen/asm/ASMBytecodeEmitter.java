@@ -40,7 +40,9 @@ import net.sandius.rembulan.compiler.ir.UpStore;
 import net.sandius.rembulan.compiler.ir.UpVar;
 import net.sandius.rembulan.compiler.ir.Var;
 import net.sandius.rembulan.impl.DefaultSavedState;
+import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.util.ByteVector;
 import org.objectweb.asm.ClassReader;
@@ -301,7 +303,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return s;
 	}
 
-	/** The description of the function for a hot reload ({@link DebugInfoBuilder#FUNCTION_FIELD_NAME}). */
+	/** The description of the function for a hot reload ({@link HotReload#FUNCTION_FIELD_NAME}). */
 	private void describeFunction() {
 		List<String> upvalues = new ArrayList<>();
 		for (UpVar uv : fn.upvals()) {
@@ -406,7 +408,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		// after a resume (SuspendedCallers)
 		classNode.fields.add(new FieldNode(
 				ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
-				DebugInfoBuilder.CHUNK_FIELD_NAME,
+				DebugFrame.CHUNK_FIELD_NAME,
 				Type.getDescriptor(String.class),
 				null,
 				sourceFile));
@@ -424,7 +426,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
-					DebugInfoBuilder.FIELD_NAME,
+					DebugFrame.DEBUG_FIELD_NAME,
 					Type.getDescriptor(String.class),
 					null,
 					null));
@@ -437,19 +439,19 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 			// hot reload: the function's description, the redirect to a new version
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
-					DebugInfoBuilder.FUNCTION_FIELD_NAME,
+					HotReload.FUNCTION_FIELD_NAME,
 					Type.getDescriptor(String.class),
 					null,
 					null));
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_STATIC + ACC_VOLATILE,
-					DebugInfoBuilder.SWAP_FIELD_NAME,
+					HotReload.SWAP_FIELD_NAME,
 					Type.getDescriptor(Object.class),
 					null,
 					null));
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_VOLATILE + ACC_TRANSIENT,
-					DebugInfoBuilder.NEXT_FIELD_NAME,
+					HotReload.NEXT_FIELD_NAME,
 					Type.getDescriptor(Object.class),
 					null,
 					null));
