@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.compiler;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * Chunks with many constants, or with a string constant over 64 KB, compile and run, although a

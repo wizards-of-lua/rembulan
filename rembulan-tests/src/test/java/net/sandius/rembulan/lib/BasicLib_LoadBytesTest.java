@@ -16,10 +16,6 @@
 
 package net.sandius.rembulan.lib;
 
-import java.nio.file.Path;
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -30,6 +26,11 @@ import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import java.nio.file.Path;
 
 /**
  * A chunk is bytes, as in Lua 5.3 (#72): {@code load}, {@code loadfile} and {@code dofile} keep

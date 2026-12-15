@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * The frontier pattern {@code %f[set]}: a complemented set, and the positions before the first

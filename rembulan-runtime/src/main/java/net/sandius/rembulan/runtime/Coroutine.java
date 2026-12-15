@@ -16,12 +16,11 @@
 
 package net.sandius.rembulan.runtime;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import net.sandius.rembulan.Ordering;
 import net.sandius.rembulan.util.Cons;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**

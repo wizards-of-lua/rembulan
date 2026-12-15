@@ -16,11 +16,12 @@
 
 package net.sandius.rembulan.lib;
 
-import java.nio.file.Path;
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
+
+import java.nio.file.Path;
 
 /**
  * {@code file:read("n")} reads numbers as Lua 5.3's {@code read_number} does (#66): hexadecimal

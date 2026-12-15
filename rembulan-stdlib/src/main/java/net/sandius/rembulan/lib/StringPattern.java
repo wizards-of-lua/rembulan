@@ -43,6 +43,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.runtime.ExecutionContext;
+import net.sandius.rembulan.runtime.WorkMeter;
+import net.sandius.rembulan.util.Check;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -50,9 +54,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import net.sandius.rembulan.runtime.ExecutionContext;
-import net.sandius.rembulan.runtime.WorkMeter;
-import net.sandius.rembulan.util.Check;
 
 /**
  * Patterns in Lua are described by regular strings, which are interpreted as patterns by the

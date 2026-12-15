@@ -16,9 +16,6 @@
 
 package net.sandius.rembulan.lib;
 
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -29,6 +26,9 @@ import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
 
 /**
  * {@code string.format('%q', s)} must give a literal that Lua reads back as {@code s}. A backslash

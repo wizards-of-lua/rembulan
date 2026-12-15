@@ -16,11 +16,12 @@
 
 package net.sandius.rembulan.lib.io;
 
+import net.sandius.rembulan.runtime.WorkMeter;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
-import net.sandius.rembulan.runtime.WorkMeter;
 
 public abstract class AbstractTokenizer<R> {
 

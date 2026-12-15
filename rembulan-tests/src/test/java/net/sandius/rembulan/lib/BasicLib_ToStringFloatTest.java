@@ -16,11 +16,12 @@
 
 package net.sandius.rembulan.lib;
 
-import java.nio.file.Path;
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
+
+import java.nio.file.Path;
 
 /**
  * A float becomes a string as in Lua 5.3 (#70): {@code %.14g}, and {@code ".0"} if that looks like

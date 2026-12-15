@@ -16,14 +16,13 @@
 
 package net.sandius.rembulan.compiler;
 
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.impl.DefaultTable;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
 
 /**
  * {@code \\u{XXX}} escapes take values up to 0x10FFFF, as in PUC-Lua 5.3 (5.4 allows more), and

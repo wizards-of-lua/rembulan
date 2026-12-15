@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.compiler;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * In a multiple assignment, all values are evaluated before any assignment is made. Storing the

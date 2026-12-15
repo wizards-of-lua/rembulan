@@ -16,13 +16,14 @@
 
 package net.sandius.rembulan.lib;
 
-import java.util.Locale;
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
+
+import java.util.Locale;
 
 /**
  * {@code string.format} with {@code %f}, {@code %e} and {@code %g} must give what Lua 5.3 (C's

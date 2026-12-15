@@ -16,10 +16,6 @@
 
 package net.sandius.rembulan.lib;
 
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -30,6 +26,9 @@ import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
 
 /**
  * An explicit {@code nil} in an optional argument stands for the default and is consumed, so the

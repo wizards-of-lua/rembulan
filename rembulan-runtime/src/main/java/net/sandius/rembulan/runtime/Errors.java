@@ -16,10 +16,9 @@
 
 package net.sandius.rembulan.runtime;
 
-import net.sandius.rembulan.LuaRuntimeException;
-
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.NoIntegerRepresentationException;
 import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.Table;

@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import net.sandius.rembulan.impl.DefaultSavedState;
+
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,8 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-
-import net.sandius.rembulan.impl.DefaultSavedState;
 
 /**
  * The calls that waited for a call that failed. After a call was paused (or its coroutine

@@ -16,15 +16,16 @@
 
 package net.sandius.rembulan.lib.io;
 
+import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.Table;
+import net.sandius.rembulan.lib.IoFile;
+import net.sandius.rembulan.runtime.WorkMeter;
+
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.util.Objects;
-import net.sandius.rembulan.ByteString;
-import net.sandius.rembulan.runtime.WorkMeter;
-import net.sandius.rembulan.Table;
-import net.sandius.rembulan.lib.IoFile;
 
 /**
  * An IoFile backed by a {@link SeekableByteChannel}: a file opened by name, in any Lua mode, or a

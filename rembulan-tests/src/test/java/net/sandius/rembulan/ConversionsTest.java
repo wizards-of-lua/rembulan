@@ -16,11 +16,11 @@
 
 package net.sandius.rembulan;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The conversion of strings to numbers, for {@code tonumber} and arithmetic on strings, accepts

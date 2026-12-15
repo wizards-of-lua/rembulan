@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import net.sandius.rembulan.util.ByteIterator;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,8 +26,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.Objects;
-
-import net.sandius.rembulan.util.ByteIterator;
 
 /**
  * Byte string, an immutable sequence of bytes.

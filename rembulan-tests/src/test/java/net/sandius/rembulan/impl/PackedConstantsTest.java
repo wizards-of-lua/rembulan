@@ -16,17 +16,18 @@
 
 package net.sandius.rembulan.impl;
 
+import net.sandius.rembulan.ByteString;
+import org.assertj.core.api.Assertions;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.assertj.core.api.Assertions;
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.ByteString;
 
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class PackedConstantsTest extends Assertions {

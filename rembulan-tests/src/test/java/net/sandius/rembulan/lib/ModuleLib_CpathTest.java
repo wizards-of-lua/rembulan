@@ -16,9 +16,8 @@
 
 package net.sandius.rembulan.lib;
 
-import org.junit.Test;
-
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.Test;
 
 /**
  * {@code package.cpath} is a string, as the Lua manual defines it; empty, as Rembulan has no C

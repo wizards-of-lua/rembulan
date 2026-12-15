@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * {@code string.format} works on bytes, as in Lua 5.3: strings needn't be text, and a width or a

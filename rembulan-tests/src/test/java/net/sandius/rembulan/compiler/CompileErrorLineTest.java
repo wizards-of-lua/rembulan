@@ -16,15 +16,14 @@
 
 package net.sandius.rembulan.compiler;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+import net.sandius.rembulan.Variable;
+import net.sandius.rembulan.impl.DefaultTable;
+import net.sandius.rembulan.load.LoaderException;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import net.sandius.rembulan.Variable;
-import net.sandius.rembulan.impl.DefaultTable;
-import net.sandius.rembulan.load.LoaderException;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Compile errors that are found after parsing, and lexical errors, have the line of the error

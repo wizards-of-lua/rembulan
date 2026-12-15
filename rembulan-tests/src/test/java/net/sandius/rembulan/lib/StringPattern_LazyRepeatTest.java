@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * The shortest repetition {@code -} must also try the longest run of matching characters, when

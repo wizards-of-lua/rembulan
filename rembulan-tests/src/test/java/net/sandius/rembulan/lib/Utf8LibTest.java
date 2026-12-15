@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * The {@code utf8} library of Lua 5.3, section 6.5 of its manual, down to the details of its

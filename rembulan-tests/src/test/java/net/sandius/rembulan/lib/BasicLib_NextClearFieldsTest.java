@@ -16,10 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * Lua 5.3 manual, {@code next}: "The behavior of next is undefined if, during the traversal, you

@@ -16,12 +16,6 @@
 
 package net.sandius.rembulan.lib;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -32,6 +26,11 @@ import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Errors have the position of the error in front of the message, as in PUC-Lua 5.3 for level 1

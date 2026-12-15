@@ -16,12 +16,12 @@
 
 package net.sandius.rembulan.compiler;
 
+import net.sandius.rembulan.parser.ast.SourceInfo;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-import net.sandius.rembulan.parser.ast.SourceInfo;
 
 /**
  * Positions in the source that the parser knows and the syntax tree doesn't keep, for the debug

@@ -16,12 +16,12 @@
 
 package net.sandius.rembulan.standalone;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The standalone console exits with 0 if the script ran without an error, else with 1, as

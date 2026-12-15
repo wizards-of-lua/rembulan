@@ -16,15 +16,14 @@
 
 package net.sandius.rembulan.standalone;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import net.sandius.rembulan.ByteString;
+import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.Test;
-
-import net.sandius.rembulan.ByteString;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The standalone console reads script files and standard input as bytes, as Lua does (#72), so

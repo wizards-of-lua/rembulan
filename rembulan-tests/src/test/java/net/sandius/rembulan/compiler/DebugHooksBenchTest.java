@@ -16,12 +16,6 @@
 
 package net.sandius.rembulan.compiler;
 
-import java.util.Arrays;
-import java.util.BitSet;
-
-import org.junit.Assume;
-import org.junit.Test;
-
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -31,6 +25,11 @@ import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.lib.StandardLibrary;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.SchedulingContext;
+import org.junit.Assume;
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.BitSet;
 
 /**
  * What the debug hooks cost: the same programs compiled without and with them, run without a

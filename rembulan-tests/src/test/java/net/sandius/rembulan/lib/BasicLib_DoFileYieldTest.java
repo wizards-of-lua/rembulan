@@ -16,8 +16,6 @@
 
 package net.sandius.rembulan.lib;
 
-import java.nio.file.Path;
-import org.junit.Test;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
@@ -27,6 +25,9 @@ import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.Test;
+
+import java.nio.file.Path;
 
 /**
  * A yield in the chunk that {@code dofile} runs reaches the coroutine, and {@code dofile} returns

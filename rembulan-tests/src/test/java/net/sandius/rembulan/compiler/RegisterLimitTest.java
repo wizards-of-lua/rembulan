@@ -16,25 +16,24 @@
 
 package net.sandius.rembulan.compiler;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.Map;
-
-import org.junit.Test;
-
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.compiler.gen.asm.ASMBytecodeEmitter;
 import net.sandius.rembulan.impl.DefaultTable;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.parser.ParseException;
 import net.sandius.rembulan.util.ByteVector;
+import org.junit.Test;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * A function that needs more registers or upvalues than a JVM method can take as parameters is

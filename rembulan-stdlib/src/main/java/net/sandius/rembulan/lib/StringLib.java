@@ -56,11 +56,11 @@ import net.sandius.rembulan.impl.UnimplementedFunction;
 import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
-import net.sandius.rembulan.runtime.WorkMeter;
 import net.sandius.rembulan.runtime.IllegalOperationAttemptException;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import net.sandius.rembulan.runtime.WorkMeter;
 
 import java.util.ArrayList;
 import java.util.Collections;

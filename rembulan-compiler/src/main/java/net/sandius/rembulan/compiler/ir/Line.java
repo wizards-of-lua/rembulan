@@ -16,11 +16,11 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import net.sandius.rembulan.util.Check;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-
-import net.sandius.rembulan.util.Check;
 
 /**
  * The start of the code of a source line.

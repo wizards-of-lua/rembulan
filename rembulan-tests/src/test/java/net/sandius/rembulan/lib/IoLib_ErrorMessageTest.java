@@ -16,17 +16,16 @@
 
 package net.sandius.rembulan.lib;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
-
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.Assume;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import net.sandius.rembulan.testenv.TestBase;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 
 /**
  * The io library reports errors as PUC-Lua 5.3 does (#55): failures as

@@ -16,14 +16,6 @@
 
 package net.sandius.rembulan.compiler;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import org.junit.After;
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
@@ -40,6 +32,13 @@ import net.sandius.rembulan.runtime.DebugHooks;
 import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.After;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Hot code reloading of code compiled with debug hooks: a paused call goes on in the new version

@@ -16,6 +16,12 @@
 
 package net.sandius.rembulan.runtime;
 
+import net.sandius.rembulan.Variable;
+import net.sandius.rembulan.exec.Continuation;
+import net.sandius.rembulan.exec.InvalidContinuationException;
+import net.sandius.rembulan.impl.DefaultSavedState;
+import net.sandius.rembulan.util.Cons;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.AbstractMap;
@@ -25,12 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-
-import net.sandius.rembulan.Variable;
-import net.sandius.rembulan.exec.Continuation;
-import net.sandius.rembulan.exec.InvalidContinuationException;
-import net.sandius.rembulan.impl.DefaultSavedState;
-import net.sandius.rembulan.util.Cons;
 
 /**
  * A frame of a paused Lua call, for a debugger: the function, and, if it was compiled with debug

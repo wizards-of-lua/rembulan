@@ -16,9 +16,9 @@
 
 package net.sandius.rembulan.standalone;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The console reports the version of the build (#59), not a constant that gets out of date.

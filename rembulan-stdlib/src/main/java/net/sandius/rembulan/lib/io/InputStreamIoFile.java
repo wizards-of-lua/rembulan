@@ -16,14 +16,14 @@
 
 package net.sandius.rembulan.lib.io;
 
+import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.Table;
+import net.sandius.rembulan.lib.IoFile;
+import net.sandius.rembulan.runtime.WorkMeter;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
-
-import net.sandius.rembulan.ByteString;
-import net.sandius.rembulan.runtime.WorkMeter;
-import net.sandius.rembulan.Table;
-import net.sandius.rembulan.lib.IoFile;
 
 public class InputStreamIoFile extends IoFile {
 

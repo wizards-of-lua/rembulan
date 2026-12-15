@@ -16,9 +16,9 @@
 
 package net.sandius.rembulan.lib.io;
 
-import java.nio.ByteBuffer;
-
 import net.sandius.rembulan.ByteString;
+
+import java.nio.ByteBuffer;
 
 public class ChunkTokenizer extends AbstractTokenizer<ByteString> {
 

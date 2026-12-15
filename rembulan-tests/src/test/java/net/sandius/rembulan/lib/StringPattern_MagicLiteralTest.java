@@ -16,11 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.testenv.TestBase;
 import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
-
-import net.sandius.rembulan.testenv.TestBase;
 
 /**
  * A magic character where it has no special meaning is an ordinary character, as in PUC-Lua:

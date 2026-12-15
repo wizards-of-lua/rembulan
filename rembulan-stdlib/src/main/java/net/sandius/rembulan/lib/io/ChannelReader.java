@@ -16,12 +16,13 @@
 
 package net.sandius.rembulan.lib.io;
 
+import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.runtime.WorkMeter;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.util.Objects;
-import net.sandius.rembulan.ByteString;
-import net.sandius.rembulan.runtime.WorkMeter;
 
 /**
  * Reads the formats of {@code file:read} from a channel. Each read leaves the channel positioned

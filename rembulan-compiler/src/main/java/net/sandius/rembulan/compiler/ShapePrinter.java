@@ -16,12 +16,6 @@
 
 package net.sandius.rembulan.compiler;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
 import net.sandius.rembulan.parser.analysis.ResolvedVariable;
 import net.sandius.rembulan.parser.analysis.Variable;
 import net.sandius.rembulan.parser.ast.BodyStatement;
@@ -32,6 +26,12 @@ import net.sandius.rembulan.parser.ast.SourceInfo;
 import net.sandius.rembulan.parser.ast.SyntaxElement;
 import net.sandius.rembulan.parser.ast.VarExpr;
 import net.sandius.rembulan.parser.util.FormattingPrinterVisitor;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * The shape of an expression or statement, for the debug info of code compiled with debug hooks:

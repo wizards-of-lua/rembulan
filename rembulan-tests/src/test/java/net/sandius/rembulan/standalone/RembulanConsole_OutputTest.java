@@ -16,9 +16,9 @@
 
 package net.sandius.rembulan.standalone;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The standalone console writes all that a script wrote to standard output and standard error,

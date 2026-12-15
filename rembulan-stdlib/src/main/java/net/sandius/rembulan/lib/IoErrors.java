@@ -16,6 +16,10 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaRuntimeException;
+import net.sandius.rembulan.runtime.ReturnBuffer;
+
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
@@ -24,10 +28,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.util.HashMap;
 import java.util.Map;
-
-import net.sandius.rembulan.Conversions;
-import net.sandius.rembulan.LuaRuntimeException;
-import net.sandius.rembulan.runtime.ReturnBuffer;
 
 /**
  * Errors of the io library as PUC-Lua reports them: a failure as {@code nil, message, errno}

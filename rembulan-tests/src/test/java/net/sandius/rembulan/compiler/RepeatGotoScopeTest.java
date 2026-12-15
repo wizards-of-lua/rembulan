@@ -16,16 +16,15 @@
 
 package net.sandius.rembulan.compiler;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
-
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.impl.DefaultTable;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.testenv.TestBase;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The condition of a {@code repeat} loop sees the locals of its body, so a label at the end of
