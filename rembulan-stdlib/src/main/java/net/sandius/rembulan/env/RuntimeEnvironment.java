@@ -97,9 +97,13 @@ public interface RuntimeEnvironment {
 	 * Returns the factory for the temporary files of {@code io.tmpfile}, or {@code null} if
 	 * this runtime environment provides no temporary files.
 	 *
+	 * <p>The default implementation returns {@code null}.</p>
+	 *
 	 * @return  the temporary file factory (possibly {@code null})
 	 */
-	TempFileFactory tempFileFactory();
+	default TempFileFactory tempFileFactory() {
+		return null;
+	}
 
 	/**
 	 * Creates a new, empty file with a unique name for temporary use and returns its name, for

@@ -285,6 +285,58 @@ public class OsLib_SystemTest extends TestBase {
     assertThat(env.exits).isEmpty();
   }
 
+  // an environment that implements only what older versions of Rembulan asked for
+
+  @Test
+  public void test_an_environment_without_the_newer_methods_refuses_them() throws Exception {
+    RuntimeEnvironment env = new MinimalEnvironment();
+    assertThat(runIn(env, "return os.execute()")).containsExactly(false);
+    for (String call : new String[] {"os.execute, 'true'", "io.popen, 'true'", "os.exit, 1", "os.tmpname"}) {
+      String function = call.split(",")[0];
+      assertThat(runIn(env, "return pcall(" + call + ")")).as(call)
+          .containsExactly(false, function + " is not supported by this runtime environment");
+    }
+    assertThat(runIn(env, "return pcall(io.tmpfile)"))
+        .containsExactly(false, "temporary files are not available");
+  }
+
+  /** The system environment, without the methods that have a default. */
+  private static class MinimalEnvironment implements RuntimeEnvironment {
+
+    private final RuntimeEnvironment system = RuntimeEnvironments.system();
+
+    @Override
+    public InputStream standardInput() {
+      return system.standardInput();
+    }
+
+    @Override
+    public OutputStream standardOutput() {
+      return system.standardOutput();
+    }
+
+    @Override
+    public OutputStream standardError() {
+      return system.standardError();
+    }
+
+    @Override
+    public FileSystem fileSystem() {
+      return system.fileSystem();
+    }
+
+    @Override
+    public String getEnv(String name) {
+      return system.getEnv(name);
+    }
+
+    @Override
+    public double getCpuTime() {
+      return system.getCpuTime();
+    }
+
+  }
+
   /** The system environment, but {@code exit}, {@code execute} and {@code tmpName} are recorded. */
   private static class RecordingEnvironment implements RuntimeEnvironment {
 
