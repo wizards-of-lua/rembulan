@@ -846,14 +846,8 @@ public class StringPattern {
 				idx++;
 
 				if (balance == 0) {
-					int nxt = ms.next(idx);
-					if (nxt != NO_MATCH) {
-						// we're done
-						return nxt;
-					}
-					else {
-						// continue
-					}
+					// the first balanced position only, a later one is not tried
+					return ms.next(idx);
 				}
 			}
 

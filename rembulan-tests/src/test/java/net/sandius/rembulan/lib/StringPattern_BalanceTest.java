@@ -23,7 +23,8 @@ import org.junit.runners.MethodSorters;
 
 /**
  * The pattern item {@code %bxy}, as in Lua 5.3: {@code x} and {@code y} may be the same character
- * (issue #86). The expected values are PUC-Lua 5.3.6's.
+ * (issue #86), and only the first balanced position is tried (issue #87). The expected values are
+ * PUC-Lua 5.3.6's.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class StringPattern_BalanceTest extends TestBase {
@@ -53,6 +54,25 @@ public class StringPattern_BalanceTest extends TestBase {
 				+ "return a, b, c";
 		Object[] actual = run(program);
 		assertThat(actual).isEqualTo(new Object[] { 3L, 4L, null });
+	}
+
+	@Test
+	public void test_a_later_balanced_position_is_not_tried() throws Exception {
+		String program = "local a, b = string.find('(a)(b)c', '%b()c')\n"
+				+ "local c, d = string.find('(a)(b)', '%b()$')\n"
+				+ "local e, f = string.find(\"'a''b'c\", \"%b''c\")\n"
+				+ "return a, b, c, d, e, f, string.match('[x][y]z', '(%b[])z')";
+		Object[] actual = run(program);
+		assertThat(actual).isEqualTo(new Object[] { 4L, 7L, 4L, 6L, 4L, 7L, "[y]" });
+	}
+
+	@Test
+	public void test_nested_delimiters_before_the_rest_of_the_pattern() throws Exception {
+		String program = "local a, b = string.find('((a)b)c', '%b()c')\n"
+				+ "local c, n = string.gsub('(a)(b)c (d)e', '%b()%a', '#')\n"
+				+ "return a, b, c, n";
+		Object[] actual = run(program);
+		assertThat(actual).isEqualTo(new Object[] { 1L, 7L, "(a)# #", 2L });
 	}
 
 }
