@@ -59,6 +59,67 @@ subprojects {
     options.charSet    = 'UTF-8'
   }
 
+  // Eclipse: the code style of eclipse-formatter.xml as the settings of each module, and a Save
+  // Action that formats only the edited lines (README, "Code style"). "./gradlew eclipse" writes
+  // them into .settings/, and so does Buildship when it refreshes the project; .settings stays
+  // out of git.
+  def formatterProfile = rootProject.file('eclipse-formatter.xml')
+  def jdtUiPrefs = file('.settings/org.eclipse.jdt.ui.prefs')
+
+  // The keys are those of Eclipse's JDT UI: the formatter profile's name (a custom profile's id
+  // is "_" and its name), and of the Save Actions only "format edited lines" (once a project has
+  // Save Actions of its own, Eclipse takes every action it doesn't name as off). The file's other
+  // settings stay.
+  def eclipseJdtUi = tasks.register('eclipseJdtUi') {
+    group = 'IDE'
+    description = 'Sets the formatter profile and the Save Actions in .settings/org.eclipse.jdt.ui.prefs.'
+    inputs.file(formatterProfile)
+    outputs.file(jdtUiPrefs)
+    doLast {
+      def profile = new groovy.xml.XmlSlurper().parse(formatterProfile).profile
+      def prefs = new TreeMap<String, String>()
+      if (jdtUiPrefs.exists()) {
+        jdtUiPrefs.eachLine { line ->
+          int i = line.indexOf('=')
+          if (i > 0 && !line.startsWith('#')) {
+            prefs[line.substring(0, i)] = line.substring(i + 1)
+          }
+        }
+      }
+      prefs['eclipse.preferences.version'] = '1'
+      prefs['formatter_profile'] = '_' + profile.@name.text()
+      prefs['formatter_settings_version'] = profile.@version.text()
+      prefs['editor_save_participant_org.eclipse.jdt.ui.postsavelistener.cleanup'] = 'true'
+      prefs['sp_cleanup.format_source_code'] = 'true'
+      prefs['sp_cleanup.format_source_code_changes_only'] = 'true'
+      prefs['sp_cleanup.organize_imports'] = 'false'
+      prefs['sp_cleanup.on_save_use_additional_actions'] = 'false'
+      jdtUiPrefs.parentFile.mkdirs()
+      jdtUiPrefs.text = prefs.collect { key, value -> "${key}=${value}\n" }.join('')
+    }
+  }
+
+  eclipse {
+    synchronizationTasks 'eclipseJdt', eclipseJdtUi
+    jdt {
+      file {
+        withProperties { Properties props ->
+          new groovy.xml.XmlSlurper().parse(formatterProfile).profile.setting.each {
+            props.setProperty(it.@id.text(), it.@value.text())
+          }
+        }
+      }
+    }
+  }
+
+  tasks.named('eclipseJdt') {
+    inputs.file(formatterProfile)
+  }
+
+  tasks.named('eclipse') {
+    dependsOn eclipseJdtUi
+  }
+
   if (!(project in publishedModules)) {
     return
   }

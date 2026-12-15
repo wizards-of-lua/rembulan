@@ -58,6 +58,23 @@ cd rembulan
 This will build all modules, run tests and finally install all artifacts into your local
 Maven repository.
 
+### Code style
+
+The code is indented with tabs. `eclipse-formatter.xml` is an Eclipse formatter profile of the
+style, named `Rembulan`. It leaves comments alone, and some hand layout (a `case` with its
+statements on one line, columns aligned by hand) can't be kept by any formatter: format the
+lines you edited, not whole files.
+
+In Eclipse, the Gradle build sets this up for every module: the profile as the module's
+formatter, and a Save Action that formats the edited lines only (nothing else, no organizing of
+imports). Buildship does it when you import the project or refresh it (Gradle > Refresh Gradle
+Project); without Buildship, run `./gradlew eclipse` and import the modules as existing
+projects. The settings are written to each module's `.settings/` folder, which is not in git:
+`eclipse-formatter.xml` is the one place to change the style.
+
+In VS Code with the Java extension, set `java.format.settings.url` to `eclipse-formatter.xml`
+and `java.format.settings.profile` to `Rembulan`.
+
 ### Using Rembulan from Gradle
 
 First, publish the artifacts to your local Maven repository:
