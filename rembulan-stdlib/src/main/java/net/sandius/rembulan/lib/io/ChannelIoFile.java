@@ -28,20 +28,16 @@ import java.nio.channels.SeekableByteChannel;
 import java.util.Objects;
 
 /**
- * An IoFile backed by a {@link SeekableByteChannel}: a file opened by name, in any Lua mode, or a
- * temporary file.
+ * An IoFile backed by a {@link SeekableByteChannel}: a file opened by name, in any Lua mode, or
+ * a temporary file.
  *
- * <p>
- * Reads and writes share the channel's file position, so seeks affect both. Reading a file that is
- * not readable, or writing one that is not writable, fails with "Bad file descriptor", like in
- * Lua.
- * </p>
+ * <p>Reads and writes share the channel's file position, so seeks affect both. Reading a file
+ * that is not readable, or writing one that is not writable, fails with "Bad file descriptor",
+ * like in Lua.</p>
  *
- * <p>
- * For {@code "a+"} semantics, set {@code appendWrites}: each write then seeks to the end of the
- * file first. Java NIO does not allow opening a channel with both {@code READ} and {@code APPEND}
- * options, so this emulates it.
- * </p>
+ * <p>For {@code "a+"} semantics, set {@code appendWrites}: each write then seeks to the end of
+ * the file first. Java NIO does not allow opening a channel with both {@code READ} and
+ * {@code APPEND} options, so this emulates it.</p>
  */
 public class ChannelIoFile extends IoFile {
 

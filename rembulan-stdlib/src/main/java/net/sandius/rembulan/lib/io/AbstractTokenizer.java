@@ -87,10 +87,11 @@ public abstract class AbstractTokenizer<R> {
 	}
 
 	/**
-	 * Handles the bytes {@code buf[from]} to {@code buf[to - 1]} (at least one): writes those of
-	 * the token to {@link #output} and counts those it skips in {@link #skip}.
+	 * Handles the bytes {@code buf[from]} to {@code buf[to - 1]} (at least one): writes those
+	 * of the token to {@link #output} and counts those it skips in {@link #skip}.
 	 *
-	 * @return {@code true} if the token goes on after these bytes, {@code false} if it has ended
+	 * @return  {@code true} if the token goes on after these bytes, {@code false} if it has
+	 *          ended
 	 */
 	protected abstract boolean handleBytes(byte[] buf, int from, int to);
 

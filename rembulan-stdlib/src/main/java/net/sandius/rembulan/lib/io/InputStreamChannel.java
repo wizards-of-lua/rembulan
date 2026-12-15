@@ -28,17 +28,13 @@ import java.util.Arrays;
 /**
  * A read-only channel over a stream, such as standard input, for the {@link ChannelReader}.
  *
- * <p>
- * A stream cannot go back, but a reader reads ahead and then sets the position back to where its
- * token ended. So this channel keeps the bytes it has read from the stream after its position was
- * last set, and can go back to any of them. Positions before that are gone, and the end of a
- * stream is unknown: seeking there fails with "Illegal seek".
- * </p>
+ * <p>A stream cannot go back, but a reader reads ahead and then sets the position back to where
+ * its token ended. So this channel keeps the bytes it has read from the stream after its
+ * position was last set, and can go back to any of them. Positions before that are gone, and
+ * the end of a stream is unknown: seeking there fails with "Illegal seek".</p>
  *
- * <p>
- * A read from the stream blocks at most once, so reading a line from a terminal does not wait for
- * more input than that line.
- * </p>
+ * <p>A read from the stream blocks at most once, so reading a line from a terminal does not
+ * wait for more input than that line.</p>
  */
 class InputStreamChannel implements SeekableByteChannel {
 

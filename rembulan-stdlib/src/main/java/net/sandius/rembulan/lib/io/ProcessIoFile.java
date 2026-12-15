@@ -32,11 +32,10 @@ import java.util.Objects;
  * An IoFile of {@code io.popen}: reads the standard output of a process, or writes its standard
  * input.
  *
- * <p>
- * Like a pipe in Lua, it cannot seek ("Illegal seek"), and reading a file for writing or writing a
- * file for reading fails with "Bad file descriptor". {@link #close()} waits for the process to end
- * and keeps its {@linkplain #exitStatus() exit status}; {@link #release()} kills it instead.
- * </p>
+ * <p>Like a pipe in Lua, it cannot seek ("Illegal seek"), and reading a file for writing or
+ * writing a file for reading fails with "Bad file descriptor". {@link #close()} waits for the
+ * process to end and keeps its {@linkplain #exitStatus() exit status}; {@link #release()} kills
+ * it instead.</p>
  */
 public class ProcessIoFile extends IoFile {
 
