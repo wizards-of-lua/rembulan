@@ -570,6 +570,10 @@ class Call {
 					if (top.resume(this, error)) {
 						error = null;  // top was run
 					}
+					else {
+						// top waited for the call that failed: no longer in the Java stack of the error
+						SuspendedCallers.add(error, top);
+					}
 				}
 				catch (ResolvedControlThrowable ct) {
 					saveFrames(ct);

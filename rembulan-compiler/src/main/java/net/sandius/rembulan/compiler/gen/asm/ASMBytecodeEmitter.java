@@ -388,6 +388,24 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 		classNode.fields.addAll(runMethod.constants().fieldNodes());
 
+		// the chunk and the lines where a call may wait: for the callers that an error passes
+		// after a resume (SuspendedCallers)
+		classNode.fields.add(new FieldNode(
+				ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+				DebugInfoBuilder.CHUNK_FIELD_NAME,
+				Type.getDescriptor(String.class),
+				null,
+				sourceFile));
+		if (debugInfo.hasResumptionLines()) {
+			// set in the static initialiser: it may be longer than a constant string can be
+			classNode.fields.add(new FieldNode(
+					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+					net.sandius.rembulan.runtime.SuspendedCallers.LINES_FIELD_NAME,
+					Type.getDescriptor(String.class),
+					null,
+					null));
+		}
+
 		if (compilerSettings.debugHooks()) {
 			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(
@@ -396,12 +414,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					Type.getDescriptor(String.class),
 					null,
 					null));
-			classNode.fields.add(new FieldNode(
-					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
-					DebugInfoBuilder.CHUNK_FIELD_NAME,
-					Type.getDescriptor(String.class),
-					null,
-					sourceFile));
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_STATIC,
 					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,

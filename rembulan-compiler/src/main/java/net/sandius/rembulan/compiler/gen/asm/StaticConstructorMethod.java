@@ -52,6 +52,7 @@ class StaticConstructorMethod {
 
 	public boolean isEmpty() {
 		return context.hasUpvalues() && runMethod.constants().isEmpty()
+				&& !context.debugInfo().hasResumptionLines()
 				&& !context.compilerSettings.debugHooks();
 	}
 
@@ -85,6 +86,16 @@ class StaticConstructorMethod {
 		}
 
 		il.add(runMethod.constants().instantiateInsns());
+
+		if (context.debugInfo().hasResumptionLines()) {
+			// the line of each resumption point (SuspendedCallers)
+			il.add(longString(context.debugInfo().encodeResumptionLines()));
+			il.add(new FieldInsnNode(
+					PUTSTATIC,
+					context.thisClassType().getInternalName(),
+					net.sandius.rembulan.runtime.SuspendedCallers.LINES_FIELD_NAME,
+					Type.getDescriptor(String.class)));
+		}
 
 		if (context.compilerSettings.debugHooks()) {
 			// the debug info and the function's description

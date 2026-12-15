@@ -115,6 +115,11 @@ public final class Coroutine {
 		this.status = Status.SUSPENDED;
 	}
 
+	/** Whether a frame is the one a coroutine starts with, which calls its body. */
+	static boolean isBootstrap(ResumeInfo frame) {
+		return frame.resumable == BootstrapResumable.INSTANCE;
+	}
+
 	/**
 	 * Coroutine status.
 	 */

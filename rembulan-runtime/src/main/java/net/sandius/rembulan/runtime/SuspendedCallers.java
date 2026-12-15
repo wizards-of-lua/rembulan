@@ -1,0 +1,144 @@
+package net.sandius.rembulan.runtime;
+
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import net.sandius.rembulan.impl.DefaultSavedState;
+
+/**
+ * The calls that waited for a call that failed. After a call was paused (or its coroutine
+ * yielded) and resumed, its callers are no longer in the Java stack: only the resumed call and
+ * what it called since are. An error it raises passes the waiting callers on its way out, and
+ * they are added to it as this suppressed exception, as the elements of its stack trace, the
+ * innermost first: a compiled Lua function as {@code <class>.run(<chunk name>:<line>)}, at the
+ * line of the call it waited for; a Java function as {@code <class>.resume}. Below the Lua frames
+ * of the error's own stack trace, they are the Lua call stack at the error.
+ *
+ * <p>A host reads them with {@link #of(Throwable)}; a Java stack trace of the error shows them
+ * as its suppressed exception. An error that suppressed exceptions are disabled for gets none.</p>
+ */
+public final class SuspendedCallers extends Throwable {
+
+	private static final long serialVersionUID = 1L;
+
+	/**
+	 * The name of the static string field of a compiled function with the line of each of its
+	 * resumption points: {@code <state>:<line>}, separated by {@code ';'}.
+	 */
+	public static final String LINES_FIELD_NAME = "$resumeLines";
+
+	/** The name of the constant string field of a compiled function with its chunk name. */
+	static final String CHUNK_FIELD_NAME = "$chunk";
+
+	private SuspendedCallers() {
+		super("the calls that waited for the one that failed", null, false, true);
+	}
+
+	@Override
+	public synchronized Throwable fillInStackTrace() {
+		return this;  // its stack trace is the callers, not where it was made
+	}
+
+	/**
+	 * Returns the waiting callers that an error passed, the innermost first.
+	 *
+	 * @param error  the error, or an exception it caused
+	 * @return  the callers that the error or one of its causes passed; empty if none
+	 */
+	public static List<StackTraceElement> of(Throwable error) {
+		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+		for (Throwable t = error; t != null && seen.add(t); t = t.getCause()) {
+			SuspendedCallers callers = in(t);
+			if (callers != null) {
+				return Collections.unmodifiableList(Arrays.asList(callers.getStackTrace()));
+			}
+		}
+		return Collections.emptyList();
+	}
+
+	/** Adds a waiting caller that an error passes, outside of those it passed before. */
+	static void add(Throwable error, ResumeInfo caller) {
+		if (HotReload.returnsNothing(caller) || Coroutine.isBootstrap(caller)) {
+			return;  // what a paused call of a deleted function became; what calls a coroutine's body
+		}
+		SuspendedCallers callers = in(error);
+		if (callers == null) {
+			callers = new SuspendedCallers();
+			error.addSuppressed(callers);
+		}
+		StackTraceElement[] before = callers.getStackTrace();
+		StackTraceElement[] now = Arrays.copyOf(before, before.length + 1);
+		now[before.length] = elementOf(caller);
+		callers.setStackTrace(now);
+	}
+
+	private static SuspendedCallers in(Throwable t) {
+		for (Throwable s : t.getSuppressed()) {
+			if (s instanceof SuspendedCallers) {
+				return (SuspendedCallers) s;
+			}
+		}
+		return null;
+	}
+
+	private static StackTraceElement elementOf(ResumeInfo caller) {
+		Class<?> type = caller.resumable.getClass();
+		Lines lines = LINES.get(type);
+		if (lines == null) {
+			return new StackTraceElement(type.getName(), "resume", null, -1);
+		}
+		Integer line = caller.savedState instanceof DefaultSavedState
+				? lines.byState.get(((DefaultSavedState) caller.savedState).resumptionPoint())
+				: null;
+		return new StackTraceElement(type.getName(), "run", lines.chunkName,
+				line != null ? line : -1);
+	}
+
+	/** The chunk and the lines of the resumption points of a compiled function. */
+	private static final class Lines {
+		final String chunkName;
+		final Map<Integer, Integer> byState = new TreeMap<>();
+
+		Lines(String chunkName, String encoded) {
+			this.chunkName = chunkName;
+			if (encoded == null || encoded.isEmpty()) {
+				return;
+			}
+			for (String entry : encoded.split(";")) {
+				int colon = entry.indexOf(':');
+				byState.put(Integer.parseInt(entry.substring(0, colon)),
+						Integer.parseInt(entry.substring(colon + 1)));
+			}
+		}
+	}
+
+	/** The lines of a compiled function, or {@code null} for a class that is none. */
+	private static final ClassValue<Lines> LINES = new ClassValue<Lines>() {
+		@Override
+		protected Lines computeValue(Class<?> type) {
+			String chunkName;
+			try {
+				Field chunk = type.getField(CHUNK_FIELD_NAME);
+				chunkName = (String) chunk.get(null);
+			}
+			catch (NoSuchFieldException | IllegalAccessException | ClassCastException ex) {
+				return null;
+			}
+			String encoded;
+			try {
+				encoded = (String) type.getField(LINES_FIELD_NAME).get(null);
+			}
+			catch (NoSuchFieldException | IllegalAccessException | ClassCastException ex) {
+				encoded = null;  // compiled before the compiler wrote them
+			}
+			return new Lines(chunkName, encoded);
+		}
+	};
+
+}

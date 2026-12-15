@@ -79,6 +79,9 @@ public class DebugInfoBuilder {
 
 	private final TreeMap<Integer, Entry> entries = new TreeMap<>();
 
+	/** The line of each resumption point, by state; also without debug hooks. */
+	private final TreeMap<Integer, Integer> resumptionLines = new TreeMap<>();
+
 	private int maxLine;
 
 	private String function = "";
@@ -87,6 +90,34 @@ public class DebugInfoBuilder {
 			String statement, List<String> registers) {
 		entries.put(state, new Entry(line, column, kind, anchor, statement, registers));
 		maxLine = Math.max(maxLine, line);
+	}
+
+	/**
+	 * The line of a resumption point, for the callers that an error passes after a resume
+	 * ({@link net.sandius.rembulan.runtime.SuspendedCallers}).
+	 */
+	void resumptionLine(int state, int line) {
+		resumptionLines.put(state, line);
+	}
+
+	boolean hasResumptionLines() {
+		return !resumptionLines.isEmpty();
+	}
+
+	/**
+	 * The lines of the resumption points, for the field
+	 * {@value net.sandius.rembulan.runtime.SuspendedCallers#LINES_FIELD_NAME}:
+	 * {@code <state>:<line>}, separated by {@code ';'}.
+	 */
+	String encodeResumptionLines() {
+		StringBuilder sb = new StringBuilder();
+		for (Map.Entry<Integer, Integer> e : resumptionLines.entrySet()) {
+			if (sb.length() > 0) {
+				sb.append(';');
+			}
+			sb.append(e.getKey()).append(':').append(e.getValue());
+		}
+		return sb.toString();
 	}
 
 	/** Sets the description of the function ({@value #FUNCTION_FIELD_NAME}). */

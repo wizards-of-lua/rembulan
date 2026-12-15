@@ -304,7 +304,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	}
 
 	/**
-	 * A new resumption point; with debug hooks, its debug info.
+	 * A new resumption point with its line; with debug hooks, its debug info.
 	 *
 	 * @param kind  the kind of place (see {@link DebugInfoBuilder})
 	 * @param column  the column of the statement or call, or 0
@@ -322,6 +322,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		int idx = resumptionPoints.size();
 		ResumptionPoint rp = new ResumptionPoint(idx);
 		resumptionPoints.add(rp.label());
+		context.debugInfo().resumptionLine(rp.state(), line);
 		if (context.compilerSettings.debugHooks()) {
 			context.debugInfo().resumptionPoint(rp.state(), line, column, kind, anchor,
 					statement, registers(currentNode, after));
