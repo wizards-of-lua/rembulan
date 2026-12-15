@@ -1,0 +1,9 @@
+# Commits that only change the layout of the code; for git blame:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Indent OsLib with two spaces, as IoLib
+9e0e374f498fa81683494b787a4bd4dc1a23715d
+# Tabs and the original layout for the files indented with spaces
+cebd95c5fff414fc80a01aa21cfb4600908d9e14
+# Imports in the order of the original code
+a24a025f8f195c24e7a9b5e9c8863603f02d8ff2
