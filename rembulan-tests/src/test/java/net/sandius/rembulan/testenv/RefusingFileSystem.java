@@ -29,76 +29,76 @@ import java.util.Set;
 /** A file system that refuses every path: {@link #getPath} throws the given exception. */
 public class RefusingFileSystem extends FileSystem {
 
-  private final FileSystem delegate;
-  private final RuntimeException refusal;
+	private final FileSystem delegate;
+	private final RuntimeException refusal;
 
-  /**
-   * @param delegate  the file system for everything but paths
-   * @param refusal  what {@link #getPath} throws
-   */
-  public RefusingFileSystem(FileSystem delegate, RuntimeException refusal) {
-    this.delegate = delegate;
-    this.refusal = refusal;
-  }
+	/**
+	 * @param delegate  the file system for everything but paths
+	 * @param refusal  what {@link #getPath} throws
+	 */
+	public RefusingFileSystem(FileSystem delegate, RuntimeException refusal) {
+		this.delegate = delegate;
+		this.refusal = refusal;
+	}
 
-  @Override
-  public Path getPath(String first, String... more) {
-    throw refusal;
-  }
+	@Override
+	public Path getPath(String first, String... more) {
+		throw refusal;
+	}
 
-  @Override
-  public FileSystemProvider provider() {
-    return delegate.provider();
-  }
+	@Override
+	public FileSystemProvider provider() {
+		return delegate.provider();
+	}
 
-  @Override
-  public void close() throws IOException {
-    throw new UnsupportedOperationException();
-  }
+	@Override
+	public void close() throws IOException {
+		throw new UnsupportedOperationException();
+	}
 
-  @Override
-  public boolean isOpen() {
-    return true;
-  }
+	@Override
+	public boolean isOpen() {
+		return true;
+	}
 
-  @Override
-  public boolean isReadOnly() {
-    return false;
-  }
+	@Override
+	public boolean isReadOnly() {
+		return false;
+	}
 
-  @Override
-  public String getSeparator() {
-    return delegate.getSeparator();
-  }
+	@Override
+	public String getSeparator() {
+		return delegate.getSeparator();
+	}
 
-  @Override
-  public Iterable<Path> getRootDirectories() {
-    return delegate.getRootDirectories();
-  }
+	@Override
+	public Iterable<Path> getRootDirectories() {
+		return delegate.getRootDirectories();
+	}
 
-  @Override
-  public Iterable<FileStore> getFileStores() {
-    return delegate.getFileStores();
-  }
+	@Override
+	public Iterable<FileStore> getFileStores() {
+		return delegate.getFileStores();
+	}
 
-  @Override
-  public Set<String> supportedFileAttributeViews() {
-    return delegate.supportedFileAttributeViews();
-  }
+	@Override
+	public Set<String> supportedFileAttributeViews() {
+		return delegate.supportedFileAttributeViews();
+	}
 
-  @Override
-  public PathMatcher getPathMatcher(String syntaxAndPattern) {
-    return delegate.getPathMatcher(syntaxAndPattern);
-  }
+	@Override
+	public PathMatcher getPathMatcher(String syntaxAndPattern) {
+		return delegate.getPathMatcher(syntaxAndPattern);
+	}
 
-  @Override
-  public UserPrincipalLookupService getUserPrincipalLookupService() {
-    return delegate.getUserPrincipalLookupService();
-  }
+	@Override
+	public UserPrincipalLookupService getUserPrincipalLookupService() {
+		return delegate.getUserPrincipalLookupService();
+	}
 
-  @Override
-  public WatchService newWatchService() throws IOException {
-    return delegate.newWatchService();
-  }
+	@Override
+	public WatchService newWatchService() throws IOException {
+		return delegate.newWatchService();
+	}
 
 }

@@ -22,22 +22,23 @@ import net.sandius.rembulan.ByteString;
 
 public class RestOfFileTokenizer extends AbstractTokenizer<ByteString> {
 
-  public RestOfFileTokenizer(ByteBuffer byteBuffer) {
-    super(byteBuffer);
-  }
+	public RestOfFileTokenizer(ByteBuffer byteBuffer) {
+		super(byteBuffer);
+	}
 
-  @Override
-  protected void reset() {}
+	@Override
+	protected void reset() {
+	}
 
-  @Override
-  protected boolean handleBytes(byte[] buf, int from, int to) {
-    output.write(buf, from, to - from);
-    return true;
-  }
+	@Override
+	protected boolean handleBytes(byte[] buf, int from, int to) {
+		output.write(buf, from, to - from);
+		return true;
+	}
 
-  @Override
-  protected ByteString toResult() {
-    return ByteString.of(output);
-  }
+	@Override
+	protected ByteString toResult() {
+		return ByteString.of(output);
+	}
 
 }

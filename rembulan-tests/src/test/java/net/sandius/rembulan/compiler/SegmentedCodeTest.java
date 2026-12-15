@@ -37,51 +37,51 @@ import net.sandius.rembulan.testenv.TestBase;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class SegmentedCodeTest extends TestBase {
 
-  private Object[] run(String program, int nodeSizeLimit) throws Exception {
-    StateContext state = StateContexts.newDefaultInstance();
-    Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
-    CompilerSettings settings = CompilerSettings.defaultSettings().withNodeSizeLimit(nodeSizeLimit);
-    LuaFunction main = CompilerChunkLoader.of(settings, "SegmentedCodeTest")
-        .loadTextChunk(new Variable(env), "test", program);
-    return DirectCallExecutor.newExecutor().call(state, main);
-  }
+	private Object[] run(String program, int nodeSizeLimit) throws Exception {
+		StateContext state = StateContexts.newDefaultInstance();
+		Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
+		CompilerSettings settings = CompilerSettings.defaultSettings().withNodeSizeLimit(nodeSizeLimit);
+		LuaFunction main = CompilerChunkLoader.of(settings, "SegmentedCodeTest")
+				.loadTextChunk(new Variable(env), "test", program);
+		return DirectCallExecutor.newExecutor().call(state, main);
+	}
 
-  @Test(timeout = 10000)
-  public void test_more_than_256_segments() throws Exception {
-    // with 10 nodes per segment, this table literal takes far more than 256 segments
-    int n = 1000;
-    StringBuilder program = new StringBuilder("local t = {\n");
-    for (int i = 0; i < n; i++) {
-      program.append("  {x=").append(i).append(", name=\"r").append(i).append("\"},\n");
-    }
-    program.append("}\n");
-    program.append("local sum = 0\n");
-    program.append("for i = 1, #t do sum = sum + t[i].x end\n");
-    program.append("return #t, sum, t[" + n + "].name\n");
+	@Test(timeout = 10000)
+	public void test_more_than_256_segments() throws Exception {
+		// with 10 nodes per segment, this table literal takes far more than 256 segments
+		int n = 1000;
+		StringBuilder program = new StringBuilder("local t = {\n");
+		for (int i = 0; i < n; i++) {
+			program.append("  {x=").append(i).append(", name=\"r").append(i).append("\"},\n");
+		}
+		program.append("}\n");
+		program.append("local sum = 0\n");
+		program.append("for i = 1, #t do sum = sum + t[i].x end\n");
+		program.append("return #t, sum, t[" + n + "].name\n");
 
-    Object[] actual = run(program.toString(), 10);
+		Object[] actual = run(program.toString(), 10);
 
-    assertThat(actual).isEqualTo(new Object[] {(long) n, (long) n * (n - 1) / 2, "r" + (n - 1)});
-  }
+		assertThat(actual).isEqualTo(new Object[] { (long) n, (long) n * (n - 1) / 2, "r" + (n - 1) });
+	}
 
-  @Test(timeout = 10000)
-  public void test_jump_to_a_block_beyond_the_256th_of_its_segment() throws Exception {
-    // the ifs make hundreds of small blocks, so the loop head lies far into its segment;
-    // the loop body is longer than a segment, so its back edge jumps there from another segment
-    StringBuilder program = new StringBuilder("local a, b, s = true, 0, 0\n");
-    for (int i = 0; i < 300; i++) {
-      program.append("if a then b = b + 1 end\n");
-    }
-    program.append("for i = 1, 3 do\n");
-    for (int i = 0; i < 1000; i++) {
-      program.append("  s = s + i\n");
-    }
-    program.append("end\n");
-    program.append("return b, s\n");
+	@Test(timeout = 10000)
+	public void test_jump_to_a_block_beyond_the_256th_of_its_segment() throws Exception {
+		// the ifs make hundreds of small blocks, so the loop head lies far into its segment;
+		// the loop body is longer than a segment, so its back edge jumps there from another segment
+		StringBuilder program = new StringBuilder("local a, b, s = true, 0, 0\n");
+		for (int i = 0; i < 300; i++) {
+			program.append("if a then b = b + 1 end\n");
+		}
+		program.append("for i = 1, 3 do\n");
+		for (int i = 0; i < 1000; i++) {
+			program.append("  s = s + i\n");
+		}
+		program.append("end\n");
+		program.append("return b, s\n");
 
-    Object[] actual = run(program.toString(), CompilerSettings.DEFAULT_NODE_SIZE_LIMIT);
+		Object[] actual = run(program.toString(), CompilerSettings.DEFAULT_NODE_SIZE_LIMIT);
 
-    assertThat(actual).isEqualTo(new Object[] {300L, 6000L});
-  }
+		assertThat(actual).isEqualTo(new Object[] { 300L, 6000L });
+	}
 
 }

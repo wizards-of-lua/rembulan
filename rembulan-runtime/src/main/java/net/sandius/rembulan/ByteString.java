@@ -89,18 +89,18 @@ public abstract class ByteString implements Comparable<ByteString> {
 	public static ByteString of(String s) {
 		return of(s, Charset.defaultCharset());
 	}
-	
+
 	/**
-     * Returns a {@link ByteString} containing a copy of the byte array provided by the given
-     * {@code byteStream's} {@link ByteArrayOutputStream#toByteArray()}  method.
-     *
-     * @param byteStream  must not be {@code null}
-     * @return  a byte string containing a copy of the bytes
-     *
-     * @throws NullPointerException  if {@code byteStream} is {@code null}
-     */
+	 * Returns a {@link ByteString} containing a copy of the byte array provided by the given
+	 * {@code byteStream's} {@link ByteArrayOutputStream#toByteArray()}  method.
+	 *
+	 * @param byteStream  must not be {@code null}
+	 * @return  a byte string containing a copy of the bytes
+	 *
+	 * @throws NullPointerException  if {@code byteStream} is {@code null}
+	 */
 	public static ByteString of(ByteArrayOutputStream byteStream) {
-	  return wrap(byteStream.toByteArray());
+		return wrap(byteStream.toByteArray());
 	}
 
 	/**

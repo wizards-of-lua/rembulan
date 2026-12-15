@@ -26,11 +26,11 @@ import net.sandius.rembulan.testenv.TestBase;
  */
 public class ModuleLib_CpathTest extends TestBase {
 
-  @Test
-  public void test_cpath_is_an_empty_string() throws Exception {
-    Object[] actual = run("return type(package.cpath), package.cpath, package.cpath .. ';x'");
+	@Test
+	public void test_cpath_is_an_empty_string() throws Exception {
+		Object[] actual = run("return type(package.cpath), package.cpath, package.cpath .. ';x'");
 
-    assertThat(actual).isEqualTo(new Object[] {"string", "", ";x"});
-  }
+		assertThat(actual).isEqualTo(new Object[] { "string", "", ";x" });
+	}
 
 }

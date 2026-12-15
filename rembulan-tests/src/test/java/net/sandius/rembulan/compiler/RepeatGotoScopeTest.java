@@ -36,41 +36,41 @@ import net.sandius.rembulan.testenv.TestBase;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class RepeatGotoScopeTest extends TestBase {
 
-  /** The message of the error compiling {@code source} as chunk "t" gives. */
-  private static String errorOf(String source) {
-    try {
-      CompilerChunkLoader.of("RepeatGotoScopeTest")
-          .loadTextChunk(new Variable(new DefaultTable()), "t", source);
-    }
-    catch (LoaderException ex) {
-      return ex.getLuaStyleErrorMessage();
-    }
-    throw new AssertionError("compiles: " + source);
-  }
+	/** The message of the error compiling {@code source} as chunk "t" gives. */
+	private static String errorOf(String source) {
+		try {
+			CompilerChunkLoader.of("RepeatGotoScopeTest")
+					.loadTextChunk(new Variable(new DefaultTable()), "t", source);
+		}
+		catch (LoaderException ex) {
+			return ex.getLuaStyleErrorMessage();
+		}
+		throw new AssertionError("compiles: " + source);
+	}
 
-  @Test
-  public void test_goto_to_the_end_of_a_repeat_body_past_a_local() {
-    String msg = "t:1: <goto cont> at line 1 jumps into the scope of local 'x'";
-    assertThat(errorOf("repeat goto cont; local x; ::cont:: until x")).isEqualTo(msg);
-    assertThat(errorOf("repeat goto cont; local x; ::cont:: until true")).isEqualTo(msg);
-    assertThat(errorOf("local i = 0 repeat i = i + 1 goto cont; local x = 5; ::cont:: until x"))
-        .isEqualTo(msg);
-    assertThat(errorOf("repeat goto cont; local a, b; ::cont:: ; ::other:: until true"))
-        .isEqualTo("t:1: <goto cont> at line 1 jumps into the scope of local 'a'");
-    assertThat(errorOf("repeat\n  goto cont\n  local x = 5\n  ::cont::\nuntil x"))
-        .isEqualTo("t:4: <goto cont> at line 2 jumps into the scope of local 'x'");
-  }
+	@Test
+	public void test_goto_to_the_end_of_a_repeat_body_past_a_local() {
+		String msg = "t:1: <goto cont> at line 1 jumps into the scope of local 'x'";
+		assertThat(errorOf("repeat goto cont; local x; ::cont:: until x")).isEqualTo(msg);
+		assertThat(errorOf("repeat goto cont; local x; ::cont:: until true")).isEqualTo(msg);
+		assertThat(errorOf("local i = 0 repeat i = i + 1 goto cont; local x = 5; ::cont:: until x"))
+				.isEqualTo(msg);
+		assertThat(errorOf("repeat goto cont; local a, b; ::cont:: ; ::other:: until true"))
+				.isEqualTo("t:1: <goto cont> at line 1 jumps into the scope of local 'a'");
+		assertThat(errorOf("repeat\n  goto cont\n  local x = 5\n  ::cont::\nuntil x"))
+				.isEqualTo("t:4: <goto cont> at line 2 jumps into the scope of local 'x'");
+	}
 
-  @Test
-  public void test_gotos_that_stay_valid() throws Exception {
-    assertThat(run("local i = 0 repeat i = i + 1; goto cont; ::cont:: local x = i until x >= 3 return i"))
-        .containsExactly(3L);
-    assertThat(run("local n = 0 repeat local x = n; n = n + 1; if n < 3 then goto cont end; ::cont:: until n >= 3 return n"))
-        .containsExactly(3L);
-    assertThat(run("local n = 0 while n < 3 do n = n + 1; goto continue; local y; ::continue:: end return n"))
-        .containsExactly(3L);
-    assertThat(run("local n = 0 repeat n = n + 1; do goto c; local z; ::c:: end until n >= 2 return n"))
-        .containsExactly(2L);
-  }
+	@Test
+	public void test_gotos_that_stay_valid() throws Exception {
+		assertThat(run("local i = 0 repeat i = i + 1; goto cont; ::cont:: local x = i until x >= 3 return i"))
+				.containsExactly(3L);
+		assertThat(run("local n = 0 repeat local x = n; n = n + 1; if n < 3 then goto cont end; ::cont:: until n >= 3 return n"))
+				.containsExactly(3L);
+		assertThat(run("local n = 0 while n < 3 do n = n + 1; goto continue; local y; ::continue:: end return n"))
+				.containsExactly(3L);
+		assertThat(run("local n = 0 repeat n = n + 1; do goto c; local z; ::c:: end until n >= 2 return n"))
+				.containsExactly(2L);
+	}
 
 }

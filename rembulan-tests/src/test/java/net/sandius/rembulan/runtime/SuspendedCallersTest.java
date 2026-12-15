@@ -43,181 +43,186 @@ import net.sandius.rembulan.lib.StandardLibrary;
  */
 public class SuspendedCallersTest {
 
-  /** A function that pauses the call unconditionally, as a host's scheduler may. */
-  static class Pause extends AbstractFunction0 {
-    @Override
-    public void invoke(ExecutionContext context) throws ResolvedControlThrowable {
-      try {
-        context.pause();
-      } catch (UnresolvedControlThrowable ct) {
-        throw ct.resolve(this, null);
-      }
-      resume(context, null);
-    }
+	/** A function that pauses the call unconditionally, as a host's scheduler may. */
+	static class Pause extends AbstractFunction0 {
+		@Override
+		public void invoke(ExecutionContext context) throws ResolvedControlThrowable {
+			try {
+				context.pause();
+			}
+			catch (UnresolvedControlThrowable ct) {
+				throw ct.resolve(this, null);
+			}
+			resume(context, null);
+		}
 
-    @Override
-    public void resume(ExecutionContext context, Object suspendedState) {
-      context.getReturnBuffer().setTo();
-    }
-  }
+		@Override
+		public void resume(ExecutionContext context, Object suspendedState) {
+			context.getReturnBuffer().setTo();
+		}
+	}
 
-  private static final String CHUNK = "callers.lua";
+	private static final String CHUNK = "callers.lua";
 
-  private StateContext state;
-  private int pauses;
+	private StateContext state;
+	private int pauses;
 
-  private LuaFunction load(String program, CompilerSettings settings) throws Exception {
-    state = StateContexts.newDefaultInstance();
-    Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
-    env.rawset("pause", new Pause());
-    return CompilerChunkLoader.of(settings, "SuspendedCallersTest")
-        .loadTextChunk(new Variable(env), CHUNK, program);
-  }
+	private LuaFunction load(String program, CompilerSettings settings) throws Exception {
+		state = StateContexts.newDefaultInstance();
+		Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
+		env.rawset("pause", new Pause());
+		return CompilerChunkLoader.of(settings, "SuspendedCallersTest")
+				.loadTextChunk(new Variable(env), CHUNK, program);
+	}
 
-  /** Runs the program, resuming it after each pause, to the error it raises. */
-  private Throwable errorOf(String program, CompilerSettings settings) throws Exception {
-    LuaFunction main = load(program, settings);
-    DirectCallExecutor executor = DirectCallExecutor.newExecutor();
-    pauses = 0;
-    Continuation continuation = null;
-    while (true) {
-      try {
-        if (continuation == null) {
-          executor.call(state, main);
-        } else {
-          executor.resume(continuation);
-        }
-        throw new AssertionError("no error");
-      } catch (CallPausedException ex) {
-        pauses++;
-        continuation = ex.getContinuation();
-      } catch (CallException ex) {
-        return ex;
-      }
-    }
-  }
+	/** Runs the program, resuming it after each pause, to the error it raises. */
+	private Throwable errorOf(String program, CompilerSettings settings) throws Exception {
+		LuaFunction main = load(program, settings);
+		DirectCallExecutor executor = DirectCallExecutor.newExecutor();
+		pauses = 0;
+		Continuation continuation = null;
+		while (true) {
+			try {
+				if (continuation == null) {
+					executor.call(state, main);
+				}
+				else {
+					executor.resume(continuation);
+				}
+				throw new AssertionError("no error");
+			}
+			catch (CallPausedException ex) {
+				pauses++;
+				continuation = ex.getContinuation();
+			}
+			catch (CallException ex) {
+				return ex;
+			}
+		}
+	}
 
-  private Throwable errorOf(String program) throws Exception {
-    return errorOf(program, CompilerSettings.defaultSettings());
-  }
+	private Throwable errorOf(String program) throws Exception {
+		return errorOf(program, CompilerSettings.defaultSettings());
+	}
 
-  /** The callers as {@code <file>:<line>}: {@code null:-1} for a Java function. */
-  private static List<String> places(Throwable error) {
-    List<String> result = new ArrayList<>();
-    for (StackTraceElement e : SuspendedCallers.of(error)) {
-      result.add(e.getFileName() + ":" + e.getLineNumber());
-    }
-    return result;
-  }
+	/** The callers as {@code <file>:<line>}: {@code null:-1} for a Java function. */
+	private static List<String> places(Throwable error) {
+		List<String> result = new ArrayList<>();
+		for (StackTraceElement e : SuspendedCallers.of(error)) {
+			result.add(e.getFileName() + ":" + e.getLineNumber());
+		}
+		return result;
+	}
 
-  private static final String NESTED = ""
-      + "local function inner()\n"   // 1
-      + "  pause()\n"                // 2
-      + "  error('oops')\n"          // 3
-      + "end\n"                      // 4
-      + "local function middle()\n"  // 5
-      + "  inner()\n"                // 6
-      + "end\n"                      // 7
-      + "middle()\n";                // 8
+	private static final String NESTED = ""
+			+ "local function inner()\n"   // 1
+			+ "  pause()\n"                // 2
+			+ "  error('oops')\n"          // 3
+			+ "end\n"                      // 4
+			+ "local function middle()\n"  // 5
+			+ "  inner()\n"                // 6
+			+ "end\n"                      // 7
+			+ "middle()\n";                // 8
 
-  @Test
-  public void test_an_error_after_a_pause_has_the_callers_that_waited() throws Exception {
-    Throwable error = errorOf(NESTED);
+	@Test
+	public void test_an_error_after_a_pause_has_the_callers_that_waited() throws Exception {
+		Throwable error = errorOf(NESTED);
 
-    assertThat(pauses).isEqualTo(1);
-    assertThat(places(error)).containsExactly(CHUNK + ":6", CHUNK + ":8");
-    assertThat(SuspendedCallers.of(error).get(0).getMethodName()).isEqualTo("run");
-    assertThat(error.getCause().getMessage()).isEqualTo(CHUNK + ":3: oops");
-  }
+		assertThat(pauses).isEqualTo(1);
+		assertThat(places(error)).containsExactly(CHUNK + ":6", CHUNK + ":8");
+		assertThat(SuspendedCallers.of(error).get(0).getMethodName()).isEqualTo("run");
+		assertThat(error.getCause().getMessage()).isEqualTo(CHUNK + ":3: oops");
+	}
 
-  @Test
-  public void test_with_debug_hooks_the_same() throws Exception {
-    Throwable error = errorOf(NESTED, CompilerSettings.defaultSettings().withDebugHooks(true));
+	@Test
+	public void test_with_debug_hooks_the_same() throws Exception {
+		Throwable error = errorOf(NESTED, CompilerSettings.defaultSettings().withDebugHooks(true));
 
-    assertThat(places(error)).containsExactly(CHUNK + ":6", CHUNK + ":8");
-  }
+		assertThat(places(error)).containsExactly(CHUNK + ":6", CHUNK + ":8");
+	}
 
-  @Test
-  public void test_without_a_pause_the_java_stack_has_them_all() throws Exception {
-    Throwable error = errorOf(NESTED.replace("  pause()\n", "  -- no pause\n"));
+	@Test
+	public void test_without_a_pause_the_java_stack_has_them_all() throws Exception {
+		Throwable error = errorOf(NESTED.replace("  pause()\n", "  -- no pause\n"));
 
-    assertThat(pauses).isEqualTo(0);
-    assertThat(places(error)).isEmpty();
-  }
+		assertThat(pauses).isEqualTo(0);
+		assertThat(places(error)).isEmpty();
+	}
 
-  @Test
-  public void test_a_java_function_that_waited_is_a_caller_without_a_file() throws Exception {
-    Throwable error = errorOf(""
-        + "local function f()\n"                   // 1
-        + "  pause()\n"                            // 2
-        + "  error('in gsub')\n"                   // 3
-        + "end\n"                                  // 4
-        + "local s = string.gsub('a', 'a', f)\n"); // 5
+	@Test
+	public void test_a_java_function_that_waited_is_a_caller_without_a_file() throws Exception {
+		Throwable error = errorOf(""
+				+ "local function f()\n"                   // 1
+				+ "  pause()\n"                            // 2
+				+ "  error('in gsub')\n"                   // 3
+				+ "end\n"                                  // 4
+				+ "local s = string.gsub('a', 'a', f)\n"); // 5
 
-    assertThat(places(error)).containsExactly("null:-1", CHUNK + ":5");
-    assertThat(SuspendedCallers.of(error).get(0).getMethodName()).isEqualTo("resume");
-  }
+		assertThat(places(error)).containsExactly("null:-1", CHUNK + ":5");
+		assertThat(SuspendedCallers.of(error).get(0).getMethodName()).isEqualTo("resume");
+	}
 
-  @Test
-  public void test_an_error_that_pcall_catches_ends_there() throws Exception {
-    LuaFunction main = load(""
-        + "local function inner() pause(); error('caught') end\n"
-        + "local ok, msg = pcall(inner)\n"
-        + "return ok, msg\n", CompilerSettings.defaultSettings());
-    DirectCallExecutor executor = DirectCallExecutor.newExecutor();
-    Object[] result;
-    try {
-      executor.call(state, main);
-      throw new AssertionError("no pause");
-    } catch (CallPausedException ex) {
-      result = executor.resume(ex.getContinuation());
-    }
+	@Test
+	public void test_an_error_that_pcall_catches_ends_there() throws Exception {
+		LuaFunction main = load(""
+				+ "local function inner() pause(); error('caught') end\n"
+				+ "local ok, msg = pcall(inner)\n"
+				+ "return ok, msg\n", CompilerSettings.defaultSettings());
+		DirectCallExecutor executor = DirectCallExecutor.newExecutor();
+		Object[] result;
+		try {
+			executor.call(state, main);
+			throw new AssertionError("no pause");
+		}
+		catch (CallPausedException ex) {
+			result = executor.resume(ex.getContinuation());
+		}
 
-    assertThat(result[0]).isEqualTo(false);
-    assertThat(result[1].toString()).isEqualTo(CHUNK + ":1: caught");
-  }
+		assertThat(result[0]).isEqualTo(false);
+		assertThat(result[1].toString()).isEqualTo(CHUNK + ":1: caught");
+	}
 
-  @Test
-  public void test_an_error_after_a_yield_has_the_callers_of_the_coroutine() throws Exception {
-    Throwable error = errorOf(""
-        + "local co = coroutine.wrap(function()\n"  // 1
-        + "  coroutine.yield()\n"                   // 2
-        + "  error('in co')\n"                      // 3
-        + "end)\n"                                  // 4
-        + "co()\n"                                  // 5
-        + "co()\n");                                // 6
+	@Test
+	public void test_an_error_after_a_yield_has_the_callers_of_the_coroutine() throws Exception {
+		Throwable error = errorOf(""
+				+ "local co = coroutine.wrap(function()\n"  // 1
+				+ "  coroutine.yield()\n"                   // 2
+				+ "  error('in co')\n"                      // 3
+				+ "end)\n"                                  // 4
+				+ "co()\n"                                  // 5
+				+ "co()\n");                                // 6
 
-    assertThat(pauses).isEqualTo(0);
-    assertThat(places(error)).containsExactly("null:-1", CHUNK + ":6");
-  }
+		assertThat(pauses).isEqualTo(0);
+		assertThat(places(error)).containsExactly("null:-1", CHUNK + ":6");
+	}
 
-  @Test
-  public void test_a_function_split_into_segments_has_its_lines() throws Exception {
-    StringBuilder program = new StringBuilder();
-    program.append("local function inner() pause(); error('late') end\n");  // line 1
-    program.append("local t = 0\n");                                       // line 2
-    for (int i = 3; i <= 40; i++) {
-      program.append("t = t + ").append(i).append("\n");
-    }
-    program.append("inner()\n");                                           // line 41
-    program.append("return t\n");
+	@Test
+	public void test_a_function_split_into_segments_has_its_lines() throws Exception {
+		StringBuilder program = new StringBuilder();
+		program.append("local function inner() pause(); error('late') end\n");  // line 1
+		program.append("local t = 0\n");                                       // line 2
+		for (int i = 3; i <= 40; i++) {
+			program.append("t = t + ").append(i).append("\n");
+		}
+		program.append("inner()\n");                                           // line 41
+		program.append("return t\n");
 
-    Throwable error = errorOf(program.toString(),
-        CompilerSettings.defaultSettings().withNodeSizeLimit(20));
+		Throwable error = errorOf(program.toString(),
+				CompilerSettings.defaultSettings().withNodeSizeLimit(20));
 
-    assertThat(places(error)).containsExactly(CHUNK + ":41");
-  }
+		assertThat(places(error)).containsExactly(CHUNK + ":41");
+	}
 
-  @Test
-  public void test_a_java_stack_trace_of_the_error_shows_them() throws Exception {
-    Throwable error = errorOf(NESTED);
-    StringWriter out = new StringWriter();
-    error.printStackTrace(new PrintWriter(out));
+	@Test
+	public void test_a_java_stack_trace_of_the_error_shows_them() throws Exception {
+		Throwable error = errorOf(NESTED);
+		StringWriter out = new StringWriter();
+		error.printStackTrace(new PrintWriter(out));
 
-    assertThat(out.toString())
-        .contains("Suppressed: " + SuspendedCallers.class.getName())
-        .contains(".run(" + CHUNK + ":6)")
-        .contains(".run(" + CHUNK + ":8)");
-  }
+		assertThat(out.toString())
+				.contains("Suppressed: " + SuspendedCallers.class.getName())
+				.contains(".run(" + CHUNK + ":6)")
+				.contains(".run(" + CHUNK + ":8)");
+	}
 
 }

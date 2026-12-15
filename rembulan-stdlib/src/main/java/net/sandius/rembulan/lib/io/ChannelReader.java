@@ -29,46 +29,46 @@ import net.sandius.rembulan.runtime.WorkMeter;
  */
 class ChannelReader {
 
-  private final ByteBuffer byteBuffer = ByteBuffer.wrap(new byte[1024]);
-  private final NumberTokenizer numberTokenizer = new NumberTokenizer(byteBuffer);
-  private final LineTokenizer lineTokenizer = new LineTokenizer(byteBuffer);
-  private final LineTokenizer lineWithEoLTokenizer = new LineTokenizer(byteBuffer, true);
-  private final RestOfFileTokenizer restOfFileTokenizer = new RestOfFileTokenizer(byteBuffer);
-  private final ChunkTokenizer chunkTokenizer = new ChunkTokenizer(byteBuffer);
+	private final ByteBuffer byteBuffer = ByteBuffer.wrap(new byte[1024]);
+	private final NumberTokenizer numberTokenizer = new NumberTokenizer(byteBuffer);
+	private final LineTokenizer lineTokenizer = new LineTokenizer(byteBuffer);
+	private final LineTokenizer lineWithEoLTokenizer = new LineTokenizer(byteBuffer, true);
+	private final RestOfFileTokenizer restOfFileTokenizer = new RestOfFileTokenizer(byteBuffer);
+	private final ChunkTokenizer chunkTokenizer = new ChunkTokenizer(byteBuffer);
 
-  private final SeekableByteChannel channel;
+	private final SeekableByteChannel channel;
 
-  ChannelReader(SeekableByteChannel channel) {
-    this.channel = Objects.requireNonNull(channel);
-  }
+	ChannelReader(SeekableByteChannel channel) {
+		this.channel = Objects.requireNonNull(channel);
+	}
 
-  /**
-   * Sets the meter that charges the bytes the following reads take, so that the scheduler can
-   * stop a read that takes too long; {@code null} for none.
-   */
-  void setMeter(WorkMeter meter) {
-    numberTokenizer.setMeter(meter);
-    lineTokenizer.setMeter(meter);
-    lineWithEoLTokenizer.setMeter(meter);
-    restOfFileTokenizer.setMeter(meter);
-    chunkTokenizer.setMeter(meter);
-  }
+	/**
+	 * Sets the meter that charges the bytes the following reads take, so that the scheduler can
+	 * stop a read that takes too long; {@code null} for none.
+	 */
+	void setMeter(WorkMeter meter) {
+		numberTokenizer.setMeter(meter);
+		lineTokenizer.setMeter(meter);
+		lineWithEoLTokenizer.setMeter(meter);
+		restOfFileTokenizer.setMeter(meter);
+		chunkTokenizer.setMeter(meter);
+	}
 
-  ByteString readLine(boolean returnEol) throws IOException {
-    return returnEol ? lineWithEoLTokenizer.nextToken(channel) : lineTokenizer.nextToken(channel);
-  }
+	ByteString readLine(boolean returnEol) throws IOException {
+		return returnEol ? lineWithEoLTokenizer.nextToken(channel) : lineTokenizer.nextToken(channel);
+	}
 
-  Number readNumber() throws IOException {
-    return numberTokenizer.nextToken(channel);
-  }
+	Number readNumber() throws IOException {
+		return numberTokenizer.nextToken(channel);
+	}
 
-  ByteString readRestOfFile() throws IOException {
-    return restOfFileTokenizer.nextToken(channel);
-  }
+	ByteString readRestOfFile() throws IOException {
+		return restOfFileTokenizer.nextToken(channel);
+	}
 
-  ByteString readChunk(long len) throws IOException {
-    chunkTokenizer.setLength(len);
-    return chunkTokenizer.nextToken(channel);
-  }
+	ByteString readChunk(long len) throws IOException {
+		chunkTokenizer.setLength(len);
+		return chunkTokenizer.nextToken(channel);
+	}
 
 }

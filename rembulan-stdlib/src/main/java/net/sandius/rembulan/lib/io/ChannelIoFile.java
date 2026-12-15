@@ -44,129 +44,129 @@ import net.sandius.rembulan.lib.IoFile;
  */
 public class ChannelIoFile extends IoFile {
 
-  private final SeekableByteChannel channel;
-  private final ChannelReader reader;
-  private final OutputStream out;
-  private final boolean readable;
-  private final boolean writable;
-  private final boolean appendWrites;
+	private final SeekableByteChannel channel;
+	private final ChannelReader reader;
+	private final OutputStream out;
+	private final boolean readable;
+	private final boolean writable;
+	private final boolean appendWrites;
 
-  /** A file opened with {@code "r"}. */
-  public static ChannelIoFile readOnly(SeekableByteChannel channel, Table metatable,
-      Object userValue) {
-    return new ChannelIoFile(channel, true, false, false, metatable, userValue);
-  }
+	/** A file opened with {@code "r"}. */
+	public static ChannelIoFile readOnly(SeekableByteChannel channel, Table metatable,
+			Object userValue) {
+		return new ChannelIoFile(channel, true, false, false, metatable, userValue);
+	}
 
-  /** A file opened with {@code "w"} or {@code "a"} (for which the channel appends). */
-  public static ChannelIoFile writeOnly(SeekableByteChannel channel, Table metatable,
-      Object userValue) {
-    return new ChannelIoFile(channel, false, true, false, metatable, userValue);
-  }
+	/** A file opened with {@code "w"} or {@code "a"} (for which the channel appends). */
+	public static ChannelIoFile writeOnly(SeekableByteChannel channel, Table metatable,
+			Object userValue) {
+		return new ChannelIoFile(channel, false, true, false, metatable, userValue);
+	}
 
-  /** A file opened with {@code "r+"}, {@code "w+"} or {@code "a+"} (with {@code appendWrites}). */
-  public static ChannelIoFile readWrite(SeekableByteChannel channel, boolean appendWrites,
-      Table metatable, Object userValue) {
-    return new ChannelIoFile(channel, true, true, appendWrites, metatable, userValue);
-  }
+	/** A file opened with {@code "r+"}, {@code "w+"} or {@code "a+"} (with {@code appendWrites}). */
+	public static ChannelIoFile readWrite(SeekableByteChannel channel, boolean appendWrites,
+			Table metatable, Object userValue) {
+		return new ChannelIoFile(channel, true, true, appendWrites, metatable, userValue);
+	}
 
-  private ChannelIoFile(SeekableByteChannel channel, boolean readable, boolean writable,
-      boolean appendWrites, Table metatable, Object userValue) {
-    super(metatable, userValue);
-    this.channel = Objects.requireNonNull(channel);
-    this.reader = new ChannelReader(channel);
-    this.out = Channels.newOutputStream(channel);
-    this.readable = readable;
-    this.writable = writable;
-    this.appendWrites = appendWrites;
-  }
+	private ChannelIoFile(SeekableByteChannel channel, boolean readable, boolean writable,
+			boolean appendWrites, Table metatable, Object userValue) {
+		super(metatable, userValue);
+		this.channel = Objects.requireNonNull(channel);
+		this.reader = new ChannelReader(channel);
+		this.out = Channels.newOutputStream(channel);
+		this.readable = readable;
+		this.writable = writable;
+		this.appendWrites = appendWrites;
+	}
 
-  private void checkReadable() throws IOException {
-    checkClosed();
-    if (!readable) {
-      throw new UnsupportedOperationException("Bad file descriptor");
-    }
-  }
+	private void checkReadable() throws IOException {
+		checkClosed();
+		if (!readable) {
+			throw new UnsupportedOperationException("Bad file descriptor");
+		}
+	}
 
-  private void checkWritable() throws IOException {
-    checkClosed();
-    if (!writable) {
-      throw new UnsupportedOperationException("Bad file descriptor");
-    }
-  }
+	private void checkWritable() throws IOException {
+		checkClosed();
+		if (!writable) {
+			throw new UnsupportedOperationException("Bad file descriptor");
+		}
+	}
 
-  @Override
-  public boolean isClosed() {
-    return !channel.isOpen();
-  }
+	@Override
+	public boolean isClosed() {
+		return !channel.isOpen();
+	}
 
-  @Override
-  public void close() throws IOException {
-    channel.close();
-  }
+	@Override
+	public void close() throws IOException {
+		channel.close();
+	}
 
-  @Override
-  public void flush() throws IOException {
-    checkClosed();
-    out.flush();
-  }
+	@Override
+	public void flush() throws IOException {
+		checkClosed();
+		out.flush();
+	}
 
-  @Override
-  public void write(ByteString s) throws IOException {
-    checkWritable();
-    if (appendWrites) {
-      channel.position(channel.size());
-    }
-    s.writeTo(out);
-  }
+	@Override
+	public void write(ByteString s) throws IOException {
+		checkWritable();
+		if (appendWrites) {
+			channel.position(channel.size());
+		}
+		s.writeTo(out);
+	}
 
-  @Override
-  public long seek(Whence whence, long offset) throws IOException {
-    checkClosed();
-    long current = channel.position();
-    switch (whence) {
-      case BEGINNING:
-        channel.position(offset);
-        break;
-      case END:
-        long size = channel.size();
-        channel.position(size + offset);
-        break;
-      case CURRENT_POSITION:
-        channel.position(current + offset);
-        break;
-      default:
-        throw new IllegalArgumentException("Illegal whence: " + whence);
-    }
-    return channel.position();
-  }
+	@Override
+	public long seek(Whence whence, long offset) throws IOException {
+		checkClosed();
+		long current = channel.position();
+		switch (whence) {
+			case BEGINNING:
+				channel.position(offset);
+				break;
+			case END:
+				long size = channel.size();
+				channel.position(size + offset);
+				break;
+			case CURRENT_POSITION:
+				channel.position(current + offset);
+				break;
+			default:
+				throw new IllegalArgumentException("Illegal whence: " + whence);
+		}
+		return channel.position();
+	}
 
-  @Override
-  public ByteString readLine(boolean returnEol) throws IOException {
-    checkReadable();
-    return reader.readLine(returnEol);
-  }
+	@Override
+	public ByteString readLine(boolean returnEol) throws IOException {
+		checkReadable();
+		return reader.readLine(returnEol);
+	}
 
-  @Override
-  public Number readNumber() throws IOException {
-    checkReadable();
-    return reader.readNumber();
-  }
+	@Override
+	public Number readNumber() throws IOException {
+		checkReadable();
+		return reader.readNumber();
+	}
 
-  @Override
-  public ByteString readRestOfFile() throws IOException {
-    checkReadable();
-    return reader.readRestOfFile();
-  }
+	@Override
+	public ByteString readRestOfFile() throws IOException {
+		checkReadable();
+		return reader.readRestOfFile();
+	}
 
-  @Override
-  protected void setReadMeter(WorkMeter meter) {
-    reader.setMeter(meter);
-  }
+	@Override
+	protected void setReadMeter(WorkMeter meter) {
+		reader.setMeter(meter);
+	}
 
-  @Override
-  public ByteString readChunk(long len) throws IOException {
-    checkReadable();
-    return reader.readChunk(len);
-  }
+	@Override
+	public ByteString readChunk(long len) throws IOException {
+		checkReadable();
+		return reader.readChunk(len);
+	}
 
 }

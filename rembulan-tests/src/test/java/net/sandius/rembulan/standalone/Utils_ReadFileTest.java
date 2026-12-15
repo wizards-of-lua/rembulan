@@ -32,25 +32,26 @@ import net.sandius.rembulan.ByteString;
  */
 public class Utils_ReadFileTest {
 
-  @Test
-  public void test_a_file_is_read_as_its_bytes() throws Exception {
-    Path file = Files.createTempFile("rembulan-bytes", ".lua");
-    try {
-      byte[] bytes = "return \"汉字?\"".getBytes(StandardCharsets.UTF_8);
-      bytes[bytes.length - 2] = (byte) 0xff;  // not UTF-8
-      Files.write(file, bytes);
-      assertThat(Utils.readFile(file.toString())).isEqualTo(ByteString.copyOf(bytes));
-    } finally {
-      Files.delete(file);
-    }
-  }
+	@Test
+	public void test_a_file_is_read_as_its_bytes() throws Exception {
+		Path file = Files.createTempFile("rembulan-bytes", ".lua");
+		try {
+			byte[] bytes = "return \"汉字?\"".getBytes(StandardCharsets.UTF_8);
+			bytes[bytes.length - 2] = (byte) 0xff;  // not UTF-8
+			Files.write(file, bytes);
+			assertThat(Utils.readFile(file.toString())).isEqualTo(ByteString.copyOf(bytes));
+		}
+		finally {
+			Files.delete(file);
+		}
+	}
 
-  @Test
-  public void test_a_shebang_line_is_skipped_but_not_its_newline() throws Exception {
-    assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("#!/usr/bin/lua\nreturn '\u00ff'")))
-        .isEqualTo(ByteString.fromRaw("\nreturn '\u00ff'"));
-    assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("return 1")))
-        .isEqualTo(ByteString.fromRaw("return 1"));
-  }
+	@Test
+	public void test_a_shebang_line_is_skipped_but_not_its_newline() throws Exception {
+		assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("#!/usr/bin/lua\nreturn '\u00ff'")))
+				.isEqualTo(ByteString.fromRaw("\nreturn '\u00ff'"));
+		assertThat(Utils.skipLeadingShebang(ByteString.fromRaw("return 1")))
+				.isEqualTo(ByteString.fromRaw("return 1"));
+	}
 
 }

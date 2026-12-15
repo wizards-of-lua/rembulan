@@ -42,84 +42,84 @@ import java.util.Arrays;
  */
 class InputStreamChannel implements SeekableByteChannel {
 
-  private final ReadableByteChannel in;
-  private byte[] buffer = new byte[64];
-  /** The stream position of {@code buffer[0]}. */
-  private long bufferStart;
-  private int bufferLength;
-  private long position;
-  private boolean open = true;
+	private final ReadableByteChannel in;
+	private byte[] buffer = new byte[64];
+	/** The stream position of {@code buffer[0]}. */
+	private long bufferStart;
+	private int bufferLength;
+	private long position;
+	private boolean open = true;
 
-  InputStreamChannel(InputStream in) {
-    this.in = Channels.newChannel(in);
-  }
+	InputStreamChannel(InputStream in) {
+		this.in = Channels.newChannel(in);
+	}
 
-  @Override
-  public int read(ByteBuffer dst) throws IOException {
-    if (dst.remaining() == 0) {
-      return 0;
-    }
-    if (position == bufferStart + bufferLength) {
-      // everything buffered was read, so take more from the stream
-      if (buffer.length - bufferLength < dst.remaining()) {
-        buffer = Arrays.copyOf(buffer, Math.max(buffer.length * 2, bufferLength + dst.remaining()));
-      }
-      int n = in.read(ByteBuffer.wrap(buffer, bufferLength, dst.remaining()));
-      if (n <= 0) {
-        return n;
-      }
-      bufferLength += n;
-    }
-    int offset = (int) (position - bufferStart);
-    int n = Math.min(dst.remaining(), bufferLength - offset);
-    dst.put(buffer, offset, n);
-    position += n;
-    return n;
-  }
+	@Override
+	public int read(ByteBuffer dst) throws IOException {
+		if (dst.remaining() == 0) {
+			return 0;
+		}
+		if (position == bufferStart + bufferLength) {
+			// everything buffered was read, so take more from the stream
+			if (buffer.length - bufferLength < dst.remaining()) {
+				buffer = Arrays.copyOf(buffer, Math.max(buffer.length * 2, bufferLength + dst.remaining()));
+			}
+			int n = in.read(ByteBuffer.wrap(buffer, bufferLength, dst.remaining()));
+			if (n <= 0) {
+				return n;
+			}
+			bufferLength += n;
+		}
+		int offset = (int) (position - bufferStart);
+		int n = Math.min(dst.remaining(), bufferLength - offset);
+		dst.put(buffer, offset, n);
+		position += n;
+		return n;
+	}
 
-  @Override
-  public long position() {
-    return position;
-  }
+	@Override
+	public long position() {
+		return position;
+	}
 
-  @Override
-  public SeekableByteChannel position(long newPosition) throws IOException {
-    if (newPosition < bufferStart || newPosition > bufferStart + bufferLength) {
-      throw new IOException("Illegal seek");
-    }
-    // nothing before the new position can be read again
-    int dropped = (int) (newPosition - bufferStart);
-    System.arraycopy(buffer, dropped, buffer, 0, bufferLength - dropped);
-    bufferLength -= dropped;
-    bufferStart = newPosition;
-    position = newPosition;
-    return this;
-  }
+	@Override
+	public SeekableByteChannel position(long newPosition) throws IOException {
+		if (newPosition < bufferStart || newPosition > bufferStart + bufferLength) {
+			throw new IOException("Illegal seek");
+		}
+		// nothing before the new position can be read again
+		int dropped = (int) (newPosition - bufferStart);
+		System.arraycopy(buffer, dropped, buffer, 0, bufferLength - dropped);
+		bufferLength -= dropped;
+		bufferStart = newPosition;
+		position = newPosition;
+		return this;
+	}
 
-  @Override
-  public long size() throws IOException {
-    throw new IOException("Illegal seek");
-  }
+	@Override
+	public long size() throws IOException {
+		throw new IOException("Illegal seek");
+	}
 
-  @Override
-  public int write(ByteBuffer src) {
-    throw new NonWritableChannelException();
-  }
+	@Override
+	public int write(ByteBuffer src) {
+		throw new NonWritableChannelException();
+	}
 
-  @Override
-  public SeekableByteChannel truncate(long size) {
-    throw new NonWritableChannelException();
-  }
+	@Override
+	public SeekableByteChannel truncate(long size) {
+		throw new NonWritableChannelException();
+	}
 
-  @Override
-  public boolean isOpen() {
-    return open;
-  }
+	@Override
+	public boolean isOpen() {
+		return open;
+	}
 
-  @Override
-  public void close() throws IOException {
-    open = false;
-    in.close();
-  }
+	@Override
+	public void close() throws IOException {
+		open = false;
+		in.close();
+	}
 
 }

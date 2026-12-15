@@ -42,134 +42,134 @@ import net.sandius.rembulan.testenv.TestBase;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class IoLib_StdoutTest extends TestBase {
 
-  private final ByteArrayOutputStream stdout = new ByteArrayOutputStream();
-  private final ByteArrayOutputStream stderr = new ByteArrayOutputStream();
-  private StateContext state;
-  private Table env;
+	private final ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+	private final ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+	private StateContext state;
+	private Table env;
 
-  private void install() {
-    RuntimeEnvironment runtimeEnvironment = RuntimeEnvironments.system(System.in,
-        new BufferedOutputStream(stdout), new BufferedOutputStream(stderr));
-    state = StateContexts.newDefaultInstance();
-    env = StandardLibrary.in(runtimeEnvironment).installInto(state);
-    IoLib.installInto(state, env, runtimeEnvironment);
-  }
+	private void install() {
+		RuntimeEnvironment runtimeEnvironment = RuntimeEnvironments.system(System.in,
+				new BufferedOutputStream(stdout), new BufferedOutputStream(stderr));
+		state = StateContexts.newDefaultInstance();
+		env = StandardLibrary.in(runtimeEnvironment).installInto(state);
+		IoLib.installInto(state, env, runtimeEnvironment);
+	}
 
-  private Object[] exec(String program) throws Exception {
-    LuaFunction main = CompilerChunkLoader.of("StdoutTest")
-        .loadTextChunk(new Variable(env), "StdoutTest", program);
-    return DirectCallExecutor.newExecutor().call(state, main);
-  }
+	private Object[] exec(String program) throws Exception {
+		LuaFunction main = CompilerChunkLoader.of("StdoutTest")
+				.loadTextChunk(new Variable(env), "StdoutTest", program);
+		return DirectCallExecutor.newExecutor().call(state, main);
+	}
 
-  private static String text(ByteArrayOutputStream stream) {
-    return new String(stream.toByteArray(), StandardCharsets.UTF_8);
-  }
+	private static String text(ByteArrayOutputStream stream) {
+		return new String(stream.toByteArray(), StandardCharsets.UTF_8);
+	}
 
-  @Test
-  public void test_file_flush__writes_out_what_standard_output_buffers() throws Exception {
-    // Given:
-    install();
-    exec("io.stdout:write('hello')");
-    assertThat(text(stdout)).isEmpty();
+	@Test
+	public void test_file_flush__writes_out_what_standard_output_buffers() throws Exception {
+		// Given:
+		install();
+		exec("io.stdout:write('hello')");
+		assertThat(text(stdout)).isEmpty();
 
-    // When:
-    Object[] actual = exec("return io.stdout:flush()");
+		// When:
+		Object[] actual = exec("return io.stdout:flush()");
 
-    // Then:
-    assertThat(actual).isEqualTo(new Object[] {true});
-    assertThat(text(stdout)).isEqualTo("hello");
-  }
+		// Then:
+		assertThat(actual).isEqualTo(new Object[] { true });
+		assertThat(text(stdout)).isEqualTo("hello");
+	}
 
-  @Test
-  public void test_io_flush__flushes_the_default_output() throws Exception {
-    // Given:
-    install();
+	@Test
+	public void test_io_flush__flushes_the_default_output() throws Exception {
+		// Given:
+		install();
 
-    // When:
-    exec("io.write('a', 1, '\\n', 2.5) io.flush()");
+		// When:
+		exec("io.write('a', 1, '\\n', 2.5) io.flush()");
 
-    // Then:
-    assertThat(text(stdout)).isEqualTo("a1\n2.5");
-  }
+		// Then:
+		assertThat(text(stdout)).isEqualTo("a1\n2.5");
+	}
 
-  @Test
-  public void test_file_flush__writes_out_what_standard_error_buffers() throws Exception {
-    // Given:
-    install();
-    exec("io.stderr:setvbuf('full') io.stderr:write('error')");
-    assertThat(text(stderr)).isEmpty();
+	@Test
+	public void test_file_flush__writes_out_what_standard_error_buffers() throws Exception {
+		// Given:
+		install();
+		exec("io.stderr:setvbuf('full') io.stderr:write('error')");
+		assertThat(text(stderr)).isEmpty();
 
-    // When:
-    exec("io.stderr:flush()");
+		// When:
+		exec("io.stderr:flush()");
 
-    // Then:
-    assertThat(text(stderr)).isEqualTo("error");
-    assertThat(text(stdout)).isEmpty();
-  }
+		// Then:
+		assertThat(text(stderr)).isEqualTo("error");
+		assertThat(text(stdout)).isEmpty();
+	}
 
-  @Test
-  public void test_standard_error__unbuffered_at_first() throws Exception {
-    // Given:
-    install();
+	@Test
+	public void test_standard_error__unbuffered_at_first() throws Exception {
+		// Given:
+		install();
 
-    // When:
-    exec("io.stderr:write('A', 1)");
+		// When:
+		exec("io.stderr:write('A', 1)");
 
-    // Then:
-    assertThat(text(stderr)).isEqualTo("A1");
-  }
+		// Then:
+		assertThat(text(stderr)).isEqualTo("A1");
+	}
 
-  @Test
-  public void test_setvbuf_no__writes_out_each_write() throws Exception {
-    // Given:
-    install();
+	@Test
+	public void test_setvbuf_no__writes_out_each_write() throws Exception {
+		// Given:
+		install();
 
-    // When:
-    Object[] actual = exec("return io.stdout:setvbuf('no'), io.write('A\\n', 'B')");
+		// When:
+		Object[] actual = exec("return io.stdout:setvbuf('no'), io.write('A\\n', 'B')");
 
-    // Then:
-    assertThat(actual[0]).isEqualTo(true);
-    assertThat(text(stdout)).isEqualTo("A\nB");
-  }
+		// Then:
+		assertThat(actual[0]).isEqualTo(true);
+		assertThat(text(stdout)).isEqualTo("A\nB");
+	}
 
-  @Test
-  public void test_setvbuf_no__writes_out_what_is_buffered() throws Exception {
-    // Given:
-    install();
-    exec("io.write('A')");
-    assertThat(text(stdout)).isEmpty();
+	@Test
+	public void test_setvbuf_no__writes_out_what_is_buffered() throws Exception {
+		// Given:
+		install();
+		exec("io.write('A')");
+		assertThat(text(stdout)).isEmpty();
 
-    // When:
-    exec("io.stdout:setvbuf('no')");
+		// When:
+		exec("io.stdout:setvbuf('no')");
 
-    // Then:
-    assertThat(text(stdout)).isEqualTo("A");
-  }
+		// Then:
+		assertThat(text(stdout)).isEqualTo("A");
+	}
 
-  @Test
-  public void test_setvbuf_line__writes_out_at_a_newline() throws Exception {
-    // Given:
-    install();
-    exec("io.stdout:setvbuf('line') io.write('A')");
-    assertThat(text(stdout)).isEmpty();
+	@Test
+	public void test_setvbuf_line__writes_out_at_a_newline() throws Exception {
+		// Given:
+		install();
+		exec("io.stdout:setvbuf('line') io.write('A')");
+		assertThat(text(stdout)).isEmpty();
 
-    // When:
-    exec("io.write('B\\n')");
+		// When:
+		exec("io.write('B\\n')");
 
-    // Then:
-    assertThat(text(stdout)).isEqualTo("AB\n");
-  }
+		// Then:
+		assertThat(text(stdout)).isEqualTo("AB\n");
+	}
 
-  @Test
-  public void test_setvbuf_full__the_stream_buffers_again() throws Exception {
-    // Given:
-    install();
+	@Test
+	public void test_setvbuf_full__the_stream_buffers_again() throws Exception {
+		// Given:
+		install();
 
-    // When:
-    exec("io.stdout:setvbuf('no') io.stdout:setvbuf('full') io.write('A\\n')");
+		// When:
+		exec("io.stdout:setvbuf('no') io.stdout:setvbuf('full') io.write('A\\n')");
 
-    // Then:
-    assertThat(text(stdout)).isEmpty();
-  }
+		// Then:
+		assertThat(text(stdout)).isEmpty();
+	}
 
 }

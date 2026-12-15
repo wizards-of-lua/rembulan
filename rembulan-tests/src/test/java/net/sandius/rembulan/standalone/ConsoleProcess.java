@@ -37,62 +37,64 @@ import java.util.concurrent.TimeUnit;
  */
 final class ConsoleProcess {
 
-  final int status;
-  final String out;
-  final String err;
+	final int status;
+	final String out;
+	final String err;
 
-  private ConsoleProcess(int status, String out, String err) {
-    this.status = status;
-    this.out = out;
-    this.err = err;
-  }
+	private ConsoleProcess(int status, String out, String err) {
+		this.status = status;
+		this.out = out;
+		this.err = err;
+	}
 
-  /** Runs the console on a file that holds {@code script}. */
-  static ConsoleProcess runScript(String script) throws Exception {
-    Path file = Files.createTempFile("rembulan-console", ".lua");
-    try {
-      Files.write(file, script.getBytes(StandardCharsets.UTF_8));
-      return run(file.toString());
-    } finally {
-      Files.delete(file);
-    }
-  }
+	/** Runs the console on a file that holds {@code script}. */
+	static ConsoleProcess runScript(String script) throws Exception {
+		Path file = Files.createTempFile("rembulan-console", ".lua");
+		try {
+			Files.write(file, script.getBytes(StandardCharsets.UTF_8));
+			return run(file.toString());
+		}
+		finally {
+			Files.delete(file);
+		}
+	}
 
-  /** Runs the console with the command line arguments {@code args}, with an empty input. */
-  static ConsoleProcess run(String... args) throws Exception {
-    String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
-    List<String> command = new ArrayList<>(Arrays.asList(java, "-cp",
-        System.getProperty("java.class.path"), RembulanConsole.class.getName()));
-    command.addAll(Arrays.asList(args));
-    Process process = new ProcessBuilder(command)
-        .redirectInput(new File(isWindows() ? "NUL" : "/dev/null"))
-        .start();
-    ByteArrayOutputStream err = new ByteArrayOutputStream();
-    Thread errReader = new Thread(() -> copy(process.getErrorStream(), err));
-    errReader.start();
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    copy(process.getInputStream(), out);
-    errReader.join();
-    assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
-    return new ConsoleProcess(process.exitValue(),
-        new String(out.toByteArray(), StandardCharsets.UTF_8),
-        new String(err.toByteArray(), StandardCharsets.UTF_8));
-  }
+	/** Runs the console with the command line arguments {@code args}, with an empty input. */
+	static ConsoleProcess run(String... args) throws Exception {
+		String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
+		List<String> command = new ArrayList<>(Arrays.asList(java, "-cp",
+				System.getProperty("java.class.path"), RembulanConsole.class.getName()));
+		command.addAll(Arrays.asList(args));
+		Process process = new ProcessBuilder(command)
+				.redirectInput(new File(isWindows() ? "NUL" : "/dev/null"))
+				.start();
+		ByteArrayOutputStream err = new ByteArrayOutputStream();
+		Thread errReader = new Thread(() -> copy(process.getErrorStream(), err));
+		errReader.start();
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		copy(process.getInputStream(), out);
+		errReader.join();
+		assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
+		return new ConsoleProcess(process.exitValue(),
+				new String(out.toByteArray(), StandardCharsets.UTF_8),
+				new String(err.toByteArray(), StandardCharsets.UTF_8));
+	}
 
-  private static void copy(InputStream from, ByteArrayOutputStream to) {
-    byte[] buffer = new byte[8192];
-    try {
-      int n;
-      while ((n = from.read(buffer)) != -1) {
-        to.write(buffer, 0, n);
-      }
-    } catch (IOException ex) {
-      throw new RuntimeException(ex);
-    }
-  }
+	private static void copy(InputStream from, ByteArrayOutputStream to) {
+		byte[] buffer = new byte[8192];
+		try {
+			int n;
+			while ((n = from.read(buffer)) != -1) {
+				to.write(buffer, 0, n);
+			}
+		}
+		catch (IOException ex) {
+			throw new RuntimeException(ex);
+		}
+	}
 
-  private static boolean isWindows() {
-    return System.getProperty("os.name").startsWith("Windows");
-  }
+	private static boolean isWindows() {
+		return System.getProperty("os.name").startsWith("Windows");
+	}
 
 }

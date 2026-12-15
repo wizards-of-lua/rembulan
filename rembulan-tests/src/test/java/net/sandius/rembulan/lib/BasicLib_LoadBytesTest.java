@@ -39,61 +39,61 @@ import net.sandius.rembulan.testenv.TestBase;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class BasicLib_LoadBytesTest extends TestBase {
 
-  /** Runs the program with a loader: {@code load}, {@code loadfile} and {@code dofile} need it. */
-  private Object[] runWithLoad(String program, Object... args) throws Exception {
-    StateContext state = StateContexts.newDefaultInstance();
-    ChunkLoader loader = CompilerChunkLoader.of("LoadBytesTest");
-    Table env = StandardLibrary.in(RuntimeEnvironments.system()).withLoader(loader)
-        .installInto(state);
-    LuaFunction main = loader.loadTextChunk(new Variable(env), "test", program);
-    return DirectCallExecutor.newExecutor().call(state, main, args);
-  }
+	/** Runs the program with a loader: {@code load}, {@code loadfile} and {@code dofile} need it. */
+	private Object[] runWithLoad(String program, Object... args) throws Exception {
+		StateContext state = StateContexts.newDefaultInstance();
+		ChunkLoader loader = CompilerChunkLoader.of("LoadBytesTest");
+		Table env = StandardLibrary.in(RuntimeEnvironments.system()).withLoader(loader)
+				.installInto(state);
+		LuaFunction main = loader.loadTextChunk(new Variable(env), "test", program);
+		return DirectCallExecutor.newExecutor().call(state, main, args);
+	}
 
-  @Test
-  public void test_load__a_literal_keeps_bytes_that_are_no_utf8() throws Exception {
-    Object[] actual = runWithLoad(
-        "local s = load('return \"' .. string.char(200, 255, 65) .. '\"')()\n"
-        + "return #s, s:byte(1, -1)");
-    assertThat(actual).containsExactly(3L, 200L, 255L, 65L);
-  }
+	@Test
+	public void test_load__a_literal_keeps_bytes_that_are_no_utf8() throws Exception {
+		Object[] actual = runWithLoad(
+				"local s = load('return \"' .. string.char(200, 255, 65) .. '\"')()\n"
+						+ "return #s, s:byte(1, -1)");
+		assertThat(actual).containsExactly(3L, 200L, 255L, 65L);
+	}
 
-  @Test
-  public void test_load__a_long_bracket_keeps_its_bytes() throws Exception {
-    Object[] actual = runWithLoad(
-        "local s = load('return [[' .. string.char(0, 128, 255) .. ']]')()\n"
-        + "return #s, s:byte(1, -1)");
-    assertThat(actual).containsExactly(3L, 0L, 128L, 255L);
-  }
+	@Test
+	public void test_load__a_long_bracket_keeps_its_bytes() throws Exception {
+		Object[] actual = runWithLoad(
+				"local s = load('return [[' .. string.char(0, 128, 255) .. ']]')()\n"
+						+ "return #s, s:byte(1, -1)");
+		assertThat(actual).containsExactly(3L, 0L, 128L, 255L);
+	}
 
-  @Test
-  public void test_load__utf8_stays_utf8() throws Exception {
-    Object[] actual = runWithLoad(
-        "local s = load('return \"' .. string.char(0xC3, 0xA4) .. '\"')()\n"
-        + "return #s, s:byte(1, -1)");
-    assertThat(actual).containsExactly(2L, 0xC3L, 0xA4L);
-  }
+	@Test
+	public void test_load__utf8_stays_utf8() throws Exception {
+		Object[] actual = runWithLoad(
+				"local s = load('return \"' .. string.char(0xC3, 0xA4) .. '\"')()\n"
+						+ "return #s, s:byte(1, -1)");
+		assertThat(actual).containsExactly(2L, 0xC3L, 0xA4L);
+	}
 
-  @Test
-  public void test_loadfile_and_dofile__keep_the_bytes() throws Exception {
-    Path path = createTempBinaryFile(
-        new byte[] {'r', 'e', 't', 'u', 'r', 'n', ' ', '\'', (byte) 0x80, (byte) 0xFE, '\''});
-    Object[] actual = runWithLoad("local a, b = loadfile(...)(), dofile(...)\n"
-        + "return b == a, #a, a:byte(1, -1)", path.toString());
-    assertThat(actual).containsExactly(true, 2L, 0x80L, 0xFEL);
-  }
+	@Test
+	public void test_loadfile_and_dofile__keep_the_bytes() throws Exception {
+		Path path = createTempBinaryFile(
+				new byte[] { 'r', 'e', 't', 'u', 'r', 'n', ' ', '\'', (byte) 0x80, (byte) 0xFE, '\'' });
+		Object[] actual = runWithLoad("local a, b = loadfile(...)(), dofile(...)\n"
+				+ "return b == a, #a, a:byte(1, -1)", path.toString());
+		assertThat(actual).containsExactly(true, 2L, 0x80L, 0xFEL);
+	}
 
-  @Test
-  public void test_a_java_string_chunk_is_its_utf8_bytes() throws Exception {
-    // the host's chunk text (here the test program) is a Java string: its UTF-8 bytes
-    Object[] actual = run("local s = 'ä€' return #s, s:byte(1, -1)");
-    assertThat(actual).containsExactly(5L, 0xC3L, 0xA4L, 0xE2L, 0x82L, 0xACL);
-  }
+	@Test
+	public void test_a_java_string_chunk_is_its_utf8_bytes() throws Exception {
+		// the host's chunk text (here the test program) is a Java string: its UTF-8 bytes
+		Object[] actual = run("local s = 'ä€' return #s, s:byte(1, -1)");
+		assertThat(actual).containsExactly(5L, 0xC3L, 0xA4L, 0xE2L, 0x82L, 0xACL);
+	}
 
-  @Test
-  public void test_a_syntax_error_quotes_the_text() throws Exception {
-    // the token in the message is text again, not one character per byte
-    Object[] actual = runWithLoad("return select(2, load('return \"ä\\\\300\"'))");
-    assertThat(String.valueOf(actual[0])).endsWith("near '\"ä\\300\"'");
-  }
+	@Test
+	public void test_a_syntax_error_quotes_the_text() throws Exception {
+		// the token in the message is text again, not one character per byte
+		Object[] actual = runWithLoad("return select(2, load('return \"ä\\\\300\"'))");
+		assertThat(String.valueOf(actual[0])).endsWith("near '\"ä\\300\"'");
+	}
 
 }

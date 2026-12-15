@@ -38,41 +38,41 @@ import net.sandius.rembulan.testenv.TestBase;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class OptionalNilArgumentTest extends TestBase {
 
-  /** Like {@link #run}, but with {@code load} (TestBase's library has no chunk loader). */
-  private Object[] runWithLoad(String program) throws Exception {
-    StateContext state = StateContexts.newDefaultInstance();
-    ChunkLoader loader = CompilerChunkLoader.of("OptionalNilArgumentTest");
-    Table env = StandardLibrary.in(RuntimeEnvironments.system()).withLoader(loader)
-        .installInto(state);
-    LuaFunction main = loader.loadTextChunk(new Variable(env), "test", program);
-    return DirectCallExecutor.newExecutor().call(state, main);
-  }
+	/** Like {@link #run}, but with {@code load} (TestBase's library has no chunk loader). */
+	private Object[] runWithLoad(String program) throws Exception {
+		StateContext state = StateContexts.newDefaultInstance();
+		ChunkLoader loader = CompilerChunkLoader.of("OptionalNilArgumentTest");
+		Table env = StandardLibrary.in(RuntimeEnvironments.system()).withLoader(loader)
+				.installInto(state);
+		LuaFunction main = loader.loadTextChunk(new Variable(env), "test", program);
+		return DirectCallExecutor.newExecutor().call(state, main);
+	}
 
-  @Test
-  public void test_string_find_with_nil_init_and_plain() throws Exception {
-    Object[] actual = run("return string.find('a.b', '.', nil, true)");
+	@Test
+	public void test_string_find_with_nil_init_and_plain() throws Exception {
+		Object[] actual = run("return string.find('a.b', '.', nil, true)");
 
-    assertThat(actual).isEqualTo(new Object[] {2L, 2L});
-  }
+		assertThat(actual).isEqualTo(new Object[] { 2L, 2L });
+	}
 
-  @Test
-  public void test_load_with_nil_name_and_mode_and_an_env() throws Exception {
-    String program = String.join("\n",
-        "local env = {}",
-        "local f = load('a = 3', nil, nil, env)",
-        "f()",
-        "return env.a, rawget(_G, 'a')");
+	@Test
+	public void test_load_with_nil_name_and_mode_and_an_env() throws Exception {
+		String program = String.join("\n",
+				"local env = {}",
+				"local f = load('a = 3', nil, nil, env)",
+				"f()",
+				"return env.a, rawget(_G, 'a')");
 
-    Object[] actual = runWithLoad(program);
+		Object[] actual = runWithLoad(program);
 
-    assertThat(actual).isEqualTo(new Object[] {3L, null});
-  }
+		assertThat(actual).isEqualTo(new Object[] { 3L, null });
+	}
 
-  @Test
-  public void test_string_byte_with_nil_start() throws Exception {
-    Object[] actual = run("return string.byte('abc', nil, 3)");
+	@Test
+	public void test_string_byte_with_nil_start() throws Exception {
+		Object[] actual = run("return string.byte('abc', nil, 3)");
 
-    assertThat(actual).isEqualTo(new Object[] {97L, 98L, 99L});
-  }
+		assertThat(actual).isEqualTo(new Object[] { 97L, 98L, 99L });
+	}
 
 }
