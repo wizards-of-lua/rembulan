@@ -1580,11 +1580,13 @@ public final class StringLib {
 			public final String string;
 			public final StringPattern pattern;
 			private final AtomicInteger index;
+			private final AtomicInteger lastMatch;
 
 			public IteratorFunction(String string, StringPattern pattern) {
 				this.string = Objects.requireNonNull(string);
 				this.pattern = Objects.requireNonNull(pattern);
 				this.index = new AtomicInteger(0);
+				this.lastMatch = new AtomicInteger(-1);
 			}
 
 			@Override
@@ -1594,16 +1596,15 @@ public final class StringLib {
 
 				if (idx >= 0) {
 					StringPattern.Match m = pattern.match(string, idx, context);
+					if (m != null && m.endIndex() == lastMatch.get()) {
+						// the empty string right after the last match is no match
+						m = pattern.match(string, idx + 1, context);
+					}
 
 					if (m != null) {
 						// found a match
-						int endIndex = m.endIndex();
-						if (endIndex == idx) {
-							// avoid looping on empty matches
-							endIndex += 1;
-						}
-
-						index.set(endIndex);
+						index.set(m.endIndex());
+						lastMatch.set(m.endIndex());
 
 						if (!m.captures().isEmpty()) {
 							context.getReturnBuffer().setToContentsOf(toLuaValues(m.captures()));
