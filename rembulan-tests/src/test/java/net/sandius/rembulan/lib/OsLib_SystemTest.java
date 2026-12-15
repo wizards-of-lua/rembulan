@@ -93,6 +93,19 @@ public class OsLib_SystemTest extends TestBase {
   }
 
   @Test
+  public void test_a_host_can_install_the_functions_one_by_one() throws Exception {
+    StateContext state = StateContexts.newDefaultInstance();
+    Table env = state.newTable();
+    env.rawset("pcall", BasicLib.pcall());
+    env.rawset("getenv", OsLib.getenv(RuntimeEnvironments.system()));
+    env.rawset("clock", OsLib.clock(null));
+    LuaFunction main = CompilerChunkLoader.of("OsLib_SystemTest")
+        .loadTextChunk(new Variable(env), "test", "return getenv('PATH') ~= nil, pcall(clock)");
+    assertThat(DirectCallExecutor.newExecutor().call(state, main))
+        .containsExactly(true, false, "no runtime environment");
+  }
+
+  @Test
   public void test_difftime_and_setlocale_need_no_runtime_environment() throws Exception {
     assertThat(runWithOs(null, "return os.difftime(5, 2), os.setlocale()")).containsExactly(3.0, "C");
   }
