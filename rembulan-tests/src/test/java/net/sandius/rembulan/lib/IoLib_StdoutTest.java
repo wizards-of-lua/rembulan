@@ -188,4 +188,23 @@ public class IoLib_StdoutTest extends TestBase {
 		assertThat(actual[0].toString()).isEqualTo("nil,Invalid argument,22,nil,Invalid argument,22,3");
 	}
 
+	@Test
+	public void test_close__a_standard_file_stays_open() throws Exception {
+		// Given:
+		install();
+
+		// When:
+		Object[] actual = exec("local function results(...) return select('#', ...) .. ':' .. tostring((...))\n"
+				+ "    .. ':' .. tostring((select(2, ...))) end\n"
+				+ "local result = { results(io.stdout:close()), results(io.stderr:close()),\n"
+				+ "    results(io.stdin:close()), results(io.close()) }\n"
+				+ "io.write('still open') io.flush()\n"
+				+ "return table.concat(result, ',')");
+
+		// Then: as Lua 5.3: nil and the message, without an error number
+		String refused = "2:nil:cannot close standard file";
+		assertThat(actual[0].toString()).isEqualTo(refused + "," + refused + "," + refused + "," + refused);
+		assertThat(text(stdout)).isEqualTo("still open");
+	}
+
 }

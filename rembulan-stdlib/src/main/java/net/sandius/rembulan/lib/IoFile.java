@@ -274,6 +274,11 @@ public abstract class IoFile extends DefaultUserdata {
 			catch (ClosedFileException ex) {
 				throw IoErrors.error(ex);
 			}
+			catch (UnsupportedOperationException ex) {
+				// a standard file, which stays open: as Lua's io_noclose, the message without a number
+				context.getReturnBuffer().setTo(null, ex.getMessage());
+				return;
+			}
 			catch (Exception ex) {
 				IoErrors.setFailure(context.getReturnBuffer(), ex, null);
 				return;
