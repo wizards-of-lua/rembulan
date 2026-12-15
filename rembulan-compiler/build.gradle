@@ -45,7 +45,7 @@ tasks.named('eclipseClasspath') {
 
 dependencies {
   javacc 'net.java.dev.javacc:javacc:6.1.2'
-  implementation project(':rembulan-runtime')
+  api project(':rembulan-runtime')
   implementation 'org.ow2.asm:asm:9.7.1'
   implementation 'org.ow2.asm:asm-analysis:9.7.1'
   implementation 'org.ow2.asm:asm-util:9.7.1'

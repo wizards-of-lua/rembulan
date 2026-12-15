@@ -9,9 +9,12 @@ allprojects {
   version = '0.6.0'
 }
 
-// The release goes to build/release/: a Maven repository of all modules in maven/ and
-// release.properties with the version (the contract with the release build service).
+// The release goes to build/release/: a Maven repository of the published modules in maven/
+// and release.properties with the version (the contract with the release build service).
 def releaseDir = layout.buildDirectory.dir('release')
+
+// The tests and the examples are not published, as in the original Maven build.
+def publishedModules = subprojects.findAll { !(it.name in ['rembulan-tests', 'rembulan-examples']) }
 
 subprojects {
   apply plugin: 'java-library'
@@ -56,12 +59,41 @@ subprojects {
     options.charSet    = 'UTF-8'
   }
 
+  if (!(project in publishedModules)) {
+    return
+  }
+
   publishing {
     publications {
       mavenJava(MavenPublication) {
         from(components.java)
         artifact(tasks.named('sourceJar'))
         artifact(tasks.named('javadocJar'))
+        pom {
+          // set by the module's build script, which runs after this one
+          name = provider { project.description }
+          description = provider { project.description }
+          url = 'https://github.com/wizards-of-lua/rembulan'
+          inceptionYear = '2016'
+          licenses {
+            license {
+              name = 'The Apache License, Version 2.0'
+              url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
+            }
+          }
+          developers {
+            developer {
+              name = 'Miroslav Janíček'
+            }
+            developer {
+              name = 'Michael Karneim'
+            }
+          }
+          scm {
+            connection = 'scm:git:https://github.com/wizards-of-lua/rembulan.git'
+            url = 'https://github.com/wizards-of-lua/rembulan'
+          }
+        }
       }
     }
     repositories {
@@ -95,7 +127,7 @@ tasks.register('release') {
   description = 'Builds and tests all modules and writes the release to build/release/.'
   dependsOn 'cleanRelease'
   dependsOn subprojects.collect { "${it.path}:build" }
-  dependsOn subprojects.collect { "${it.path}:publishMavenJavaPublicationToReleaseRepository" }
+  dependsOn publishedModules.collect { "${it.path}:publishMavenJavaPublicationToReleaseRepository" }
   def releaseVersion = version.toString()
   def propertiesFile = releaseDir.map { it.file('release.properties') }
   doLast {

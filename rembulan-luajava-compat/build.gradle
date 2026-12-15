@@ -11,7 +11,7 @@ java {
 }
 
 dependencies {
-  implementation project(':rembulan-runtime')
-  implementation project(':rembulan-stdlib')
+  api project(':rembulan-runtime')
+  api project(':rembulan-stdlib')
 }
 
