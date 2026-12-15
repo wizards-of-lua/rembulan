@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import net.sandius.rembulan.runtime.Dispatch;
+
 /**
  * The position ({@code "chunk:line: "}) that PUC-Lua puts in front of the message of an error
  * at level 1, found in the stack trace of the exception: the error of an operation in a Lua
@@ -31,7 +33,7 @@ package net.sandius.rembulan;
  */
 final class ErrorPosition {
 
-	private static final String DISPATCH = "net.sandius.rembulan.runtime.Dispatch";
+	private static final String DISPATCH = Dispatch.class.getName();
 
 	private ErrorPosition() {
 		// not to be instantiated

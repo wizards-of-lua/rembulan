@@ -897,25 +897,25 @@ public final class StringLib {
 			}
 		}
 
+		/** PUC-Lua's {@code SPECIALS}: a pattern without these characters is searched as plain text. */
+		private static final String SPECIALS = "^$*+?.([%-";
+
+		/** Whether {@code pattern} has none of the {@link #SPECIALS}, as PUC-Lua's {@code nospecials}. */
+		static boolean noSpecials(ByteString pattern) {
+			for (int i = 0; i < pattern.length(); i++) {
+				if (SPECIALS.indexOf((char) (pattern.byteAt(i) & 0xff)) >= 0) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		/**
 		 * The index of the first occurrence of {@code p} in {@code s} at or after {@code from},
 		 * or {@code -1}, as {@link String#indexOf(String, int)}. The meter counts the bytes
 		 * compared: at most the length of {@code p} at each position.
 		 */
-		/** PUC-Lua's {@code SPECIALS}: a pattern without these characters is searched as plain text. */
-	private static final String SPECIALS = "^$*+?.([%-";
-
-	/** Whether {@code pattern} has none of the {@link #SPECIALS}, as PUC-Lua's {@code nospecials}. */
-	static boolean noSpecials(ByteString pattern) {
-		for (int i = 0; i < pattern.length(); i++) {
-			if (SPECIALS.indexOf((char) (pattern.byteAt(i) & 0xff)) >= 0) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	static int indexOf(ByteString s, ByteString p, int from, WorkMeter meter) {
+		static int indexOf(ByteString s, ByteString p, int from, WorkMeter meter) {
 			// copied once: much faster than byteAt at every position
 			byte[] a = s.getBytes();
 			byte[] b = p.getBytes();

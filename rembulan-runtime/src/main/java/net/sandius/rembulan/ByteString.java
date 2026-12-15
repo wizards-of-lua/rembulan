@@ -95,7 +95,7 @@ public abstract class ByteString implements Comparable<ByteString> {
      * {@code byteStream's} {@link ByteArrayOutputStream#toByteArray()}  method.
      *
      * @param byteStream  must not be {@code null}
-     * @return  a byte string containing a copy of th bytes
+     * @return  a byte string containing a copy of the bytes
      *
      * @throws NullPointerException  if {@code byteStream} is {@code null}
      */

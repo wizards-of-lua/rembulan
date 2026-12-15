@@ -42,6 +42,10 @@ final class Errors {
 		return new LuaRuntimeException("'" + event + "' chain too long; possible loop");
 	}
 
+	static LuaRuntimeException stringTooLarge() {
+		return new LuaRuntimeException("resulting string too large");
+	}
+
 	static NoIntegerRepresentationException noIntegerRepresentation() {
 		return new NoIntegerRepresentationException();
 	}
