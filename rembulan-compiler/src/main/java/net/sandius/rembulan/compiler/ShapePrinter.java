@@ -24,7 +24,10 @@ import java.util.Map;
 
 import net.sandius.rembulan.parser.analysis.ResolvedVariable;
 import net.sandius.rembulan.parser.analysis.Variable;
+import net.sandius.rembulan.parser.ast.BodyStatement;
+import net.sandius.rembulan.parser.ast.Expr;
 import net.sandius.rembulan.parser.ast.FunctionDefExpr;
+import net.sandius.rembulan.parser.ast.ReturnStatement;
 import net.sandius.rembulan.parser.ast.SourceInfo;
 import net.sandius.rembulan.parser.ast.SyntaxElement;
 import net.sandius.rembulan.parser.ast.VarExpr;
@@ -62,14 +65,14 @@ final class ShapePrinter extends FormattingPrinterVisitor {
 		StringWriter sw = new StringWriter();
 		PrintWriter pw = new PrintWriter(sw);
 		ShapePrinter p = new ShapePrinter(pw, declarations);
-		if (node instanceof net.sandius.rembulan.parser.ast.Expr) {
-			((net.sandius.rembulan.parser.ast.Expr) node).accept(p);
+		if (node instanceof Expr) {
+			((Expr) node).accept(p);
 		}
-		else if (node instanceof net.sandius.rembulan.parser.ast.BodyStatement) {
-			((net.sandius.rembulan.parser.ast.BodyStatement) node).accept(p);
+		else if (node instanceof BodyStatement) {
+			((BodyStatement) node).accept(p);
 		}
-		else if (node instanceof net.sandius.rembulan.parser.ast.ReturnStatement) {
-			((net.sandius.rembulan.parser.ast.ReturnStatement) node).accept(p);
+		else if (node instanceof ReturnStatement) {
+			((ReturnStatement) node).accept(p);
 		}
 		pw.flush();
 		StringBuilder sb = new StringBuilder(hash(sw.toString()));

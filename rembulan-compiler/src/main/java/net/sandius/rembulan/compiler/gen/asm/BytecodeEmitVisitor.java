@@ -33,6 +33,7 @@ import net.sandius.rembulan.compiler.gen.asm.helpers.ReturnBufferMethods;
 import net.sandius.rembulan.compiler.gen.asm.helpers.TableMethods;
 import net.sandius.rembulan.compiler.gen.asm.helpers.VariableMethods;
 import net.sandius.rembulan.compiler.ir.*;
+import net.sandius.rembulan.runtime.DebugHooks;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import org.objectweb.asm.Opcodes;
@@ -41,11 +42,16 @@ import org.objectweb.asm.tree.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 
 import static net.sandius.rembulan.compiler.gen.asm.helpers.DispatchMethods.*;
 import static org.objectweb.asm.Opcodes.*;
@@ -337,29 +343,29 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 * debug hooks, a local holds its value to the end of its scope (see {@link Line#inScope()}).
 	 * Empty for a node without liveness info (code added when a large function is split).
 	 */
-	private java.util.List<String> registers(IRNode node, boolean after) {
-		java.util.List<String> result = new java.util.ArrayList<>();
+	private List<String> registers(IRNode node, boolean after) {
+		List<String> result = new ArrayList<>();
 		if (node == null || !context.liveness().has(node)) {
 			return result;
 		}
-		java.util.Set<Object> defined = new java.util.HashSet<>();
+		Set<Object> defined = new HashSet<>();
 		if (after) {
 			if (node instanceof BinOp) defined.add(((BinOp) node).dest());
 			if (node instanceof UnOp) defined.add(((UnOp) node).dest());
 			if (node instanceof TabGet) defined.add(((TabGet) node).dest());
 		}
-		java.util.List<Var> vars = new java.util.ArrayList<>();
+		List<Var> vars = new ArrayList<>();
 		for (Var v : after ? context.liveness().liveOutVars(node) : context.liveness().liveInVars(node)) {
 			vars.add(v);
 		}
-		java.util.Collections.sort(vars, new java.util.Comparator<Var>() {
+		Collections.sort(vars, new Comparator<Var>() {
 			@Override
 			public int compare(Var a, Var b) {
 				return Integer.compare(a.idx(), b.idx());
 			}
 		});
 		int offset = context.isVararg() ? 1 : 0;
-		java.util.TreeMap<Integer, String> others = new java.util.TreeMap<>();
+		TreeMap<Integer, String> others = new TreeMap<>();
 		for (Var v : vars) {
 			String what;
 			if (v.name() != null) {
@@ -376,7 +382,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 				others.put(offset + slots.slotOf(v), v.origin() != null ? v.origin() : "?");
 			}
 		}
-		for (java.util.Map.Entry<Integer, String> e : others.entrySet()) {
+		for (Map.Entry<Integer, String> e : others.entrySet()) {
 			result.add(e.getKey() + "=" + e.getValue());
 		}
 		return result;
@@ -930,7 +936,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			LabelNode skip = new LabelNode();
 			il.add(new FieldInsnNode(
 					GETSTATIC,
-					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					Type.getInternalName(DebugHooks.class),
 					"stepping",
 					Type.BOOLEAN_TYPE.getDescriptor()));
 			il.add(new JumpInsnNode(IFEQ, skip));
@@ -1269,14 +1275,14 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			LabelNode hook = new LabelNode();
 			il.add(new FieldInsnNode(
 					GETSTATIC,
-					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					Type.getInternalName(DebugHooks.class),
 					"stepping",
 					Type.BOOLEAN_TYPE.getDescriptor()));
 			il.add(new JumpInsnNode(IFNE, hook));
 			il.add(new FieldInsnNode(
 					GETSTATIC,
 					context.thisClassType().getInternalName(),
-					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					DebugHooks.LINES_FIELD_NAME,
 					"[Z"));
 			il.add(ASMUtils.loadInt(node.lineNumber()));
 			il.add(new InsnNode(BALOAD));

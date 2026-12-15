@@ -17,6 +17,8 @@
 package net.sandius.rembulan.compiler.gen.asm;
 
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
+import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.SuspendedCallers;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnList;
@@ -93,7 +95,7 @@ class StaticConstructorMethod {
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
-					net.sandius.rembulan.runtime.SuspendedCallers.LINES_FIELD_NAME,
+					SuspendedCallers.LINES_FIELD_NAME,
 					Type.getDescriptor(String.class)));
 		}
 
@@ -117,14 +119,14 @@ class StaticConstructorMethod {
 			il.add(ASMUtils.loadInt(context.debugInfo().maxLine() + 1));
 			il.add(new MethodInsnNode(
 					INVOKESTATIC,
-					Type.getInternalName(net.sandius.rembulan.runtime.DebugHooks.class),
+					Type.getInternalName(DebugHooks.class),
 					"lines",
 					Type.getMethodDescriptor(Type.getType("[Z"), Type.getType(String.class), Type.INT_TYPE),
 					false));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
-					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					DebugHooks.LINES_FIELD_NAME,
 					"[Z"));
 		}
 

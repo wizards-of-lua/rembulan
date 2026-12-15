@@ -35,6 +35,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 class IRTranslatorTransformer extends Transformer {
 
@@ -129,7 +130,7 @@ class IRTranslatorTransformer extends Transformer {
 		if (debugScopes) {
 			final List<Var> sc = new ArrayList<>();
 			this.scope = sc;
-			insns.trackScope(new java.util.function.Supplier<List<Var>>() {
+			insns.trackScope(new Supplier<List<Var>>() {
 				@Override
 				public List<Var> get() {
 					return sc;
@@ -257,7 +258,7 @@ class IRTranslatorTransformer extends Transformer {
 					&& ((LiteralExpr) ie.key()).value() instanceof StringLiteral) {
 				String key = ((StringLiteral) ((LiteralExpr) ie.key()).value()).value().toString();
 				if (ie.object() instanceof VarExpr
-						&& ((VarExpr) ie.object()).name().equals(net.sandius.rembulan.parser.analysis.Variable.ENV_NAME)) {
+						&& ((VarExpr) ie.object()).name().equals(Variable.ENV_NAME)) {
 					return key;  // a global
 				}
 				String prefix = targetName(ie.object());

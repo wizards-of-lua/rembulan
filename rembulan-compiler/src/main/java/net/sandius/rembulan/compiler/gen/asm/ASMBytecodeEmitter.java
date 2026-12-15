@@ -21,6 +21,8 @@ import net.sandius.rembulan.compiler.CompilerSettings;
 import net.sandius.rembulan.compiler.FunctionId;
 import net.sandius.rembulan.compiler.IRFunc;
 import net.sandius.rembulan.compiler.analysis.DependencyInfo;
+import net.sandius.rembulan.compiler.analysis.LivenessAnalyser;
+import net.sandius.rembulan.compiler.analysis.LivenessInfo;
 import net.sandius.rembulan.compiler.analysis.SlotAllocInfo;
 import net.sandius.rembulan.compiler.analysis.TypeInfo;
 import net.sandius.rembulan.compiler.gen.BytecodeEmitter;
@@ -30,9 +32,16 @@ import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
 import net.sandius.rembulan.compiler.gen.asm.helpers.InvokableMethods;
 import net.sandius.rembulan.compiler.gen.asm.helpers.InvokeKind;
 import net.sandius.rembulan.compiler.ir.AbstractVar;
+import net.sandius.rembulan.compiler.ir.BasicBlock;
+import net.sandius.rembulan.compiler.ir.BodyNode;
+import net.sandius.rembulan.compiler.ir.Closure;
+import net.sandius.rembulan.compiler.ir.UpLoad;
+import net.sandius.rembulan.compiler.ir.UpStore;
 import net.sandius.rembulan.compiler.ir.UpVar;
 import net.sandius.rembulan.compiler.ir.Var;
 import net.sandius.rembulan.impl.DefaultSavedState;
+import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.util.ByteVector;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -49,14 +58,19 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.ACC_FINAL;
 import static org.objectweb.asm.Opcodes.ACC_PROTECTED;
 import static org.objectweb.asm.Opcodes.ACC_PUBLIC;
 import static org.objectweb.asm.Opcodes.ACC_STATIC;
 import static org.objectweb.asm.Opcodes.ACC_SUPER;
+import static org.objectweb.asm.Opcodes.ACC_TRANSIENT;
+import static org.objectweb.asm.Opcodes.ACC_VOLATILE;
 import static org.objectweb.asm.Opcodes.V1_7;
 
 public class ASMBytecodeEmitter extends BytecodeEmitter {
@@ -138,12 +152,12 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return debugInfo;
 	}
 
-	private net.sandius.rembulan.compiler.analysis.LivenessInfo liveness;
+	private LivenessInfo liveness;
 
 	/** The liveness of the variables, for the debug info (computed when first asked). */
-	net.sandius.rembulan.compiler.analysis.LivenessInfo liveness() {
+	LivenessInfo liveness() {
 		if (liveness == null) {
-			liveness = net.sandius.rembulan.compiler.analysis.LivenessAnalyser.computeLiveness(fn);
+			liveness = LivenessAnalyser.computeLiveness(fn);
 		}
 		return liveness;
 	}
@@ -295,10 +309,10 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					+ (uv.origin() != null ? uv.origin() : "0.0"));
 		}
 		List<String> nested = new ArrayList<>();
-		for (java.util.Iterator<net.sandius.rembulan.compiler.ir.BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
-			for (net.sandius.rembulan.compiler.ir.BodyNode n : it.next().body()) {
-				if (n instanceof net.sandius.rembulan.compiler.ir.Closure) {
-					String name = ((net.sandius.rembulan.compiler.ir.Closure) n).id().toClassName(classNameTranslator);
+		for (Iterator<BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
+			for (BodyNode n : it.next().body()) {
+				if (n instanceof Closure) {
+					String name = ((Closure) n).id().toClassName(classNameTranslator);
 					if (!nested.contains(name)) {
 						nested.add(name);
 					}
@@ -318,18 +332,18 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 	 * {@code _ENV} for a hot reload (a new version may use a global); one the code doesn't use
 	 * gets a field name with a leading {@code $}, which the debug library does not see.
 	 */
-	private java.util.Set<UpVar> usedUpvalues() {
-		java.util.Set<UpVar> used = new java.util.HashSet<>();
-		for (java.util.Iterator<net.sandius.rembulan.compiler.ir.BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
-			for (net.sandius.rembulan.compiler.ir.BodyNode n : it.next().body()) {
-				if (n instanceof net.sandius.rembulan.compiler.ir.UpLoad) {
-					used.add(((net.sandius.rembulan.compiler.ir.UpLoad) n).upval());
+	private Set<UpVar> usedUpvalues() {
+		Set<UpVar> used = new HashSet<>();
+		for (Iterator<BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
+			for (BodyNode n : it.next().body()) {
+				if (n instanceof UpLoad) {
+					used.add(((UpLoad) n).upval());
 				}
-				else if (n instanceof net.sandius.rembulan.compiler.ir.UpStore) {
-					used.add(((net.sandius.rembulan.compiler.ir.UpStore) n).upval());
+				else if (n instanceof UpStore) {
+					used.add(((UpStore) n).upval());
 				}
-				else if (n instanceof net.sandius.rembulan.compiler.ir.Closure) {
-					for (Object a : ((net.sandius.rembulan.compiler.ir.Closure) n).args()) {
+				else if (n instanceof Closure) {
+					for (Object a : ((Closure) n).args()) {
 						if (a instanceof UpVar) {
 							used.add((UpVar) a);
 						}
@@ -341,7 +355,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 	}
 
 	private void addUpvalueFields() {
-		java.util.Set<UpVar> used = compilerSettings.debugHooks() ? usedUpvalues() : null;
+		Set<UpVar> used = compilerSettings.debugHooks() ? usedUpvalues() : null;
 		for (UpVar uv : fn.upvals()) {
 			String preferred = preferredUpvalueName(uv);
 			if (used != null && !used.contains(uv) && uv.name().value().equals("_ENV")) {
@@ -400,7 +414,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
-					net.sandius.rembulan.runtime.SuspendedCallers.LINES_FIELD_NAME,
+					SuspendedCallers.LINES_FIELD_NAME,
 					Type.getDescriptor(String.class),
 					null,
 					null));
@@ -416,7 +430,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					null));
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_STATIC,
-					net.sandius.rembulan.runtime.DebugHooks.LINES_FIELD_NAME,
+					DebugHooks.LINES_FIELD_NAME,
 					"[Z",
 					null,
 					null));
@@ -428,13 +442,13 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					null,
 					null));
 			classNode.fields.add(new FieldNode(
-					ACC_PUBLIC + ACC_STATIC + org.objectweb.asm.Opcodes.ACC_VOLATILE,
+					ACC_PUBLIC + ACC_STATIC + ACC_VOLATILE,
 					DebugInfoBuilder.SWAP_FIELD_NAME,
 					Type.getDescriptor(Object.class),
 					null,
 					null));
 			classNode.fields.add(new FieldNode(
-					ACC_PUBLIC + org.objectweb.asm.Opcodes.ACC_VOLATILE + org.objectweb.asm.Opcodes.ACC_TRANSIENT,
+					ACC_PUBLIC + ACC_VOLATILE + ACC_TRANSIENT,
 					DebugInfoBuilder.NEXT_FIELD_NAME,
 					Type.getDescriptor(Object.class),
 					null,

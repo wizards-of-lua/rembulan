@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.regex.Matcher;
@@ -121,7 +122,7 @@ public final class HotReload {
 	 * @param factory  the table factory
 	 */
 	public static void setTableFactory(TableFactory factory) {
-		tableFactory = java.util.Objects.requireNonNull(factory);
+		tableFactory = Objects.requireNonNull(factory);
 	}
 
 	/** Counts the swaps: a coroutine rebuilt in an older one is rebuilt again. */
@@ -189,7 +190,7 @@ public final class HotReload {
 	 * @throws IllegalStateException  if {@code oldMain} has already been swapped
 	 */
 	public static synchronized Result swap(Class<?> oldMain, Class<?> newMain, Positions positions) {
-		java.util.Objects.requireNonNull(positions);
+		Objects.requireNonNull(positions);
 		if (FN.get(oldMain) == null || FN.get(newMain) == null) {
 			throw new IllegalArgumentException("not compiled with debug hooks");
 		}

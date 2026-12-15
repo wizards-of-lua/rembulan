@@ -17,11 +17,14 @@
 package net.sandius.rembulan.runtime;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.exec.Continuation;
@@ -266,7 +269,7 @@ public final class DebugFrame {
 		protected List<Field> computeValue(Class<?> type) {
 			List<Field> result = new ArrayList<>();
 			for (Field f : type.getDeclaredFields()) {
-				if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())
+				if (!Modifier.isStatic(f.getModifiers())
 						&& Variable.class.isAssignableFrom(f.getType())
 						&& !f.getName().startsWith("$")) {
 					try {
@@ -371,7 +374,7 @@ public final class DebugFrame {
 					registers.put(register, what);
 					if (what.startsWith("L")) {
 						int at = what.indexOf('@');
-						locals.add(new java.util.AbstractMap.SimpleImmutableEntry<>(
+						locals.add(new AbstractMap.SimpleImmutableEntry<>(
 								what.substring(1, at), register));
 					}
 				}
@@ -383,7 +386,7 @@ public final class DebugFrame {
 	static final class Info {
 		final String chunkName;
 		/** The resumption points, by state. */
-		final Map<Integer, Point> points = new java.util.TreeMap<>();
+		final Map<Integer, Point> points = new TreeMap<>();
 
 		Info(String chunkName, String encoded) {
 			this.chunkName = chunkName;
