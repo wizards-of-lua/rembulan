@@ -51,6 +51,9 @@ public class SeekableOutputStream extends OutputStream implements SeekableStream
 
 	@Override
 	public long setPosition(long newPosition) {
+		if (newPosition < 0) {
+			throw new IllegalArgumentException("Illegal argument");
+		}
 		position = newPosition;
 		return position;
 	}
@@ -58,7 +61,7 @@ public class SeekableOutputStream extends OutputStream implements SeekableStream
 	@Override
 	public long addPosition(long offset) {
 		long newPosition = position + offset;
-		if (position < 0) {
+		if (newPosition < 0) {
 			throw new IllegalArgumentException("Illegal argument");
 		}
 		else {

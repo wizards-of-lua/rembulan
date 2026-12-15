@@ -488,6 +488,11 @@ public abstract class IoFile extends DefaultUserdata {
 			catch (ClosedFileException ex) {
 				throw IoErrors.error(ex);
 			}
+			catch (IllegalArgumentException ex) {
+				// a negative position (FileChannel.position has no message for it): as C's fseek, EINVAL
+				IoErrors.setFailure(context.getReturnBuffer(), new IOException("Invalid argument"), null);
+				return;
+			}
 			catch (Exception ex) {
 				IoErrors.setFailure(context.getReturnBuffer(), ex, null);
 				return;

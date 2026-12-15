@@ -1610,6 +1610,28 @@ public class IoLibTest extends TestBase {
 	}
 
 	@Test
+	public void test_File_seek__a_negative_position_fails_with_invalid_argument() throws Exception {
+		// Given:
+		Path path = createTempFile("hello");
+		String program = "" //
+				+ "local file = io.open(..., 'r')\n" //
+				+ "file:read(2)\n" //
+				+ "local a = { file:seek('set', -1) }\n" //
+				+ "local b = { file:seek('cur', -3) }\n" //
+				+ "local c = { file:seek('end', -6) }\n" //
+				+ "local position = file:seek()\n" //
+				+ "file:close()\n" //
+				+ "return a[1], a[2], a[3], b[1], b[2], b[3], c[1], c[2], c[3], position\n";
+
+		// When:
+		Object[] actual = run(program, path.toString());
+
+		// Then: as C's fseek (EINVAL), and the position stays where it was
+		assertThat(actual).isEqualTo(new Object[] { null, "Invalid argument", 22L, null, "Invalid argument", 22L,
+				null, "Invalid argument", 22L, 2L });
+	}
+
+	@Test
 	public void test_File_seek__invalid_option_raises_an_error() throws Exception {
 		// Given:
 		Path path = createTempFile("hello");

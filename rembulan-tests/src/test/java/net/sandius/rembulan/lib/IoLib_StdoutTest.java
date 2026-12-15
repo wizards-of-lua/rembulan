@@ -173,4 +173,19 @@ public class IoLib_StdoutTest extends TestBase {
 		assertThat(text(stdout)).isEmpty();
 	}
 
+	@Test
+	public void test_seek__a_negative_position_fails_with_invalid_argument() throws Exception {
+		// Given:
+		install();
+		exec("io.write('abc')");
+
+		// When:
+		Object[] actual = exec("local a, b, c = io.stdout:seek('set', -1)\n"
+				+ "local d, e, f = io.stdout:seek('cur', -4)\n"
+				+ "return table.concat({ tostring(a), b, c, tostring(d), e, f, io.stdout:seek() }, ',')");
+
+		// Then: the position stays where it was
+		assertThat(actual[0].toString()).isEqualTo("nil,Invalid argument,22,nil,Invalid argument,22,3");
+	}
+
 }
