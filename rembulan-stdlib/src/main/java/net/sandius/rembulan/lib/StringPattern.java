@@ -175,11 +175,23 @@ public class StringPattern {
 
 	private final List<PI> items;
 	private final int numCaptures;
+	private final boolean anchored;
 
-	private StringPattern(List<PI> items, int numCaptures) {
+	private StringPattern(List<PI> items, int numCaptures, boolean anchored) {
 
 		this.items = Objects.requireNonNull(items);
 		this.numCaptures = Check.nonNegative(numCaptures);
+		this.anchored = anchored;
+	}
+
+	/**
+	 * Returns {@code true} if this pattern starts with a caret {@code '^'}: a match must begin
+	 * where the search starts.
+	 *
+	 * @return  {@code true} if this pattern is anchored
+	 */
+	public boolean isAnchored() {
+		return anchored;
 	}
 
 	private static final String MAGIC_CHARS = "^$()%.[]*+-?";
@@ -274,6 +286,10 @@ public class StringPattern {
 			if (result != NO_MATCH) {
 				// got a match
 				return new Match(s, fromIndex, result, Collections.unmodifiableList(Arrays.asList(ms.cap)));
+			}
+			else if (anchored) {
+				// no match where the search starts: an anchored pattern can't match elsewhere
+				break;
 			}
 			else {
 				// no match: skip the first character and try again
@@ -596,27 +612,7 @@ public class StringPattern {
 
 	private static final int NO_MATCH = -1;
 
-	private static final PI_begin PI_BEGIN = new PI_begin();
 	private static final PI_eos PI_EOS = new PI_eos();
-
-	static class PI_begin extends PI {
-
-		@Override
-		public String toString() {
-			return "^";
-		}
-
-		@Override
-		public int match(MatchState ms) {
-			if (ms.strIdx == 0) {
-				return ms.next(ms.strIdx);
-			}
-			else {
-				return NO_MATCH;
-			}
-		}
-
-	}
 
 	static class PI_eos extends PI {
 
@@ -1308,15 +1304,12 @@ public class StringPattern {
 
 		private StringPattern parse() {
 			List<PI> items = new ArrayList<>();
-			if (anchoredBegin) {
-				items.add(PI_BEGIN);
-			}
 			while (!isEos()) {
 				PI(items);
 			}
 			items = Collections.unmodifiableList(items);
 
-			return new StringPattern(items, nextCaptureIndex - 1);
+			return new StringPattern(items, nextCaptureIndex - 1, anchoredBegin);
 		}
 
 	}

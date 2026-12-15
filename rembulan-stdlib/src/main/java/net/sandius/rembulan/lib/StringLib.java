@@ -1697,6 +1697,10 @@ public final class StringLib {
 			Object raw = repl instanceof ByteString ? ((ByteString) repl).toRawString() : repl;
 
 			StringPattern pat = StringPattern.fromString(pattern);
+			if (pat.isAnchored()) {
+				// an anchored pattern matches at most once, at the start
+				n = Math.min(n, 1);
+			}
 
 			run(context, s, 0, -1, new StringBuilder(), pat, 0, n, raw);
 		}
