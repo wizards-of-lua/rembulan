@@ -1799,13 +1799,18 @@ public final class StringLib {
 			context.getReturnBuffer().setTo(ByteString.fromRaw(bld.toString()), (long) count);
 		}
 
+		private static final String INVALID_ESCAPE = "invalid use of '%' in replacement string";
+
 		private static String stringReplace(String s, String fullMatch, List<Object> captures) {
 			StringBuilder bld = new StringBuilder();
 
 			for (int i = 0; i < s.length(); i++) {
 				char c = s.charAt(i);
 
-				if (c == '%' && i + 1 < s.length()) {
+				if (c == '%') {
+					if (i + 1 >= s.length()) {
+						throw new LuaRuntimeException(INVALID_ESCAPE);
+					}
 					char d = s.charAt(i + 1);
 					i += 1;  // skip the escape
 
@@ -1822,13 +1827,15 @@ public final class StringLib {
 								bld.append(sv.toRawString());
 							}
 							else {
-								// no capture with this index
-								bld.append(d);
+								throw new LuaRuntimeException("invalid capture index %" + idx);
 							}
 						}
 					}
-					else {
+					else if (d == '%') {
 						bld.append(d);
+					}
+					else {
+						throw new LuaRuntimeException(INVALID_ESCAPE);
 					}
 				}
 				else {
