@@ -1698,7 +1698,7 @@ public final class StringLib {
 
 			StringPattern pat = StringPattern.fromString(pattern);
 
-			run(context, s, 0, new StringBuilder(), pat, 0, n, raw);
+			run(context, s, 0, -1, new StringBuilder(), pat, 0, n, raw);
 		}
 
 		private static class State {
@@ -1727,7 +1727,8 @@ public final class StringLib {
 
 		}
 
-		private void run(ExecutionContext context, String str, int idx, StringBuilder bld, StringPattern pat, int count, int num, Object repl)
+		// lastMatch: where the last replaced match ended, or -1
+		private void run(ExecutionContext context, String str, int idx, int lastMatch, StringBuilder bld, StringPattern pat, int count, int num, Object repl)
 				throws ResolvedControlThrowable {
 
 			// charges the work of the matches and the result, so that the scheduler can stop a
@@ -1740,6 +1741,20 @@ public final class StringLib {
 				if (m == null) {
 					// no more matches
 					break;
+				}
+
+				if (m.endIndex() == lastMatch) {
+					// as in Lua 5.3, the empty string right after a match is no match: the character
+					// after it goes into the result, and the search goes on after it
+					if (idx < str.length()) {
+						work.addAppend(1);
+						bld.append(str.charAt(idx));
+						idx += 1;
+						continue;
+					}
+					else {
+						break;
+					}
 				}
 
 				count += 1;
@@ -1755,8 +1770,8 @@ public final class StringLib {
 						? Collections.singletonList((Object) m.fullMatch())
 						: m.captures());
 
-				// avoid looping indefinitely for empty matches
-				idx = m.endIndex() != idx ? m.endIndex() : m.endIndex() + 1;
+				idx = m.endIndex();
+				lastMatch = idx;
 
 				if (repl instanceof String) {
 					// the replacement is scanned for its escapes at each match
@@ -1881,7 +1896,8 @@ public final class StringLib {
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			State state = (State) suspendedState;
 			resumeReplace(context, state.bld, state.fullMatch);
-			run(context, state.str, state.idx, state.bld, state.pat, state.count, state.num, state.repl);
+			// the suspended call replaced the match that ended at idx
+			run(context, state.str, state.idx, state.idx, state.bld, state.pat, state.count, state.num, state.repl);
 		}
 
 	}
