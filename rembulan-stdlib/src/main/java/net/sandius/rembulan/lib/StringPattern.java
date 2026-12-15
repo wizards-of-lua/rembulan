@@ -811,7 +811,6 @@ public class StringPattern {
 		private final char second;
 
 		PI_balanced(char first, char second) {
-			Check.isTrue(first != second);
 			this.first = first;
 			this.second = second;
 		}
@@ -836,11 +835,12 @@ public class StringPattern {
 					ms.meter.steps(1);
 				}
 				char c = ms.str.charAt(idx);
-				if (c == first) {
-					balance += 1;
-				}
-				else if (c == second) {
+				// an open match closes first, so the same character can open and close
+				if (c == second && balance > 0) {
 					balance -= 1;
+				}
+				else if (c == first) {
+					balance += 1;
 				}
 
 				idx++;
@@ -1119,9 +1119,6 @@ public class StringPattern {
 			consume("%b");
 			char x = next();
 			char y = next();
-			if (x == y) {
-				throw parseError(index, "x == y in %bxy");
-			}
 			pis.add(new PI_balanced(x, y));
 		}
 
