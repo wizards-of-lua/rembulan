@@ -454,7 +454,7 @@ public final class TableLib {
 							// (k - 1), need to add it to the results
 
 							Object v = context.getReturnBuffer().get0();
-							appendToBuilder(bld, k, v, bytes);
+							appendToBuilder(bld, k - 1, v, bytes);
 
 							// we may now continue
 							// protect against overflows when j == Long.MAX_VALUE

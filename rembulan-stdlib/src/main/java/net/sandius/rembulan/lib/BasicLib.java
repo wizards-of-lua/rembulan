@@ -57,12 +57,13 @@ import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
@@ -1932,28 +1933,21 @@ public final class BasicLib {
 	static LuaFunction loadTextChunkFromFile(ExecutionContext context, FileSystem fileSystem, ChunkLoader loader,
 			String fileName, ByteString modeString, Object env) throws LoaderException {
 
+		// FIXME: this is extremely wasteful!
+		byte[] bytes = readChunkFile(fileSystem, fileName);
+		ByteString chunkText = fileChunkText(bytes);
+
+		ByteString modeError = Load.modeError(chunkText, modeString);
+		if (modeError != null) {
+			throw new LoaderException(LuaRuntimeException.ofErrorObject(modeError.toString()), null);
+		}
+
 		final LuaFunction fn;
 		try {
-			Path p = fileSystem.getPath(fileName);
-
-			// FIXME: this is extremely wasteful!
-			byte[] bytes = Files.readAllBytes(p);
-			ByteString chunkText = fileChunkText(bytes);
-
-			ByteString modeError = Load.modeError(chunkText, modeString);
-			if (modeError != null) {
-				throw new LoaderException(new LuaRuntimeException(modeError.toString()), null);
-			}
-
-			try {
-				fn = loader.loadTextChunk(new Variable(env), fileName, chunkText);
-			}
-			finally {
-				chargeCompiling(context, chunkText);
-			}
+			fn = loader.loadTextChunk(new Variable(env), fileName, chunkText);
 		}
-		catch (InvalidPathException | IOException ex) {
-			throw new LoaderException(ex, fileName);
+		finally {
+			chargeCompiling(context, chunkText);
 		}
 
 		if (fn == null) {
@@ -1961,6 +1955,34 @@ public final class BasicLib {
 		}
 
 		return fn;
+	}
+
+	// as luaL_loadfilex: "cannot open <name>: <reason>", "cannot read <name>: <reason>"
+	private static byte[] readChunkFile(FileSystem fileSystem, String fileName) throws LoaderException {
+		final InputStream in;
+		try {
+			in = Files.newInputStream(fileSystem.getPath(fileName));
+		}
+		catch (InvalidPathException | IOException ex) {
+			throw fileError("open", fileName, ex);
+		}
+		try (InputStream stream = in) {
+			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+			byte[] buffer = new byte[8192];
+			int n;
+			while ((n = stream.read(buffer)) >= 0) {
+				bytes.write(buffer, 0, n);
+			}
+			return bytes.toByteArray();
+		}
+		catch (IOException ex) {
+			throw fileError("read", fileName, ex);
+		}
+	}
+
+	private static LoaderException fileError(String what, String fileName, Exception ex) {
+		String message = "cannot " + what + " " + fileName + ": " + IoErrors.message(ex);
+		return new LoaderException(LuaRuntimeException.ofErrorObject(message), null);
 	}
 
 	/**

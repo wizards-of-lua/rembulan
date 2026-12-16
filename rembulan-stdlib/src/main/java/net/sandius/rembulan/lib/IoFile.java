@@ -298,7 +298,11 @@ public abstract class IoFile extends DefaultUserdata {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			final IoFile f = args.nextUserdata(typeName(), IoFile.class);
+			flush(context, args.nextUserdata(typeName(), IoFile.class));
+		}
+
+		/** {@code file:flush} and {@code io.flush}. */
+		static void flush(ExecutionContext context, IoFile f) {
 			try {
 				f.flush();
 			}
@@ -372,7 +376,11 @@ public abstract class IoFile extends DefaultUserdata {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			final IoFile f = args.nextUserdata(typeName(), IoFile.class);
+			read(context, args.nextUserdata(typeName(), IoFile.class), args);
+		}
+
+		/** Reads from {@code f} in the formats {@code args}, the arguments after the file. */
+		void read(ExecutionContext context, IoFile f, ArgumentIterator args) {
 			List<Object> result = new ArrayList<>();
 			try {
 				f.checkClosed();
@@ -567,7 +575,11 @@ public abstract class IoFile extends DefaultUserdata {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			final IoFile f = args.nextUserdata(typeName(), IoFile.class);
+			write(context, args.nextUserdata(typeName(), IoFile.class), args);
+		}
+
+		/** Writes the values {@code args}, the arguments after the file, to {@code f}. */
+		static void write(ExecutionContext context, IoFile f, ArgumentIterator args) {
 			// charges each string before it is written, so that the scheduler can stop a write that
 			// would take too long before it has begun
 			WorkMeter bytes = WorkMeter.forWriteBytes(context);

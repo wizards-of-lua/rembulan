@@ -70,7 +70,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -624,6 +623,14 @@ public final class IoLib {
 		return defaultOutput;
 	}
 
+	// as Lua: io.read, io.write and io.flush raise "standard input file is closed" and so on
+	private static IoFile openDefaultFile(IoFile file, String which) {
+		if (file.isClosed()) {
+			throw new LuaRuntimeException("standard " + which + " file is closed");
+		}
+		return file;
+	}
+
 	/**
 	 * The function {@code io.close}.
 	 *
@@ -704,22 +711,7 @@ public final class IoLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			IoFile outFile = lib.getDefaultOutputFile();
-
-			try {
-				Dispatch.call(context, file_flush(), outFile);
-			}
-			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, outFile);
-			}
-
-			resume(context, outFile);
-		}
-
-		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
-				throws ResolvedControlThrowable {
-			// results are already on the stack, this is a no-op
+			IoFile.Flush.flush(context, openDefaultFile(lib.getDefaultOutputFile(), "output"));
 		}
 
 	}
@@ -1125,6 +1117,7 @@ public final class IoLib {
 	static class Read extends AbstractLibFunction {
 
 		private final IoLib lib;
+		private final IoFile.Read read = new IoFile.Read();
 
 		public Read(IoLib lib) {
 			this.lib = Objects.requireNonNull(lib);
@@ -1138,26 +1131,7 @@ public final class IoLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			IoFile file = lib.getDefaultInputFile();
-
-			ArrayList<Object> callArgs = new ArrayList<>();
-			callArgs.add(file);
-			callArgs.addAll(Arrays.asList(args.copyAll()));
-
-			try {
-				Dispatch.call(context, file_read(), callArgs.toArray());
-			}
-			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, null);
-			}
-
-			resume(context, file);
-		}
-
-		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
-				throws ResolvedControlThrowable {
-			// results are already on the stack, this is a no-op
+			read.read(context, openDefaultFile(lib.getDefaultInputFile(), "input"), args);
 		}
 
 	}
@@ -1270,26 +1244,7 @@ public final class IoLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			IoFile file = lib.getDefaultOutputFile();
-
-			ArrayList<Object> callArgs = new ArrayList<>();
-			callArgs.add(file);
-			callArgs.addAll(Arrays.asList(args.copyAll()));
-
-			try {
-				Dispatch.call(context, file_write(), callArgs.toArray());
-			}
-			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, null);
-			}
-
-			resume(context, file);
-		}
-
-		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
-				throws ResolvedControlThrowable {
-			// results are already on the stack, this is a no-op
+			IoFile.Write.write(context, openDefaultFile(lib.getDefaultOutputFile(), "output"), args);
 		}
 	}
 }
