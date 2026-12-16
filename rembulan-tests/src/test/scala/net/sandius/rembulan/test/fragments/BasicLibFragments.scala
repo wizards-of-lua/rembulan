@@ -122,6 +122,26 @@ object BasicLibFragments extends FragmentBundle with FragmentExpectations with O
       program ("return tonumber(\"99\", 9)") succeedsWith null
       program ("return tonumber(\"zzz\", 36)") succeedsWith 46655
 
+      // ASCII digits and letters only, C's six spaces around them, wraps around on overflow (#116)
+      program ("return tonumber(\"ffffffffffffffff\", 16)") succeedsWith -1
+      program ("return tonumber(\"7fffffffffffffff\", 16)") succeedsWith Long.MaxValue
+      program ("return tonumber(\"8000000000000000\", 16), tonumber(\"-8000000000000000\", 16)") succeedsWith (Long.MinValue, Long.MinValue)
+      program ("return tonumber(\"10000000000000000\", 16)") succeedsWith 0
+      program ("return tonumber(\"99999999999999999999\", 10)") succeedsWith 7766279631452241919L
+      program ("return tonumber(\"1\\0\", 2), tonumber(\"\\0\", 10)") succeedsWith (null, null)
+      program ("return tonumber(\"\\1\" .. \"10\", 2)") succeedsWith null
+      program ("return tonumber(\"\\u{FF11}\", 10), tonumber(\"1\\u{0660}\", 10), tonumber(\"\\u{A0}1\", 10)") succeedsWith (null, null, null)
+      program ("return tonumber(\"\\t\\n\\v\\f\\r 10 \\t\\n\\v\\f\\r\", 2)") succeedsWith 2
+      program ("return tonumber(\"1 0\", 2)") succeedsWith null
+      program ("return tonumber(\"\", 10), tonumber(\" \", 10), tonumber(\"-\", 10)") succeedsWith (null, null, null)
+      program ("return tonumber(\" -7\", 10), tonumber(\"- 7\", 10), tonumber(\"+-7\", 10)") succeedsWith (-7, null, null)
+      program ("return tonumber(\"ff\", 16.0)") succeedsWith 255
+      program ("tonumber(\"10\", 16.5)") failsWith "bad argument #2 to 'tonumber' (number has no integer representation)"
+
+      // a nil base is no base (#116)
+      program ("return tonumber(\"10\", nil), tonumber(\"0x10\", nil), tonumber(7, nil)") succeedsWith (10, 16, 7)
+      program ("return tonumber(nil, nil)") succeedsWith null
+
       program ("return tonumber(1 / 0, 36)") failsWith "bad argument #1 to 'tonumber' (string expected, got number)"
       program ("return tonumber(0 / 0, 36)") failsWith "bad argument #1 to 'tonumber' (string expected, got number)"
       program ("return tonumber(0.2, 10)") failsWith "bad argument #1 to 'tonumber' (string expected, got number)"

@@ -1189,13 +1189,55 @@ public final class BasicLib {
 
 	static class ToNumber extends AbstractLibFunction {
 
+		// as b_str2int in PUC-Lua's lbaselib.c: ASCII digits and letters only, spaces as C's
+		// isspace around them; the value wraps around as unsigned integer arithmetic does
 		public static Long toNumber(ByteString s, int base) {
-			try {
-				return Long.parseLong(s.toString().trim(), base);
+			int len = s.length();
+			int i = 0;
+
+			while (i < len && isSpace(s.byteAt(i))) i++;
+
+			boolean negative = false;
+			if (i < len && s.byteAt(i) == '-') {
+				negative = true;
+				i++;
 			}
-			catch (NumberFormatException ex) {
+			else if (i < len && s.byteAt(i) == '+') {
+				i++;
+			}
+
+			if (i >= len || !isAlnum(s.byteAt(i))) {
+				// no digit
 				return null;
 			}
+
+			long n = 0;
+			do {
+				byte b = s.byteAt(i);
+				int digit = isDigit(b) ? b - '0' : Character.toUpperCase((char) b) - 'A' + 10;
+				if (digit >= base) {
+					return null;
+				}
+				n = n * base + digit;
+				i++;
+			} while (i < len && isAlnum(s.byteAt(i)));
+
+			while (i < len && isSpace(s.byteAt(i))) i++;
+
+			return i == len ? (negative ? -n : n) : null;
+		}
+
+		private static boolean isSpace(byte b) {
+			// as C's isspace
+			return b == ' ' || (b >= '\t' && b <= '\r');
+		}
+
+		private static boolean isDigit(byte b) {
+			return b >= '0' && b <= '9';
+		}
+
+		private static boolean isAlnum(byte b) {
+			return isDigit(b) || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z');
 		}
 
 		@Override
@@ -1210,8 +1252,12 @@ public final class BasicLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			if (args.size() < 2) {
-				// no base
+			// a nil base is no base
+			args.skip();
+			boolean noBase = !args.hasNext() || args.peek() == null;
+			args.rewind();
+
+			if (noBase) {
 				Object o = args.nextAny();
 				if (o instanceof ByteString) {
 					// decoded, trimmed and parsed

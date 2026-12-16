@@ -90,7 +90,6 @@ public class LuaTestSuiteTest extends TestBase {
 		skip("files.lua", 584, 584);  // setvbuf: a file opened with io.open writes at once
 		skip("files.lua", 598, 600);  // setvbuf: a file opened with io.open writes at once
 		skip("math.lua", 280, 280);  // variable names in error messages (#54)
-		skip("math.lua", 437, 437);  // tonumber with a base takes "\0" for a space (#116)
 	}
 
 	/** Runs the file and returns what it printed. */
