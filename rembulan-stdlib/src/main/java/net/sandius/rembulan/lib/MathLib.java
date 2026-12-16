@@ -1038,26 +1038,20 @@ public final class MathLib {
 			Number x = args.nextNumber();
 
 			final Number intPart;
-			final Number fltPart;
+			final double fltPart;
 
-			double d = x.doubleValue();
-
-			if (d == d) {
-				double dd = d < 0 ? Math.ceil(d) : Math.floor(d);
-				long l = (long) dd;
-				if (dd == (double) l) {
-					intPart = l;
-					fltPart = d - l;
-				}
-				else {
-					intPart = x;
-					fltPart = 0.0;
-				}
+			if (x instanceof Float || x instanceof Double) {
+				double d = x.doubleValue();
+				// integer part (rounds toward zero)
+				double ip = d < 0 ? Math.ceil(d) : Math.floor(d);
+				intPart = LuaMathOperators.hasExactIntegerRepresentation(ip) ? (Number) (long) ip : (Number) ip;
+				// fractional part (the test is needed for inf and -inf)
+				fltPart = d == ip ? 0.0 : d - ip;
 			}
 			else {
-				// NaN
+				// an integer is its own integer part
 				intPart = x;
-				fltPart = x;
+				fltPart = 0.0;
 			}
 
 			context.getReturnBuffer().setTo(intPart, fltPart);
