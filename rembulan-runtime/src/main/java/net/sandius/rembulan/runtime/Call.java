@@ -588,6 +588,8 @@ class Call {
 					}
 				}
 				catch (ResolvedControlThrowable ct) {
+					// top went on: it has taken the error, if there was one
+					error = null;
 					saveFrames(ct);
 					ct.payload().accept(this);
 					return;
