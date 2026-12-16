@@ -64,6 +64,7 @@ import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -182,7 +183,8 @@ public final class DebugLib {
 	 * known, and no call is marked as a tail call ({@code 't'}). A function that calls
 	 * {@code getinfo} by a tail call has returned when it runs: its level is one of
 	 * {@code what} {@code "tail"}, as in Lua 5.1. In a message handler of {@code xpcall}, the
-	 * levels of the calls that raised the error have no {@code func}.</p>
+	 * levels of the calls that raised the error have no {@code func}, nor have those of a
+	 * coroutine that died of an error.</p>
 	 *
 	 * @return  the {@code debug.getinfo} function
 	 *
@@ -678,13 +680,22 @@ public final class DebugLib {
 		}
 		else {
 			frames = CallFrame.of(coroutine);
+			Throwable error = CallFrame.errorOf(coroutine);
+			if (error != null) {
+				// it died of an error: it keeps the calls of the error, as in Lua
+				result.addAll(errorLevels(error, Collections.singletonList(CallFrame.bodyOf(coroutine))));
+			}
 		}
 		for (CallFrame frame : frames) {
 			if (frame.state instanceof BasicLib.XPCall.SavedState) {
 				Throwable exception = ((BasicLib.XPCall.SavedState) frame.state).exception;
 				if (exception != null) {
 					// its message handler runs: on top of the calls of the error, as in Lua
-					result.addAll(errorLevels(exception, frames));
+					List<LuaFunction> functions = new ArrayList<>();
+					for (CallFrame f : frames) {
+						functions.add(f.function);
+					}
+					result.addAll(errorLevels(exception, functions));
 				}
 			}
 			result.add(Level.of(frame));
@@ -699,19 +710,21 @@ public final class DebugLib {
 
 	/**
 	 * The calls of an error, the innermost first: from the stack trace of its exception down
-	 * to the {@code xpcall} that caught it, then those that waited for them after a resume
-	 * ({@link SuspendedCallers}), but not those of its causes, which are of another coroutine.
+	 * to the {@code xpcall} that caught it or to the start of its coroutine, then those that
+	 * waited for them after a resume ({@link SuspendedCallers}), but not those of its causes,
+	 * which are of another coroutine. The classes of the functions compiled from Lua are found
+	 * in the class loaders of {@code functions}.
 	 * A call of a function compiled from Lua is found in the method that runs its code
 	 * ({@code run}, {@code run_N}); a call of a function written in Java, from its
 	 * {@code invoke} method, or from the method the runtime resumed it with; and the runtime's
 	 * {@link Dispatch} between them.
 	 */
-	private static List<Level> errorLevels(Throwable exception, List<CallFrame> frames) {
+	private static List<Level> errorLevels(Throwable exception, List<?> functions) {
 		// the class loaders of the known functions: the error's functions are in one of them
 		List<ClassLoader> loaders = new ArrayList<>();
-		for (CallFrame frame : frames) {
-			ClassLoader loader = frame.function.getClass().getClassLoader();
-			if (FunctionDefinition.of(frame.function) != null && loader != null
+		for (Object function : functions) {
+			ClassLoader loader = function.getClass().getClassLoader();
+			if (FunctionDefinition.of(function) != null && loader != null
 					&& !loaders.contains(loader)) {
 				loaders.add(loader);
 			}

@@ -74,12 +74,40 @@ public final class CallFrame {
 	 * another one down from its {@code coroutine.resume}.
 	 *
 	 * @param coroutine  the coroutine, must not be {@code null}
-	 * @return  the calls; empty for a running or dead coroutine
+	 * @return  the calls; empty for a running or dead coroutine (see {@link #errorOf(Coroutine)})
 	 *
 	 * @throws NullPointerException  if {@code coroutine} is {@code null}
 	 */
 	public static List<CallFrame> of(Coroutine coroutine) {
 		return framesOf(coroutine.pausedCallStack());
+	}
+
+	/**
+	 * Returns the error that a coroutine died of. As in Lua, a coroutine that died of an error
+	 * keeps the calls it had then: those in the stack trace of the error, down to the start of
+	 * the coroutine, then those that waited for them ({@link SuspendedCallers}). The functions
+	 * compiled from Lua among them are usually in the class loader of its body
+	 * ({@link #bodyOf(Coroutine)}).
+	 *
+	 * @param coroutine  the coroutine, must not be {@code null}
+	 * @return  the error; {@code null} if the coroutine isn't dead, or ended without an error
+	 *
+	 * @throws NullPointerException  if {@code coroutine} is {@code null}
+	 */
+	public static Throwable errorOf(Coroutine coroutine) {
+		return coroutine.error();
+	}
+
+	/**
+	 * Returns the function that a coroutine runs, the one it was created with.
+	 *
+	 * @param coroutine  the coroutine, must not be {@code null}
+	 * @return  its function
+	 *
+	 * @throws NullPointerException  if {@code coroutine} is {@code null}
+	 */
+	public static Object bodyOf(Coroutine coroutine) {
+		return coroutine.body();
 	}
 
 	private static List<CallFrame> framesOf(Cons<ResumeInfo> stack) {

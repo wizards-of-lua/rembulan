@@ -544,7 +544,7 @@ class Call {
 
 				boolean yielded = false;
 				try {
-					callStack = Coroutine._return(prev, top);
+					callStack = Coroutine._return(prev, top, error);
 					yielded = true;
 				}
 				catch (IllegalCoroutineStateException ex) {

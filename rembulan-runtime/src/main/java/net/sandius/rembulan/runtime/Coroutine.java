@@ -47,6 +47,11 @@ public final class Coroutine {
 	private Cons<ResumeInfo> callStack;
 	private Status status;
 
+	/** The function it runs. */
+	private final Object body;
+	/** The error it died of; {@code null} if it hasn't. */
+	private Throwable error;
+
 	/**
 	 * The number of functions compiled with debug hooks that run in this coroutine (see
 	 * {@link ExecutionContext#callHook()}); only the thread that runs the coroutine uses it.
@@ -112,6 +117,17 @@ public final class Coroutine {
 	Coroutine(Object body) {
 		this.callStack = new Cons<>(new ResumeInfo(BootstrapResumable.INSTANCE, body));
 		this.status = Status.SUSPENDED;
+		this.body = body;
+	}
+
+	/** The function it runs, for {@link CallFrame}. */
+	Object body() {
+		return body;
+	}
+
+	/** The error it died of, which keeps the calls it had then, for {@link CallFrame}. */
+	synchronized Throwable error() {
+		return error;
 	}
 
 	/** Whether a frame is the one a coroutine starts with, which calls its body. */
@@ -225,8 +241,12 @@ public final class Coroutine {
 	}
 
 	// (NORMAL, RUNNING) -> (RUNNING, DEAD)
-	static Cons<ResumeInfo> _return(Coroutine a, Coroutine b) {
-		return _yield(a, b, null);
+	static Cons<ResumeInfo> _return(Coroutine a, Coroutine b, Throwable error) {
+		Cons<ResumeInfo> result = _yield(a, b, null);
+		synchronized (b) {
+			b.error = error;
+		}
+		return result;
 	}
 
 	synchronized Cons<ResumeInfo> unpause() {
