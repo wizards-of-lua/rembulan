@@ -1197,38 +1197,29 @@ public final class StringLib {
 			double v = args.nextFloat();
 
 			if (Double.isNaN(v) || Double.isInfinite(v)) {
-				final ByteString chars;
-
-				chars = Double.isNaN(v)
-						? LuaFormat.NAN
-						: ByteString.of(sign(v > 0, flags) + LuaFormat.INF);
-
-				bld.append(justified(width, flags, chars.toString()));
+				String chars = Double.isNaN(v)
+						? LuaFormat.NAN.toString()
+						: sign(v > 0, flags) + LuaFormat.INF;
+				if (Character.isUpperCase(spec)) {
+					chars = chars.toUpperCase(Locale.ROOT);
+				}
+				bld.append(justified(width, flags, chars));
 			}
 			else if (spec == 'a' || spec == 'A') {
-				StringBuilder fmtBld = new StringBuilder();
-				fmtBld.append('%');
-				if (hasFlag(flags, FLAG_LEFTJUSTIFY)) fmtBld.append('-');
-				if (hasFlag(flags, FLAG_SIGN_ALWAYS)) fmtBld.append('+');
-				if (hasFlag(flags, FLAG_SIGN_SPACE)) fmtBld.append(' ');
-				if (hasFlag(flags, FLAG_ZERO_PAD)) fmtBld.append('0');
-				if (hasFlag(flags, FLAG_ALT_FORM)) fmtBld.append('#');
-
-				if (width > 0) fmtBld.append(width);
-				// width required by Formatter, but not supplied
-				else if (hasFlag(flags, FLAG_ZERO_PAD)) fmtBld.append('1');
-
-				if (precision > 0) fmtBld.append('.').append(precision);
-				fmtBld.append(spec);
-				String formatted = String.format(Locale.ROOT, fmtBld.toString(), v);
-
-				// insert the '+' sign to the exponent
-				int p = formatted.indexOf(spec == 'a' ? 'p' : 'P') + 1;
-				if (formatted.charAt(p) != '-') {
-					formatted = formatted.substring(0, p) + '+' + formatted.substring(p);
+				// Not with java.util.Formatter: its %a differs from C's (e.g. "0x1.0p0" for 1.0, no
+				// precision 0, normalized subnormals).
+				String prefix = sign(Double.doubleToRawLongBits(v) >= 0, flags) + "0x";
+				String digits = hexFloat(Math.abs(v), precision, hasFlag(flags, FLAG_ALT_FORM));
+				if (spec == 'A') {
+					prefix = prefix.toUpperCase(Locale.ROOT);
+					digits = digits.toUpperCase(Locale.ROOT);
 				}
-
-				bld.append(formatted);
+				if (hasFlag(flags, FLAG_ZERO_PAD) && !hasFlag(flags, FLAG_LEFTJUSTIFY)) {
+					bld.append(prefix).append(padLeft(digits, '0', width - prefix.length()));
+				}
+				else {
+					bld.append(justified(width, flags, prefix + digits));
+				}
 			}
 			else {
 				// Not with java.util.Formatter: it uses the default locale's decimal separator, rounds
@@ -1253,6 +1244,48 @@ public final class StringLib {
 			}
 		}
 
+		/**
+		 * A finite non-negative number as C's {@code printf} writes it for {@code %a} after the
+		 * {@code "0x"} (as glibc does): a leading digit {@code 1}, or {@code 0} for zero and a
+		 * subnormal number, the hexadecimal digits of the fraction (without trailing zeros if
+		 * {@code precision} is negative, else rounded to the nearest, ties to even, to that many
+		 * digits) and the binary exponent.
+		 */
+		static String hexFloat(double d, int precision, boolean altForm) {
+			long bits = Double.doubleToRawLongBits(d);
+			int exponent = (int) ((bits >>> 52) & 0x7ff);
+			long fraction = bits & 0xfffffffffffffL;
+			long lead = exponent != 0 ? 1 : 0;
+			int e = exponent != 0 ? exponent - 1023 : (fraction != 0 ? -1022 : 0);
+
+			String digits;
+			if (precision < 0) {
+				digits = String.format(Locale.ROOT, "%013x", fraction).replaceFirst("0+$", "");
+			}
+			else if (precision < 13) {
+				int shift = (13 - precision) * 4;
+				long kept = fraction >>> shift;
+				long rest = fraction & ((1L << shift) - 1);
+				long half = 1L << (shift - 1);
+				long last = precision > 0 ? kept : lead;
+				if (rest > half || (rest == half && (last & 1) != 0)) {
+					kept++;
+					if (kept == 1L << (precision * 4)) {
+						// as C: "0x2p+0", not normalized
+						kept = 0;
+						lead++;
+					}
+				}
+				digits = precision > 0 ? String.format(Locale.ROOT, "%0" + precision + "x", kept) : "";
+			}
+			else {
+				digits = padRight(String.format(Locale.ROOT, "%013x", fraction), '0', precision);
+			}
+
+			return lead + (digits.isEmpty() && !altForm ? "" : ".") + digits
+					+ "p" + (e < 0 ? "-" : "+") + Math.abs(e);
+		}
+
 		private void format_s(ExecutionContext context, WorkMeter work, String fmt, StringBuilder bld, ArgumentIterator args, int index, int width, int flags, int precision)
 				throws ResolvedControlThrowable {
 			Object v = args.nextAny();
@@ -1274,20 +1307,29 @@ public final class StringLib {
 					catch (UnresolvedControlThrowable ct) {
 						throw ct.resolve(this, new SuspendedState(fmt, bld.toString(), args, index, width, flags, precision));
 					}
-					resume_s(context, work, bld, width, flags, precision);
+					resume_s(context, work, bld, args.position(), width, flags, precision);
 					return;
 				}
 				else {
 					s = BasicLib.ToString.toStringWithName(context, v).toRawString();
 				}
 			}
-			bld.append(justified(width, flags, trimmed(precision, s)));
+			append_s(bld, args.position(), s, width, flags, precision);
 		}
 
-		private static void resume_s(ExecutionContext context, WorkMeter work, StringBuilder bld, int width, int flags, int precision) {
+		private void resume_s(ExecutionContext context, WorkMeter work, StringBuilder bld, int arg, int width,
+				int flags, int precision) {
 			ByteString sv = BasicLib.ToString.resultOfToString(context.getReturnBuffer().get0());
 			work.add(2L * sv.lengthEstimate() * WorkMeter.CONVERT_BYTE);
-			bld.append(justified(width, flags, trimmed(precision, sv.toRawString())));
+			append_s(bld, arg, sv.toRawString(), width, flags, precision);
+		}
+
+		/** As Lua: a string with a width, precision or flag must not contain zeros. */
+		private void append_s(StringBuilder bld, int arg, String s, int width, int flags, int precision) {
+			if ((width >= 0 || precision >= 0 || flags != 0) && s.indexOf('\0') >= 0) {
+				throw new BadArgumentException(arg, name(), "string contains zeros");
+			}
+			bld.append(justified(width, flags, trimmed(precision, s)));
 		}
 
 		private void format_q(WorkMeter work, StringBuilder bld, ArgumentIterator args) {
@@ -1547,7 +1589,7 @@ public final class StringLib {
 
 			// resume the suspended %s
 			WorkMeter work = WorkMeter.forBytes(context);
-			resume_s(context, work, bld, ss.width, ss.flags, ss.precision);
+			resume_s(context, work, bld, ss.args.position(), ss.width, ss.flags, ss.precision);
 
 			// continue the loop
 			run(context, work, ss.fmt, ss.args, bld, ss.index);
