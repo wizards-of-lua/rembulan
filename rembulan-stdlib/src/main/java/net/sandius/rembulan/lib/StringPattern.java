@@ -1098,7 +1098,11 @@ public class StringPattern {
 		}
 
 		private void PI_frontier(List<PI> pis) {
-			consume("%f[");
+			consume("%f");
+			if (!continuesWith("[")) {
+				throw parseError(index, "missing '[' after '%f' in pattern");
+			}
+			consume("[");
 			boolean complement = false;
 			if (continuesWith("^")) {
 				consume("^");
@@ -1130,7 +1134,8 @@ public class StringPattern {
 				}
 			}
 			else {
-				throw parseError(index, "expected '1'..'9', got " + pretty(index));
+				// %0 is the whole match in a replacement string, but no capture
+				throw parseError(index, "invalid capture index %" + c);
 			}
 		}
 
@@ -1252,13 +1257,13 @@ public class StringPattern {
 			if (continuesWith("(")) {
 				PI_capture(pis);
 			}
-			else if (continuesWith("%f[")) {
+			else if (continuesWith("%f")) {
 				PI_frontier(pis);
 			}
 			else if (continuesWith("%b")) {
 				PI_balanced(pis);
 			}
-			else if (continuesWith("%") && charAtOffset(1) >= (int) '1'
+			else if (continuesWith("%") && charAtOffset(1) >= (int) '0'
 					&& charAtOffset(1) <= (int) '9') {
 						PI_cmatch(pis);
 					}
