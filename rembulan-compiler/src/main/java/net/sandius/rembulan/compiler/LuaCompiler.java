@@ -155,7 +155,7 @@ public class LuaCompiler {
 	private Module translate(Parsed parsed) throws ParseException {
 		try {
 			Chunk chunk = NameResolver.resolveNames(parsed.chunk, settings.debugHooks());
-			return IRTranslator.translate(chunk, settings.debugHooks() ? parsed.positions : null);
+			return IRTranslator.translate(chunk, parsed.positions, settings.debugHooks());
 		}
 		catch (NameResolutionException ex) {
 			// a compile error found after parsing (goto, label, break, varargs)

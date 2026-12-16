@@ -71,6 +71,12 @@ class IRTranslatorTransformer extends Transformer {
 	 */
 	private final List<Var> scope;
 
+	/**
+	 * The positions the parser found, or {@code null}. Code compiled without debug hooks uses
+	 * only the starts of the calls, for the line of an error in a call.
+	 */
+	private final SourcePositions parserPositions;
+
 	/** Code compiled with debug hooks: the positions the parser found; otherwise {@code null}. */
 	private final SourcePositions positions;
 
@@ -102,11 +108,12 @@ class IRTranslatorTransformer extends Transformer {
 	/** The source info of this function (its {@code function} keyword), or null for the main chunk. */
 	private SourceInfo functionSource;
 
-	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id, SourcePositions positions,
-			Map<Variable, SourceInfo> declarations) {
+	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id,
+			SourcePositions parserPositions, boolean debugHooks, Map<Variable, SourceInfo> declarations) {
 		this.moduleBuilder = Objects.requireNonNull(moduleBuilder);
 		this.id = Objects.requireNonNull(id);
-		this.positions = positions;
+		this.parserPositions = parserPositions;
+		this.positions = debugHooks ? parserPositions : null;
 		this.declarations = Objects.requireNonNull(declarations);
 		boolean debugScopes = positions != null;
 
@@ -156,7 +163,19 @@ class IRTranslatorTransformer extends Transformer {
 	 *                   {@code null}
 	 */
 	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions) {
-		this(moduleBuilder, FunctionId.root(), positions, new HashMap<Variable, SourceInfo>());
+		this(moduleBuilder, positions, positions != null);
+	}
+
+	/**
+	 * @param moduleBuilder  the module builder
+	 * @param positions  the positions the parser found, or {@code null}
+	 * @param debugHooks  whether the code is compiled with debug hooks; without them, only the
+	 *                    starts of the calls in {@code positions} are used
+	 */
+	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions,
+			boolean debugHooks) {
+		this(moduleBuilder, FunctionId.root(), positions, debugHooks && positions != null,
+				new HashMap<Variable, SourceInfo>());
 	}
 
 	/** {@code <line>.<column>} of a source position; {@code 0.0} if unknown. */
@@ -485,7 +504,8 @@ class IRTranslatorTransformer extends Transformer {
 		e.key().accept(this);
 		Val key = popVal();
 
-		insns.atLine(e.line());
+		// as in PUC-Lua: the line of the key (of the name after a '.')
+		insns.atLine(e.key().line());
 
 		Val dest = newVal();
 		vals.push(dest);
@@ -598,7 +618,7 @@ class IRTranslatorTransformer extends Transformer {
 		vals.push(dest);
 	}
 
-	private void eagerBinOp(Operator.Binary op, Expr left, Expr right) {
+	private void eagerBinOp(Operator.Binary op, Expr left, Expr right, int line) {
 		BinOp.Op bop = TranslationUtils.bop(op);
 		boolean swap = false;
 
@@ -619,7 +639,7 @@ class IRTranslatorTransformer extends Transformer {
 		Val dest = newVal();
 		vals.push(dest);
 
-		// TODO: line
+		insns.atLine(line);
 
 		insns.add(new BinOp(bop, dest, swap ? r : l, swap ? l : r));
 	}
@@ -639,9 +659,30 @@ class IRTranslatorTransformer extends Transformer {
 		switch (e.op()) {
 			case AND: and(e.left(), e.right()); break;
 			case OR: or(e.left(), e.right()); break;
-			default: eagerBinOp(e.op(), e.left(), e.right()); break;
+			default: eagerBinOp(e.op(), e.left(), e.right(), errorLine(e)); break;
 		}
 		return e;
+	}
+
+	/**
+	 * The line of an error of the operation, as in PUC-Lua: an arithmetic, bitwise or
+	 * concatenation operator's line, for a chain of {@code ..} (one operation there) the line
+	 * of its last operator; 0 for a comparison (the line of what is translated before it).
+	 */
+	private static int errorLine(BinaryOperationExpr e) {
+		switch (e.op()) {
+			case EQ: case NEQ: case LT: case LE: case GT: case GE:
+				return 0;
+			case CONCAT:
+				BinaryOperationExpr last = e;
+				while (last.right() instanceof BinaryOperationExpr
+						&& ((BinaryOperationExpr) last.right()).op() == Operator.Binary.CONCAT) {
+					last = (BinaryOperationExpr) last.right();
+				}
+				return last.line();
+			default:
+				return e.line();
+		}
 	}
 
 	@Override
@@ -758,6 +799,12 @@ class IRTranslatorTransformer extends Transformer {
 				positions != null ? callSite(shape(e.fn())) : null);
 	}
 
+	/** The line of an error of the call, as in PUC-Lua: where the called expression starts. */
+	private int callLine(CallExpr e) {
+		SourceInfo start = parserPositions != null ? parserPositions.callStart(e.sourceInfo()) : null;
+		return start != null ? start.line() : e.line();
+	}
+
 	/**
 	 * A call; with debug hooks, it knows where it starts (a frame that waits in it is there) and
 	 * where its arguments end (a stop after it is there).
@@ -813,7 +860,7 @@ class IRTranslatorTransformer extends Transformer {
 
 	private Expr translateFunctionCall(CallExpr.FunctionCallExpr e) {
 		Call c = call(e);
-		insns.atLine(e.line());
+		insns.atLine(callLine(e));
 		insns.add(c);
 		multis.push(c.dest());
 		return e;
@@ -832,7 +879,7 @@ class IRTranslatorTransformer extends Transformer {
 
 	private Expr translateMethodCall(CallExpr.MethodCallExpr e) {
 		Call c = call(e);
-		insns.atLine(e.line());
+		insns.atLine(callLine(e));
 		insns.add(c);
 		multis.push(c.dest());
 		return e;
@@ -840,8 +887,8 @@ class IRTranslatorTransformer extends Transformer {
 
 	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, SourceInfo fnSource, String fnName,
 			int endLine, boolean varargParameter) {
-		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), positions,
-				declarations);
+		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx),
+				parserPositions, positions != null, declarations);
 		visitor.functionSource = fnSource;
 		visitor.functionOrigin = pos(fnSource) + "|" + (fnName != null ? fnName : "");
 		visitor.functionEndLine = endLine;
@@ -1106,7 +1153,7 @@ class IRTranslatorTransformer extends Transformer {
 				throw new IllegalStateException("Illegal call expression: " + ce);
 			}
 
-			insns.atLine(node.line());
+			insns.atLine(callLine(ce));
 			insns.add(new TCall(c.fn(), c.args(), c.line(), c.column(), c.site()));
 		}
 		else {

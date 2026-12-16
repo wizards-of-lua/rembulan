@@ -26,7 +26,8 @@ import java.util.Objects;
 /**
  * Positions in the source that the parser knows and the syntax tree doesn't keep, for the debug
  * info of code compiled with debug hooks: where each statement starts, where the names of
- * locals and parameters are declared, and where the arguments of each call end.
+ * locals and parameters are declared, and where the arguments of each call end. Where each call
+ * starts also gives the line of an error in the call, with or without debug hooks.
  */
 public final class SourcePositions {
 

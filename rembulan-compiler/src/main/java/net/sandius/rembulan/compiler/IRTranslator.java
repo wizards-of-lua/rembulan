@@ -36,8 +36,25 @@ public class IRTranslator {
 	 * @return  the module
 	 */
 	public static Module translate(Chunk chunk, SourcePositions positions) {
+		return translate(chunk, positions, positions != null);
+	}
+
+	/**
+	 * Translates a chunk into IR. With debug hooks, the lines carry the local variables in scope
+	 * ({@link net.sandius.rembulan.compiler.ir.Line#inScope()}), and the statements and calls
+	 * where they are in the source; without them, only the line of each call comes from
+	 * {@code positions}: as in PUC-Lua, an error in a call names the line where the called
+	 * expression starts.
+	 *
+	 * @param chunk  the chunk
+	 * @param positions  the positions the parser found, or {@code null}
+	 * @param debugHooks  whether the code is compiled with debug hooks
+	 * @return  the module
+	 */
+	public static Module translate(Chunk chunk, SourcePositions positions, boolean debugHooks) {
 		ModuleBuilder moduleBuilder = new ModuleBuilder();
-		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, positions);
+		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, positions,
+				debugHooks);
 		translator.transform(chunk);
 		return moduleBuilder.build();
 	}
