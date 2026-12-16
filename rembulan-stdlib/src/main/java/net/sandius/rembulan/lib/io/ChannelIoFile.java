@@ -35,9 +35,10 @@ import java.util.Objects;
  * that is not readable, or writing one that is not writable, fails with "Bad file descriptor",
  * like in Lua.</p>
  *
- * <p>For {@code "a+"} semantics, set {@code appendWrites}: each write then seeks to the end of
- * the file first. Java NIO does not allow opening a channel with both {@code READ} and
- * {@code APPEND} options, so this emulates it.</p>
+ * <p>For {@code "a"} and {@code "a+"} semantics, set {@code appendWrites}: each write then seeks
+ * to the end of the file first. Java NIO does not allow opening a channel with both
+ * {@code READ} and {@code APPEND} options, and a channel opened with {@code APPEND} reports the
+ * file's size as its position, so that {@code seek} would not move it; so this emulates it.</p>
  */
 public class ChannelIoFile extends IoFile {
 
@@ -54,10 +55,16 @@ public class ChannelIoFile extends IoFile {
 		return new ChannelIoFile(channel, true, false, false, metatable, userValue);
 	}
 
-	/** A file opened with {@code "w"} or {@code "a"} (for which the channel appends). */
+	/** A file opened with {@code "w"}. */
 	public static ChannelIoFile writeOnly(SeekableByteChannel channel, Table metatable,
 			Object userValue) {
-		return new ChannelIoFile(channel, false, true, false, metatable, userValue);
+		return writeOnly(channel, false, metatable, userValue);
+	}
+
+	/** A file opened with {@code "w"} or {@code "a"} (with {@code appendWrites}). */
+	public static ChannelIoFile writeOnly(SeekableByteChannel channel, boolean appendWrites,
+			Table metatable, Object userValue) {
+		return new ChannelIoFile(channel, false, true, appendWrites, metatable, userValue);
 	}
 
 	/** A file opened with {@code "r+"}, {@code "w+"} or {@code "a+"} (with {@code appendWrites}). */

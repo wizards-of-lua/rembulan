@@ -579,8 +579,12 @@ public final class IoLib {
 	}
 
 	private IoFile openFileForAppend(Path path) throws IOException {
-		SeekableByteChannel channel = Files.newByteChannel(path, StandardOpenOption.APPEND, StandardOpenOption.CREATE);
-		return ChannelIoFile.writeOnly(channel, this.fileMetatable, null);
+		// a: write only, create if absent, position at the end, writes always go to EOF.
+		// A channel opened with APPEND reports the file's size as its position, so seek would not
+		// move it: ChannelIoFile seeks to EOF before each write, as for a+.
+		SeekableByteChannel channel = Files.newByteChannel(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE);
+		channel.position(channel.size());
+		return ChannelIoFile.writeOnly(channel, true, this.fileMetatable, null);
 	}
 
 	private IoFile openFileForUpdateRead(Path path) throws IOException {

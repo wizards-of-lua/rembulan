@@ -1304,6 +1304,60 @@ public class IoLibTest extends TestBase {
 	}
 
 	// -------------------------------------------------------------------------
+	// seek in the append modes (issue #118); the expected values are PUC-Lua 5.3.6's
+	// -------------------------------------------------------------------------
+
+	private static final String APPEND_SEEK_PROGRAM = "" //
+			+ "local name, mode = ...\n" //
+			+ "local f = io.open(name, mode)\n" //
+			+ "local p0 = f:seek('cur')\n" //
+			+ "local p1 = f:seek('set', 1)\n" //
+			+ "local p2 = f:seek('cur')\n" //
+			+ "f:write('XY')\n" //
+			+ "local p3 = f:seek('cur')\n" //
+			+ "local p4 = f:seek('end', -2)\n" //
+			+ "f:close()\n" //
+			+ "return p0, p1, p2, p3, p4\n";
+
+	@Test
+	public void test_File_seek_in_a_mode__moves_the_position_and_writes_still_append() throws Exception {
+		Path path = createTempFile("hello");
+
+		Object[] actual = run(APPEND_SEEK_PROGRAM, path.toString(), "a");
+
+		// starts at the end
+		assertThat(actual).containsExactly(5L, 1L, 1L, 7L, 5L);
+		assertThat(readFile(path)).isEqualTo("helloXY");
+	}
+
+	@Test
+	public void test_File_seek_in_a_plus_mode__moves_the_position_and_writes_still_append() throws Exception {
+		Path path = createTempFile("hello");
+
+		Object[] actual = run(APPEND_SEEK_PROGRAM, path.toString(), "a+");
+
+		// starts at the beginning
+		assertThat(actual).containsExactly(0L, 1L, 1L, 7L, 5L);
+		assertThat(readFile(path)).isEqualTo("helloXY");
+	}
+
+	@Test
+	public void test_File_open_in_a_mode__a_new_file_starts_at_0() throws Exception {
+		Path path = createTempFilename(); // path that does not exist
+		String program = "local f = io.open(..., 'a')\n"
+				+ "local p0 = f:seek('cur')\n"
+				+ "f:write('ab')\n"
+				+ "local p1 = f:seek('cur')\n"
+				+ "f:close()\n"
+				+ "return p0, p1";
+
+		Object[] actual = run(program, path.toString());
+
+		assertThat(actual).containsExactly(0L, 2L);
+		assertThat(readFile(path)).isEqualTo("ab");
+	}
+
+	// -------------------------------------------------------------------------
 	// Read formats without '*' (Lua 5.3 makes the '*' optional)
 	// -------------------------------------------------------------------------
 
