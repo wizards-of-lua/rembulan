@@ -53,6 +53,26 @@ public final class Dispatch {
 		}
 	}
 
+	/**
+	 * Returns {@code true} if {@code return target(...)} leaves the calling function before the
+	 * call, as in Lua 5.3, where only the call of a Lua function is a tail call: if
+	 * {@code target} is a function compiled from Lua, or a value whose {@code __call}
+	 * metamethod is one. Any other value is called while the calling function waits, so that
+	 * the function shows in the positions of errors and in tracebacks, as in Lua.
+	 *
+	 * @param metatableProvider  the metatable provider, must not be {@code null}
+	 * @param target  the value to call, may be any value
+	 * @return  {@code true} if the call is a tail call
+	 *
+	 * @throws NullPointerException  if {@code metatableProvider} is {@code null}
+	 */
+	public static boolean isTailCall(MetatableProvider metatableProvider, Object target) {
+		Object fn = target instanceof LuaFunction
+				? target
+				: Metatables.getMetamethod(metatableProvider, Metatables.MT_CALL, target);
+		return FunctionDefinition.of(fn) != null;
+	}
+
 	static void mt_invoke(ExecutionContext context, Object target) throws ResolvedControlThrowable {
 		LuaFunction fn = callTarget(context, target);
 		if (fn == target) fn.invoke(context);

@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler.gen.asm.helpers;
 
+import net.sandius.rembulan.MetatableProvider;
 import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import org.objectweb.asm.Type;
@@ -88,6 +89,18 @@ public class DispatchMethods {
 				Type.getMethodDescriptor(
 						Type.getType(Number.class),
 						args),
+				false);
+	}
+
+	public static AbstractInsnNode isTailCall() {
+		return new MethodInsnNode(
+				INVOKESTATIC,
+				Type.getInternalName(Dispatch.class),
+				"isTailCall",
+				Type.getMethodDescriptor(
+						Type.BOOLEAN_TYPE,
+						Type.getType(MetatableProvider.class),
+						Type.getType(Object.class)),
 				false);
 	}
 

@@ -180,9 +180,7 @@ public final class DebugLib {
 	 *
 	 * <p>In Rembulan, the source of a function compiled from Lua is {@code "="} followed by its
 	 * chunk name. The names of functions ({@code 'n'}) and their lines ({@code 'L'}) are not
-	 * known, and no call is marked as a tail call ({@code 't'}). A function that calls
-	 * {@code getinfo} by a tail call has returned when it runs: its level is one of
-	 * {@code what} {@code "tail"}, as in Lua 5.1. In a message handler of {@code xpcall}, the
+	 * known, and no call is marked as a tail call ({@code 't'}). In a message handler of {@code xpcall}, the
 	 * levels of the calls that raised the error have no {@code func}, nor have those of a
 	 * coroutine that died of an error.</p>
 	 *
@@ -474,8 +472,7 @@ public final class DebugLib {
 	 *
 	 * <p>Rembulan names a function by its name in the loaded modules, else as the main chunk or
 	 * by where it is defined; the names that calls use ({@code local 'f'} in PUC-Lua) are not
-	 * known. A function that calls {@code traceback} by a tail call has returned when it runs:
-	 * its level is shown as {@code (...tail calls...)}.</p>
+	 * known.</p>
 	 *
 	 * @param loaded  the table of loaded modules ({@code package.loaded}), where the names of
 	 *                functions are found; may be {@code null}
@@ -782,8 +779,10 @@ public final class DebugLib {
 
 	/**
 	 * Whether the running function written in Java was called by a tail call: then the function
-	 * that made the call has returned (in PUC-Lua, a C function that a tail call calls runs before
-	 * its caller returns). The {@link Dispatch} that called it is the first in its stack trace.
+	 * that made the call has returned. Only a function written in Java can call it so (code
+	 * compiled from Lua calls it while it waits, as PUC-Lua calls a C function: see
+	 * {@link Dispatch#isTailCall}). The {@link Dispatch} that called it is the first in its stack
+	 * trace.
 	 */
 	private static boolean calledByTailCall() {
 		StackTraceElement[] trace = new Throwable().getStackTrace();

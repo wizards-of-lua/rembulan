@@ -36,7 +36,13 @@ public class Call_CoroutineNestingTest extends TestBase {
 				+ "local ok, msg = pcall(f)\n"
 				+ "return ok, msg, depth";
 		Object[] actual = run(program);
-		assertThat(actual).isEqualTo(new Object[] { false, "C stack overflow", 200L });
+		// each wrap function adds the position of its caller, as in Lua 5.3
+		StringBuilder expected = new StringBuilder();
+		for (int i = 0; i < 200; i++) {
+			expected.append("LuaProgramChunk:2: ");
+		}
+		expected.append("C stack overflow");
+		assertThat(actual).isEqualTo(new Object[] { false, expected.toString(), 200L });
 	}
 
 	@Test

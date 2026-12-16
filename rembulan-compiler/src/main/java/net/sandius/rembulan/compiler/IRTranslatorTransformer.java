@@ -1107,7 +1107,7 @@ class IRTranslatorTransformer extends Transformer {
 			}
 
 			insns.atLine(node.line());
-			insns.add(new TCall(c.fn(), c.args()));
+			insns.add(new TCall(c.fn(), c.args(), c.line(), c.column(), c.site()));
 		}
 		else {
 			VList args = vlist(node.exprs());

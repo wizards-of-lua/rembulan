@@ -23,10 +23,23 @@ public class TCall extends BlockTermNode {
 
 	private final Val target;
 	private final VList args;
+	private final int line;
+	private final int column;
+	private final String site;
 
-	public TCall(Val target, VList args) {
+	/**
+	 * A tail call at the position of the call it replaces (see {@link Call}).
+	 *
+	 * @param line  the line where the call starts, or 0 for the line of its statement
+	 * @param column  the column where the call starts, or 0
+	 * @param site  which call of its statement this is, or {@code null}
+	 */
+	public TCall(Val target, VList args, int line, int column, String site) {
 		this.target = Objects.requireNonNull(target);
 		this.args = Objects.requireNonNull(args);
+		this.line = line;
+		this.column = column;
+		this.site = site;
 	}
 
 	public Val target() {
@@ -35,6 +48,18 @@ public class TCall extends BlockTermNode {
 
 	public VList args() {
 		return args;
+	}
+
+	public int line() {
+		return line;
+	}
+
+	public int column() {
+		return column;
+	}
+
+	public String site() {
+		return site;
 	}
 
 	@Override

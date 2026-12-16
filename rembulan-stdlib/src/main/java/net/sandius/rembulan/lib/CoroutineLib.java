@@ -212,8 +212,7 @@ public final class CoroutineLib {
 	 *
 	 * <p>As in PUC-Lua, the function raises the error of the coroutine again, with the position
 	 * of its caller in front of a string error object. The new error has the coroutine's error
-	 * as its cause, which keeps its stack trace. A function that makes a tail call
-	 * ({@code return f()}) has returned before the call: the position is that of its caller.</p>
+	 * as its cause, which keeps its stack trace.</p>
 	 *
 	 * @return  the {@code coroutine.wrap} function
 	 *

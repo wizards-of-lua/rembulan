@@ -439,10 +439,9 @@ public class LibraryWorkTicksTest extends TestBase {
 		for (String call : calls) {
 			Object[] actual = run(new Scheduler(1000),
 					"local s, t = ... return pcall(function() return " + call + " end)", MB, MB);
-			// an operator of the Lua function has its position (#60); a library function called in
-			// a tail call has none (the calling function has returned)
-			String expected = call.startsWith("s ") ? "test:1: " + STOPPED : STOPPED;
-			assertThat(actual).as(call).isEqualTo(new Object[] { false, expected });
+			// an operator and a library function called in a tail call both have the position of
+			// the Lua function
+			assertThat(actual).as(call).isEqualTo(new Object[] { false, "test:1: " + STOPPED });
 		}
 	}
 

@@ -107,14 +107,11 @@ public class ErrorPositionTest {
 		assertThat(result[2]).isEqualTo("bad argument #1 to 'insert' (table expected, got nil)");
 	}
 
-	/**
-	 * PUC-Lua: "t:1: x" (it calls a C function in a tail call like any other); here the calling
-	 * function has returned when the tail call runs, so its position is not known.
-	 */
+	/** As PUC-Lua, a function written in Java in a tail call runs before its caller returns. */
 	@Test
-	public void test_java_function_in_a_tail_call_has_no_position() throws Exception {
+	public void test_java_function_in_a_tail_call() throws Exception {
 		assertThat(errorOf("local function f() return error('x') end\n"
-				+ "local function g()\n  f()\nend\ng()")).isEqualTo("x");
+				+ "local function g()\n  f()\nend\ng()")).isEqualTo("t:1: x");
 	}
 
 	@Test

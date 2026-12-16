@@ -904,12 +904,32 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(TCall node) {
+		// as in Lua, only the call of a Lua function is a tail call; any other value is called
+		// while this function waits, so that it shows in error positions and tracebacks
+		LabelNode notTail = new LabelNode();
+		il.add(loadExecutionContext());
+		il.add(new VarInsnNode(ALOAD, slot(node.target())));
+		il.add(DispatchMethods.isTailCall());
+		il.add(new JumpInsnNode(IFEQ, notTail));
+
 		il.add(loadExecutionContext());
 		il.add(loadReturnBuffer());
 		il.add(new VarInsnNode(ALOAD, slot(node.target())));  // call target
 		int kind = loadVList(node.args(), ReturnBufferMethods.MAX_TAILCALL_KIND);  // call args
 		il.add(ReturnBufferMethods.tailCall(kind));
 		il.add(_return());
+
+		il.add(notTail);
+		il.add(ASMUtils.frameSame());
+		ResumptionPoint rp = newResumptionPoint('C', node.line() > 0 ? node.line() : currentLine,
+				node.column(), node.site(), true);
+		il.add(rp.save());
+		il.add(loadExecutionContext());
+		il.add(new VarInsnNode(ALOAD, slot(node.target())));  // call target
+		kind = loadVList(node.args(), DispatchMethods.MAX_CALL_KIND);  // call args
+		il.add(DispatchMethods.call(kind));
+		il.add(rp.resume());
+		il.add(_return());  // the results are in the return buffer
 	}
 
 	@Override

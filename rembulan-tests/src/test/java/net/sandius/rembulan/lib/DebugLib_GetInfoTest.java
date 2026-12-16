@@ -39,8 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * {@code debug.getinfo} (issue #98) gives the fields of the options {@code S}, {@code l},
  * {@code u} and {@code f} as PUC-Lua 5.3.6 does, for a function and for a level of the call
- * stack, also after a pause. The expected values are PUC-Lua's, but for a function that calls
- * {@code getinfo} by a tail call: it has returned in Rembulan.
+ * stack, also after a pause. The expected values are PUC-Lua's.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class DebugLib_GetInfoTest {
@@ -193,7 +192,7 @@ public class DebugLib_GetInfoTest {
 				+ "  return debug.getinfo(3, 'Sl')\n"
 				+ "end)\n"
 				+ "return i.short_src, i.currentline, i.linedefined";
-		// level 1 is the handler, which made a tail call; 2 is error
+		// level 1 is the handler; 2 is error
 		assertThat(run(program)).isEqualTo(new Object[] { "getinfo.lua", 2L, 1L });
 	}
 
@@ -204,8 +203,8 @@ public class DebugLib_GetInfoTest {
 				+ "end\n"
 				+ "local i = f()\n"
 				+ "return i.what, i.short_src";
-		// PUC-Lua: "Lua", "getinfo.lua" (f), since it runs a C function before its caller returns
-		assertThat(run(program)).isEqualTo(new Object[] { "tail", "(tail call)" });
+		// f: as PUC-Lua, getinfo runs before its caller returns (issue #113)
+		assertThat(run(program)).isEqualTo(new Object[] { "Lua", "getinfo.lua" });
 	}
 
 }
