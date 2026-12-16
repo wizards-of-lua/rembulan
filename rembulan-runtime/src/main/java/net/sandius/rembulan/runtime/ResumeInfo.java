@@ -40,6 +40,7 @@ class ResumeInfo {
 			if (resumable instanceof ProtectedResumable) {
 				// top is protected, can handle the error
 				ProtectedResumable pr = (ProtectedResumable) resumable;
+				SuspendedCallers.settle(error);  // the callers it passed are complete
 				pr.resumeException(context, savedState, error);
 				Dispatch.evaluateTailCalls(context);
 				return true;

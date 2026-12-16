@@ -534,6 +534,7 @@ class Call {
 					result = new ResumeResult(false, values, null, null);
 				}
 				else {
+					SuspendedCallers.settle(error);  // the callers it passed are complete
 					result = new ResumeResult(false, null, error, null);
 				}
 			}

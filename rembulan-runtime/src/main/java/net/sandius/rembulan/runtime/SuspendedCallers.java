@@ -51,6 +51,10 @@ public final class SuspendedCallers extends Throwable {
 	 */
 	public static final String LINES_FIELD_NAME = "$resumeLines";
 
+	// the callers added since the stack trace was last set: setting it copies the whole array,
+	// so it is set once where the error stops passing callers (settle), not for each of them
+	private final List<StackTraceElement> added = new ArrayList<>();
+
 	private SuspendedCallers() {
 		super("the calls that waited for the one that failed", null, false, true);
 	}
@@ -58,6 +62,36 @@ public final class SuspendedCallers extends Throwable {
 	@Override
 	public synchronized Throwable fillInStackTrace() {
 		return this;  // its stack trace is the callers, not where it was made
+	}
+
+	@Override
+	public StackTraceElement[] getStackTrace() {
+		settle();
+		return super.getStackTrace();
+	}
+
+	private synchronized void settle() {
+		if (!added.isEmpty()) {
+			StackTraceElement[] before = super.getStackTrace();
+			StackTraceElement[] now = Arrays.copyOf(before, before.length + added.size());
+			for (int i = 0; i < added.size(); i++) {
+				now[before.length + i] = added.get(i);
+			}
+			added.clear();
+			setStackTrace(now);
+		}
+	}
+
+	/**
+	 * Makes the callers added to an error part of its stack trace: called where the error stops
+	 * passing waiting callers, before anyone else sees it (a protected call that takes it, the
+	 * host that gets it).
+	 */
+	static void settle(Throwable error) {
+		SuspendedCallers callers = in(error);
+		if (callers != null) {
+			callers.settle();
+		}
 	}
 
 	/**
@@ -91,10 +125,7 @@ public final class SuspendedCallers extends Throwable {
 			callers = new SuspendedCallers();
 			error.addSuppressed(callers);
 		}
-		StackTraceElement[] before = callers.getStackTrace();
-		StackTraceElement[] now = Arrays.copyOf(before, before.length + 1);
-		now[before.length] = elementOf(caller);
-		callers.setStackTrace(now);
+		callers.added.add(elementOf(caller));
 	}
 
 	private static SuspendedCallers in(Throwable t) {
