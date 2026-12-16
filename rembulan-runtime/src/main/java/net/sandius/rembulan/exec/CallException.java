@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.exec;
 
+import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.load.ChunkClassLoader;
 
 import java.io.PrintStream;
@@ -69,7 +70,8 @@ public class CallException extends Exception {
 		StackTraceback traceback = StackTraceback.getStackTraceback(
 				cause, Thread.currentThread().getStackTrace(), chunkClassLoader, suppress);
 
-		stream.println(cause.getMessage());
+		// as pcall gives it: also an error that is no LuaRuntimeException gets its position
+		stream.println(Conversions.toHumanReadableString(Conversions.toErrorObject(cause)));
 		stream.print(traceback.toString());
 	}
 
