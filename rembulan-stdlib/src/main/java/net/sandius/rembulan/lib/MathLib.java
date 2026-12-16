@@ -684,6 +684,16 @@ public final class MathLib {
 		installInto(context, env, new Random());
 	}
 
+	/**
+	 * Returns the next argument as a number, a string as a float: as in Lua, where a function
+	 * that treats integers apart asks {@code lua_isinteger}, which is false for a string.
+	 */
+	private static Number numberArgument(ArgumentIterator args) {
+		boolean string = args.hasNext() && !(args.peek() instanceof Number);
+		Number x = args.nextNumber();
+		return string ? (Number) x.doubleValue() : x;
+	}
+
 	static abstract class AbstractMathFunction1 extends AbstractLibFunction {
 
 		protected abstract Number op(double x);
@@ -694,7 +704,7 @@ public final class MathLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Number x = args.nextNumber();
+			Number x = numberArgument(args);
 			Number result = x instanceof Float || x instanceof Double ? op(x.doubleValue()) : op(x.longValue());
 			context.getReturnBuffer().setTo(result);
 		}
@@ -859,8 +869,8 @@ public final class MathLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Number x = args.nextNumber();
-			Number y = args.nextNumber();
+			Number x = numberArgument(args);
+			Number y = numberArgument(args);
 
 			final Number result;
 
