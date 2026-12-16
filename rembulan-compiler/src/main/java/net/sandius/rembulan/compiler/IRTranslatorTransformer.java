@@ -471,31 +471,16 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private LValueExpr translateIndex(IndexExpr e) {
-		Val value = null;
-		if (assigning) {
-			value = popVal();
-		}
-
-		boolean as = assigning;
-		assigning = false;
-
 		e.object().accept(this);
 		Val obj = popVal();
 		e.key().accept(this);
 		Val key = popVal();
 
-		assigning = as;
-
 		insns.atLine(e.line());
 
-		if (assigning) {
-			insns.add(new TabSet(obj, key, value));
-		}
-		else {
-			Val dest = newVal();
-			vals.push(dest);
-			insns.add(new TabGet(dest, obj, key));
-		}
+		Val dest = newVal();
+		vals.push(dest);
+		insns.add(new TabGet(dest, obj, key));
 
 		return e;
 	}
@@ -1127,6 +1112,30 @@ class IRTranslatorTransformer extends Transformer {
 		List<Val> ts = new ArrayList<>();
 		nameFunctions(node.vars(), node.exprs());
 
+		// the tables and keys of all targets come first, as in Lua: a store doesn't change them
+		// (in "a, a[1] = x, y", a[1] is in the table a refers to before the assignment)
+		List<Val> objs = new ArrayList<>();
+		List<Val> keys = new ArrayList<>();
+		for (LValueExpr lv : node.vars()) {
+			if (lv instanceof IndexExpr) {
+				IndexExpr ie = (IndexExpr) lv;
+				enterExpr(ie);
+				try {
+					ie.object().accept(this);
+					objs.add(popVal());
+					ie.key().accept(this);
+					keys.add(popVal());
+				}
+				finally {
+					leaveExpr();
+				}
+			}
+			else {
+				objs.add(null);
+				keys.add(null);
+			}
+		}
+
 		Iterator<Expr> eit = node.exprs().iterator();
 		while (eit.hasNext()) {
 			Expr e = eit.next();
@@ -1166,12 +1175,18 @@ class IRTranslatorTransformer extends Transformer {
 			srcs.add(src);
 		}
 
-		Iterator<Val> sit = srcs.iterator();
-		for (LValueExpr lv : node.vars()) {
-			vals.push(sit.next());
-			assigning = true;
-			lv.accept(this);
-			assigning = false;
+		for (int k = 0; k < node.vars().size(); k++) {
+			LValueExpr lv = node.vars().get(k);
+			if (lv instanceof IndexExpr) {
+				insns.atLine(lv.line());
+				insns.add(new TabSet(objs.get(k), keys.get(k), srcs.get(k)));
+			}
+			else {
+				vals.push(srcs.get(k));
+				assigning = true;
+				lv.accept(this);
+				assigning = false;
+			}
 		}
 
 		endStatement();
