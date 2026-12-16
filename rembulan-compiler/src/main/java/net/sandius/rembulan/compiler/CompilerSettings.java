@@ -30,7 +30,9 @@ import java.util.Objects;
  *     <li><b>const folding</b> (boolean): when {@code true}, constants are folded at compile
  *       time (note that this does not have an influence on the number of ticks counted);</li>
  *     <li><b>const caching</b> (boolean): when {@code true}, boxed numeric constants are stored
- *       as static fields rather than being instantiated (and boxed) at execution time;</li>
+ *       as static fields rather than being instantiated (and boxed) at execution time (when
+ *       {@code false}, the constants a class file can't hold in the code are stored all the
+ *       same: those of a function beyond its first 1000, and strings over 1 KB);</li>
  *     <li><b>node size limit</b> (int): when positive, long functions are split up into smaller
  *       Java methods (each containing at most the specified number of IR nodes); otherwise,
  *       a single method containing the entire function code is generated. Java class files

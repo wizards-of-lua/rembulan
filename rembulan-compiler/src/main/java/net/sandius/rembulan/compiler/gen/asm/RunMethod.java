@@ -33,6 +33,7 @@ import org.objectweb.asm.tree.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import static org.objectweb.asm.Opcodes.*;
 
@@ -643,39 +644,14 @@ class RunMethod {
 		// switch on methodIdx
 
 		LabelNode l_after = new LabelNode();
-
 		LabelNode l_error = new LabelNode();
-		LabelNode[] l_invokes = new LabelNode[numOfSegments];
-		for (int i = 0; i < numOfSegments; i++) {
-			l_invokes[i] = new LabelNode();
-		}
 
-		il.add(new VarInsnNode(ILOAD, lv_methodIdx));
-		il.add(new TableSwitchInsnNode(0, numOfSegments - 1, l_error, l_invokes));
-
-		for (int i = 0; i < numOfSegments; i++) {
-			il.add(l_invokes[i]);
-			il.add(new FrameNode(F_SAME, 0, null, 0, null));
-			// push arguments to stack
-			il.add(new VarInsnNode(ALOAD, 0));
-			il.add(new VarInsnNode(ALOAD, LV_CONTEXT));
-			il.add(new VarInsnNode(ILOAD, lv_stateIdx));  // pass stateIdx to the sub-method
-			if (context.isVararg()) {
-				il.add(new VarInsnNode(ALOAD, LV_VARARGS));
-			}
-			for (int j = 0; j < numOfRegisters(); j++) {
-				il.add(new VarInsnNode(ALOAD, slotOffset() + j));
-			}
-
-			il.add(new MethodInsnNode(INVOKESPECIAL,
-					context.thisClassType().getInternalName(),
-					subRunMethodName(i),
-					subMethodType().getDescriptor(),
-					false));
-
-			il.add(new VarInsnNode(ASTORE, lv_savedState));
-			il.add(new JumpInsnNode(GOTO, l_after));
-		}
+		il.add(dispatch(0, numOfSegments - 1, lv_methodIdx, lv_stateIdx, l_error, () -> {
+			InsnList afterCall = new InsnList();
+			afterCall.add(new VarInsnNode(ASTORE, lv_savedState));
+			afterCall.add(new JumpInsnNode(GOTO, l_after));
+			return afterCall;
+		}));
 
 		// error state
 		il.add(errorState(l_error));
@@ -746,6 +722,161 @@ class RunMethod {
 		node.localVariables.add(new LocalVariableNode("stateIdx", Type.INT_TYPE.getDescriptor(), null, l_stateIdx, l_ret, lv_stateIdx));
 		node.localVariables.add(new LocalVariableNode("savedState", context.savedStateClassType().getDescriptor(), null, l_savedState, l_ret, lv_savedState));
 
+
+		return node;
+	}
+
+	/**
+	 * The bytes of code the calls of a method that dispatches to segments may take: a method has
+	 * at most 64 KB of code, and the run method has more code than its calls.
+	 */
+	private static final int DISPATCH_CODE_SIZE = 48 * 1024;
+
+	/**
+	 * Returns the most calls of segments (or of dispatcher methods) in one method: as many as fit
+	 * into {@link #DISPATCH_CODE_SIZE}, each loading all registers (up to two bytes each) and a few
+	 * other arguments, and taking an entry of the switch.
+	 */
+	private int maxCallsPerMethod() {
+		int bytesPerCall = 24 + 2 * (numOfRegisters() + 1);
+		return Math.max(2, DISPATCH_CODE_SIZE / bytesPerCall);
+	}
+
+	/**
+	 * Returns how many segments each call of a method that dispatches to the segments {@code lo}
+	 * to {@code hi} reaches: 1 if the calls fit into one method (each calls a segment), otherwise
+	 * a power of {@link #maxCallsPerMethod()} (each calls a dispatcher method for that many).
+	 */
+	private int segmentsPerCall(int lo, int hi) {
+		int max = maxCallsPerMethod();
+		int n = hi - lo + 1;
+		int perCall = 1;
+		while ((n + perCall - 1) / perCall > max) {
+			perCall *= max;
+		}
+		return perCall;
+	}
+
+	/** Not {@code run_...}: it runs no Lua code (stack traces take those methods for Lua frames). */
+	private String dispatcherMethodName(int lo, int hi) {
+		return "dispatch_" + lo + "_" + hi;
+	}
+
+	/**
+	 * Returns the code that calls the segment {@code methodIdx} (in the local variable
+	 * {@code lv_methodIdx}), one of the segments {@code lo} to {@code hi}, passing it its state
+	 * index (in {@code lv_stateIdx}). If the calls of all those segments don't fit into one
+	 * method, it calls dispatcher methods instead, each doing the same for a part of them (they
+	 * go to {@link #methodNodes}). After each call, the saved state that it returns is on the
+	 * stack, and the code from {@code afterCall} follows.
+	 */
+	private InsnList dispatch(int lo, int hi, int lv_methodIdx, int lv_stateIdx, LabelNode l_error,
+			Supplier<InsnList> afterCall) {
+
+		InsnList il = new InsnList();
+
+		int perCall = segmentsPerCall(lo, hi);
+		int numOfCalls = (hi - lo) / perCall + 1;
+
+		LabelNode[] l_calls = new LabelNode[numOfCalls];
+		for (int k = 0; k < numOfCalls; k++) {
+			l_calls[k] = new LabelNode();
+		}
+
+		// switch on (methodIdx - lo) / perCall
+		il.add(new VarInsnNode(ILOAD, lv_methodIdx));
+		if (lo != 0) {
+			il.add(ASMUtils.loadInt(lo));
+			il.add(new InsnNode(ISUB));
+		}
+		if (perCall != 1) {
+			il.add(ASMUtils.loadInt(perCall));
+			il.add(new InsnNode(IDIV));
+		}
+		il.add(new TableSwitchInsnNode(0, numOfCalls - 1, l_error, l_calls));
+
+		for (int k = 0; k < numOfCalls; k++) {
+			int first = lo + k * perCall;
+			int last = Math.min(hi, first + perCall - 1);
+			boolean segment = first == last;
+
+			il.add(l_calls[k]);
+			il.add(new FrameNode(F_SAME, 0, null, 0, null));
+			// push arguments to stack
+			il.add(new VarInsnNode(ALOAD, 0));
+			il.add(new VarInsnNode(ALOAD, LV_CONTEXT));
+			// a segment gets its state index, a dispatcher method the resumption point
+			il.add(new VarInsnNode(ILOAD, segment ? lv_stateIdx : LV_RESUME));
+			if (context.isVararg()) {
+				il.add(new VarInsnNode(ALOAD, LV_VARARGS));
+			}
+			for (int j = 0; j < numOfRegisters(); j++) {
+				il.add(new VarInsnNode(ALOAD, slotOffset() + j));
+			}
+
+			if (!segment) {
+				methodNodes.add(emitDispatcherMethod(first, last));
+			}
+			il.add(new MethodInsnNode(INVOKESPECIAL,
+					context.thisClassType().getInternalName(),
+					segment ? subRunMethodName(first) : dispatcherMethodName(first, last),
+					subMethodType().getDescriptor(),
+					false));
+
+			il.add(afterCall.get());
+		}
+
+		return il;
+	}
+
+	/**
+	 * Returns a dispatcher method for the segments {@code lo} to {@code hi}: it has the parameters
+	 * of a segment, but gets the resumption point instead of a state index; it calls the segment
+	 * of the resumption point with its state index, and returns what the segment returns.
+	 */
+	private MethodNode emitDispatcherMethod(int lo, int hi) {
+		MethodNode node = new MethodNode(
+				ACC_PRIVATE,
+				dispatcherMethodName(lo, hi),
+				subMethodType().getDescriptor(),
+				null,
+				throwsExceptions());
+
+		InsnList il = node.instructions;
+
+		int lvOffset = slotOffset() + numOfRegisters();
+		int lv_methodIdx = lvOffset + 0;
+		int lv_stateIdx  = lvOffset + 1;
+
+		// methodIdx = rp >>> stShiftSegment
+		il.add(new VarInsnNode(ILOAD, LV_RESUME));
+		il.add(ASMUtils.loadInt(stShiftSegment));
+		il.add(new InsnNode(IUSHR));
+		il.add(new VarInsnNode(ISTORE, lv_methodIdx));
+
+		// stateIdx = (rp & ((1 << stShiftLabelIdx) - 1)) - ((rp & ((1 << stShiftSegment) - 1)) >>> stShiftLabelIdx),
+		// as in the run method
+		il.add(new VarInsnNode(ILOAD, LV_RESUME));
+		il.add(ASMUtils.loadInt((1 << stShiftLabelIdx) - 1));
+		il.add(new InsnNode(IAND));
+		il.add(new VarInsnNode(ILOAD, LV_RESUME));
+		il.add(ASMUtils.loadInt((1 << stShiftSegment) - 1));
+		il.add(new InsnNode(IAND));
+		il.add(ASMUtils.loadInt(stShiftLabelIdx));
+		il.add(new InsnNode(IUSHR));
+		il.add(new InsnNode(ISUB));
+		il.add(new VarInsnNode(ISTORE, lv_stateIdx));
+
+		il.add(new LabelNode());
+		il.add(new FrameNode(F_APPEND, 2, new Object[] { Opcodes.INTEGER, Opcodes.INTEGER }, 0, null));
+
+		LabelNode l_error = new LabelNode();
+		il.add(dispatch(lo, hi, lv_methodIdx, lv_stateIdx, l_error, () -> {
+			InsnList afterCall = new InsnList();
+			afterCall.add(new InsnNode(ARETURN));
+			return afterCall;
+		}));
+		il.add(errorState(l_error));
 
 		return node;
 	}

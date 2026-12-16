@@ -29,6 +29,11 @@ import org.junit.runners.MethodSorters;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class LargeChunkTest extends TestBase {
 
+	/** The settings the chunks are compiled with: those of the tests (subclasses change them). */
+	protected CompilerSettings settings() {
+		return compilerSettings();
+	}
+
 	@Test
 	public void test_table_literal_with_6000_records() throws Exception {
 		int n = 6000;
@@ -48,7 +53,7 @@ public class LargeChunkTest extends TestBase {
 		program.append("end\n");
 		program.append("return #t\n");
 
-		Object[] actual = run(program.toString());
+		Object[] actual = run(settings(), program.toString());
 
 		assertThat(actual).isEqualTo(new Object[] { (long) n });
 	}
@@ -69,7 +74,7 @@ public class LargeChunkTest extends TestBase {
 		program.append("end\n");
 		program.append("return #t\n");
 
-		Object[] actual = run(program.toString());
+		Object[] actual = run(settings(), program.toString());
 
 		assertThat(actual).isEqualTo(new Object[] { (long) n });
 	}
@@ -85,7 +90,7 @@ public class LargeChunkTest extends TestBase {
 		String program = "local s = \"" + literal + "\"\n"
 				+ "return #s, s == string.rep(\"" + unit + "\", 30000), s:byte(3), s:byte(4), s:byte(-1)";
 
-		Object[] actual = run(program);
+		Object[] actual = run(settings(), program);
 
 		assertThat(actual).isEqualTo(new Object[] { 150000L, true, 0L, 128L, 255L });
 	}
@@ -102,7 +107,7 @@ public class LargeChunkTest extends TestBase {
 		program.append("return 1 / z == -math.huge, -9223372036854775807 - 1 == min, 0x7fffffffffffffff,"
 				+ " 1e308, #filler\n");
 
-		Object[] actual = run(program.toString());
+		Object[] actual = run(settings(), program.toString());
 
 		assertThat(actual).isEqualTo(new Object[] { true, true, Long.MAX_VALUE, 1e308, 2000L });
 	}
@@ -118,7 +123,7 @@ public class LargeChunkTest extends TestBase {
 		program.append("local t = make()\n");
 		program.append("return #t, t[1], t[" + n + "], make()[4321]\n");
 
-		Object[] actual = run(program.toString());
+		Object[] actual = run(settings(), program.toString());
 
 		assertThat(actual).isEqualTo(new Object[] { (long) n, "s0", "s" + (n - 1), "s4320" });
 	}

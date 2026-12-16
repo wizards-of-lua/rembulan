@@ -225,6 +225,14 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		return constants.accessInsns(constValue);
 	}
 
+	/**
+	 * Whether the code takes the constant {@code value} from the cached constants: with const
+	 * caching, and without it where the class file can't hold it in the code.
+	 */
+	private boolean loadsCachedConst(Object value) {
+		return context.compilerSettings.constCaching() || !constants.loadsInline(value);
+	}
+
 	public AbstractInsnNode loadExecutionContext() {
 		return new VarInsnNode(ALOAD, runMethod.LV_CONTEXT);
 	}
@@ -521,7 +529,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(LoadConst.Int node) {
-		if (context.compilerSettings.constCaching()) {
+		if (loadsCachedConst(node.value())) {
 			il.add(loadCachedConst(node.value()));
 		}
 		else {
@@ -533,7 +541,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(LoadConst.Flt node) {
-		if (context.compilerSettings.constCaching()) {
+		if (loadsCachedConst(node.value())) {
 			il.add(loadCachedConst(node.value()));
 		}
 		else {
@@ -547,7 +555,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	public void visit(LoadConst.Str node) {
 		// use byte strings?
 		if (context.compilerSettings.byteStrings()) {
-			if (context.compilerSettings.constCaching()) {
+			if (loadsCachedConst(node.value())) {
 				il.add(loadCachedConst(node.value()));
 			}
 			else {

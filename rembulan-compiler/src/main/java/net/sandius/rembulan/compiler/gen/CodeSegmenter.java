@@ -49,6 +49,9 @@ public final class CodeSegmenter {
 			return SegmentedCode.singleton(code);
 		}
 		else {
+			// with a limit of 1, a segment after a split would hold only the line info carried
+			// over, and the splitting would go on without end
+			limit = Math.max(limit, 2);
 			List<List<BasicBlock>> segmentBlocks = new ArrayList<>();
 
 			List<BasicBlock> currentSegment = new ArrayList<>();

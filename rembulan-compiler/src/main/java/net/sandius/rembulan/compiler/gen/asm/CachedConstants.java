@@ -31,9 +31,11 @@ import org.objectweb.asm.tree.TypeInsnNode;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.*;
 
@@ -44,6 +46,10 @@ import static org.objectweb.asm.Opcodes.*;
  * long strings, are packed into the static array {@code _k} (see {@link PackedConstants}), so that
  * a large chunk exceeds neither the size limit of the static initialiser, nor that of the constant
  * pool, nor that of a string constant.</p>
+ *
+ * <p>Code compiled without const caching creates its constants where it uses them, and asks
+ * {@link #loadsInline(Object)} first: the same limits keep the constants the class file can't
+ * hold in the code (beyond the first {@link #MAX_FIELDS}, and long strings) here.</p>
  */
 class CachedConstants {
 
@@ -61,12 +67,42 @@ class CachedConstants {
 	private final List<Object> packed;
 	private final Map<Object, Integer> packedIndices;
 
+	/** Code compiled without const caching: the constants it creates where it uses them, by key. */
+	private final Set<Object> inline;
+
 	CachedConstants(Type ownerClassType) {
 		this.ownerClassType = Objects.requireNonNull(ownerClassType);
 		this.fields = new ArrayList<>();
 		this.fieldsByValue = new HashMap<>();
 		this.packed = new ArrayList<>();
 		this.packedIndices = new HashMap<>();
+		this.inline = new HashSet<>();
+	}
+
+	/**
+	 * For code compiled without const caching: returns {@code true} if the code creates the
+	 * constant {@code value} where it uses it, {@code false} if it takes it from these constants
+	 * ({@link #accessInsns(Object)}). As many constants as get a field with const caching are
+	 * created in the code; further ones and long strings would exceed the limits of the class file.
+	 *
+	 * @param value  the constant
+	 * @return  {@code true} if the code creates {@code value} where it uses it
+	 */
+	public boolean loadsInline(Object value) {
+		if (isLongString(value)) {
+			return false;
+		}
+		Object key = keyOf(value);
+		if (inline.contains(key)) {
+			return true;
+		}
+		else if (inline.size() < MAX_FIELDS) {
+			inline.add(key);
+			return true;
+		}
+		else {
+			return false;
+		}
 	}
 
 	public boolean isEmpty() {

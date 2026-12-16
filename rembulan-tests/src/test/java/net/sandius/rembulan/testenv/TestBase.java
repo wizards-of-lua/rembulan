@@ -94,6 +94,12 @@ public class TestBase extends Assertions {
 
 	public Object[] run(String program, Object... args)
 			throws LoaderException, CallException, CallPausedException, InterruptedException {
+		return run(compilerSettings(), program, args);
+	}
+
+	/** Runs the program as {@link #run(String, Object...)} does, compiled with {@code settings}. */
+	public Object[] run(CompilerSettings settings, String program, Object... args)
+			throws LoaderException, CallException, CallPausedException, InterruptedException {
 		// compile the program
 		StateContext state = StateContexts.newDefaultInstance();
 		RuntimeEnvironment runtimeEnvironment = RuntimeEnvironments.system(System.in, out, System.err);
@@ -101,7 +107,7 @@ public class TestBase extends Assertions {
 		Table env = StandardLibrary.in(runtimeEnvironment).installInto(state);
 		IoLib.installInto(state, env, runtimeEnvironment);
 
-		ChunkLoader loader = CompilerChunkLoader.of(compilerSettings(), "LuaProgramBytecode");
+		ChunkLoader loader = CompilerChunkLoader.of(settings, "LuaProgramBytecode");
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "LuaProgramChunk", program);
 
 		// run program in order to declare the "dummy" function
