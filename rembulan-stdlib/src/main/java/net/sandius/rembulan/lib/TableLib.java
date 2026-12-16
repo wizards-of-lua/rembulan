@@ -1207,6 +1207,8 @@ public final class TableLib {
 			public final Table t;
 			public final LuaFunction comp;
 
+			// the node a siftDown began at: heapify's position
+			public final long start;
 			public final long i;
 			public final long len;
 			public final long j;
@@ -1216,12 +1218,13 @@ public final class TableLib {
 			public final Object o3;
 
 			private SuspendedState(int state, int siftState, ArgumentIterator args, Table t, LuaFunction comp,
-								   long i, long len, long j, Object o1, Object o2, Object o3) {
+								   long start, long i, long len, long j, Object o1, Object o2, Object o3) {
 				this.state = state;
 				this.siftState = siftState;
 				this.t = t;
 				this.args = args;
 				this.comp = comp;
+				this.start = start;
 				this.i = i;
 				this.len = len;
 				this.j = j;
@@ -1264,7 +1267,7 @@ public final class TableLib {
 				}
 			}
 			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new SuspendedState(state, -1, args, t, null, 1, -1, -1, null, null, null));
+				throw ct.resolve(this, new SuspendedState(state, -1, args, t, null, -1, 1, -1, -1, null, null, null));
 			}
 
 			prepareLoop(context, args, t, len);
@@ -1418,7 +1421,7 @@ public final class TableLib {
 					}
 				}
 				catch (UnresolvedControlThrowable ct) {
-					throw ct.resolve(this, new SuspendedState(state, -1, null, t, comp, -1, end, -1, beginValue, endValue, null));
+					throw ct.resolve(this, new SuspendedState(state, -1, null, t, comp, -1, -1, end, -1, beginValue, endValue, null));
 				}
 			}
 		}
@@ -1437,11 +1440,11 @@ public final class TableLib {
 
 		private void doSiftDown(ExecutionContext context, int state, Table t, LuaFunction comp, long start, long end)
 				throws ResolvedControlThrowable {
-			siftDown(context, state, 0, t, comp, start, end, 0, null, null, null);
+			siftDown(context, state, 0, t, comp, start, start, end, 0, null, null, null);
 		}
 
 		private void siftDown(ExecutionContext context, final int state, int siftState, Table t, LuaFunction comp,
-							  long root, long end, long child, Object rootValue, Object childValue, Object tmp)
+							  long start, long root, long end, long child, Object rootValue, Object childValue, Object tmp)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1520,7 +1523,7 @@ public final class TableLib {
 				}
 			}
 			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new SuspendedState(state, siftState, null, t, comp, root, end, child, rootValue, childValue, tmp));
+				throw ct.resolve(this, new SuspendedState(state, siftState, null, t, comp, start, root, end, child, rootValue, childValue, tmp));
 			}
 
 		}
@@ -1576,11 +1579,11 @@ public final class TableLib {
 			else {
 				if (ss.siftState >= 0) {
 					// resume a siftDown
-					siftDown(context, ss.state, ss.siftState, ss.t, ss.comp, ss.i, ss.len, ss.j, ss.o1, ss.o2, ss.o3);
+					siftDown(context, ss.state, ss.siftState, ss.t, ss.comp, ss.start, ss.i, ss.len, ss.j, ss.o1, ss.o2, ss.o3);
 				}
 
 				if (ss.state < STATE_OFFSET_SORT) {
-					heapify(context, ss.state, ss.t, ss.comp, ss.i, ss.len);
+					heapify(context, ss.state, ss.t, ss.comp, ss.start, ss.len);
 					sort(context, STATE_OFFSET_SORT, ss.t, ss.comp, ss.len, null, null);
 				}
 				else {
