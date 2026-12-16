@@ -1278,20 +1278,16 @@ public final class StringLib {
 					return;
 				}
 				else {
-					s = Conversions.toHumanReadableString(v).toRawString();
+					s = BasicLib.ToString.toStringWithName(context, v).toRawString();
 				}
 			}
 			bld.append(justified(width, flags, trimmed(precision, s)));
 		}
 
 		private static void resume_s(ExecutionContext context, WorkMeter work, StringBuilder bld, int width, int flags, int precision) {
-			Object o = context.getReturnBuffer().get0();
-			ByteString sv = Conversions.stringValueOf(o);
-			if (sv != null) {
-				work.add(2L * sv.lengthEstimate() * WorkMeter.CONVERT_BYTE);
-			}
-			String s = sv != null ? sv.toRawString() : "";
-			bld.append(justified(width, flags, trimmed(precision, s)));
+			ByteString sv = BasicLib.ToString.resultOfToString(context.getReturnBuffer().get0());
+			work.add(2L * sv.lengthEstimate() * WorkMeter.CONVERT_BYTE);
+			bld.append(justified(width, flags, trimmed(precision, sv.toRawString())));
 		}
 
 		private void format_q(WorkMeter work, StringBuilder bld, ArgumentIterator args) {

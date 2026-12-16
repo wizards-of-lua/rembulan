@@ -18,7 +18,9 @@ package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaObject;
 import net.sandius.rembulan.LuaRuntimeException;
+import net.sandius.rembulan.Metatables;
 import net.sandius.rembulan.NoIntegerRepresentationException;
 import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.Table;
@@ -49,25 +51,39 @@ final class Errors {
 		return new NoIntegerRepresentationException();
 	}
 
+	private static final ByteString MT_NAME = ByteString.constOf("__name");
+
+	/**
+	 * The type of a value in a message, as in Lua: for a table or userdata whose metatable has a
+	 * string {@code "__name"}, that name.
+	 */
+	private static String typeNameOf(Object o) {
+		if (o instanceof LuaObject) {
+			Object name = Metatables.getMetamethod(MT_NAME, (LuaObject) o);
+			if (name instanceof ByteString || name instanceof String) {
+				return name.toString();
+			}
+		}
+		return PlainValueTypeNamer.INSTANCE.typeNameOf(o).toString();
+	}
+
 	private static String attemptTemplateMessage(String opName, String target) {
 		return "attempt to " + opName + " a " + target + " value";
 	}
 
 	static IllegalOperationAttemptException illegalArithmeticAttempt(Object a, Object b) {
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(Conversions.numericalValueOf(a) == null ? a : b);
-		return new IllegalOperationAttemptException(
-				attemptTemplateMessage("perform arithmetic on", typeName.toString()));
+		String typeName = typeNameOf(Conversions.numericalValueOf(a) == null ? a : b);
+		return new IllegalOperationAttemptException(attemptTemplateMessage("perform arithmetic on", typeName));
 	}
 
 	static IllegalOperationAttemptException illegalArithmeticAttempt(Object o) {
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(o);
-		return new IllegalOperationAttemptException(
-				attemptTemplateMessage("perform arithmetic on", typeName.toString()));
+		String typeName = typeNameOf(o);
+		return new IllegalOperationAttemptException(attemptTemplateMessage("perform arithmetic on", typeName));
 	}
 
 	static IllegalOperationAttemptException illegalComparisonAttempt(Object a, Object b) {
-		ByteString ta = PlainValueTypeNamer.INSTANCE.typeNameOf(a);
-		ByteString tb = PlainValueTypeNamer.INSTANCE.typeNameOf(b);
+		String ta = typeNameOf(a);
+		String tb = typeNameOf(b);
 		String message = ta.equals(tb)
 				? "attempt to compare two " + ta + " values"
 				: "attempt to compare " + ta + " with " + tb;
@@ -75,16 +91,14 @@ final class Errors {
 	}
 
 	static IllegalOperationAttemptException illegalCallAttempt(Object o) {
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(o);
-		return new IllegalOperationAttemptException(
-				attemptTemplateMessage("call", typeName.toString()));
+		String typeName = typeNameOf(o);
+		return new IllegalOperationAttemptException(attemptTemplateMessage("call", typeName));
 	}
 
 	static IllegalOperationAttemptException illegalIndexAttempt(Object table, Object key) {
 		Object o = table instanceof Table ? key : table;
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(o);
-		return new IllegalOperationAttemptException(
-				attemptTemplateMessage("index", typeName.toString()));
+		String typeName = typeNameOf(o);
+		return new IllegalOperationAttemptException(attemptTemplateMessage("index", typeName));
 	}
 
 	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(Object a, Object b) {
@@ -92,9 +106,9 @@ final class Errors {
 
 		if (Conversions.numericalValueOf(nonNumeric) == null) {
 			// indeed it's not a number
-			ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(nonNumeric);
+			String typeName = typeNameOf(nonNumeric);
 			return new IllegalOperationAttemptException(
-					attemptTemplateMessage("perform bitwise operation on", typeName.toString()));
+					attemptTemplateMessage("perform bitwise operation on", typeName));
 		}
 		else {
 			return new IllegalOperationAttemptException(Errors.noIntegerRepresentation());
@@ -104,9 +118,9 @@ final class Errors {
 	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(Object o) {
 		if (Conversions.numericalValueOf(o) == null) {
 			// indeed it's not a number
-			ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(o);
+			String typeName = typeNameOf(o);
 			return new IllegalOperationAttemptException(
-					attemptTemplateMessage("perform bitwise operation on", typeName.toString()));
+					attemptTemplateMessage("perform bitwise operation on", typeName));
 		}
 		else {
 			return new IllegalOperationAttemptException(Errors.noIntegerRepresentation());
@@ -114,14 +128,13 @@ final class Errors {
 	}
 
 	static IllegalOperationAttemptException illegalGetLengthAttempt(Object o) {
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(o);
+		String typeName = typeNameOf(o);
 		return new IllegalOperationAttemptException("attempt to get length of a " + typeName + " value");
 	}
 
 	static IllegalOperationAttemptException illegalConcatenationAttempt(Object a, Object b) {
-		ByteString typeName = PlainValueTypeNamer.INSTANCE.typeNameOf(Conversions.stringValueOf(a) == null ? a : b);
-		return new IllegalOperationAttemptException(
-				attemptTemplateMessage("concatenate", typeName.toString()));
+		String typeName = typeNameOf(Conversions.stringValueOf(a) == null ? a : b);
+		return new IllegalOperationAttemptException(attemptTemplateMessage("concatenate", typeName));
 	}
 
 	static IllegalCoroutineStateException illegalYieldAttempt() {

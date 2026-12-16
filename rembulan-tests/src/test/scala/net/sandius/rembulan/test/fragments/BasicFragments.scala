@@ -1150,7 +1150,7 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
       |return ts, type(ts)
     """
   }
-  ToStringMetamethod in BasicContext succeedsWith (null, "nil")
+  ToStringMetamethod in BasicContext failsWith "'__tostring' must return a string"
 
   val SimpleToNumber = fragment ("SimpleToNumber") {
     """local a = tonumber("123.5")

@@ -165,6 +165,6 @@ public class BasicLib_PrintResumeTest extends TestBase {
 
 		// Then:
 		assertThat(actual).isInstanceOf(CallException.class);
-		assertThat(actual.getCause()).hasMessageContaining("'tostring' must return a string to 'print'");
+		assertThat(actual.getCause()).hasMessageContaining("'__tostring' must return a string");
 	}
 }

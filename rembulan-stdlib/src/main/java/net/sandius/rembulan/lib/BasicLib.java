@@ -940,7 +940,7 @@ public final class BasicLib {
 			s = Conversions.canonicalRepresentationOf(s);
 
 			if (!(s instanceof ByteString)) {
-				throw new LuaRuntimeException("error calling 'print' ('tostring' must return a string to 'print')");
+				throw new LuaRuntimeException("'tostring' must return a string to 'print'");
 			}
 			try {
 				((ByteString) s).writeTo(out);
@@ -1140,7 +1140,7 @@ public final class BasicLib {
 			}
 			else {
 				// no metamethod, just call the default toString
-				ByteString s = Conversions.toHumanReadableString(arg);
+				ByteString s = toStringWithName(context, arg);
 				context.getReturnBuffer().setTo(s);
 			}
 		}
@@ -1148,8 +1148,39 @@ public final class BasicLib {
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			// trim to single value
-			Object result = context.getReturnBuffer().get0();
-			context.getReturnBuffer().setTo(result);
+			context.getReturnBuffer().setTo(resultOfToString(context.getReturnBuffer().get0()));
+		}
+
+		/** The result of {@code "__tostring"} as a string, as in Lua: a number is converted. */
+		static ByteString resultOfToString(Object result) {
+			ByteString s = result instanceof ByteString || result instanceof String || result instanceof Number
+					? Conversions.stringValueOf(result)
+					: null;
+			if (s == null) {
+				throw new LuaRuntimeException("'__tostring' must return a string");
+			}
+			return s;
+		}
+
+		/**
+		 * The string of a value without {@code "__tostring"}, as in Lua: as
+		 * {@link Conversions#toHumanReadableString(Object)}, with the {@code "__name"} of the
+		 * value's metatable as its type if that is a string.
+		 */
+		static ByteString toStringWithName(MetatableProvider metatableProvider, Object o) {
+			Object name = Metatables.getMetamethod(metatableProvider, MT_NAME, o);
+			switch (LuaType.typeOf(o)) {
+				case TABLE:
+				case FUNCTION:
+				case USERDATA:
+				case THREAD:
+					if (name instanceof ByteString || name instanceof String) {
+						return Conversions.stringValueOf(name).concat(String.format(": %#010x", o.hashCode()));
+					}
+					// fall through
+				default:
+					return Conversions.toHumanReadableString(o);
+			}
 		}
 
 	}
