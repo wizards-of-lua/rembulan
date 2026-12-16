@@ -44,6 +44,8 @@
 package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaMathOperators;
+import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.runtime.Dispatch;
@@ -773,7 +775,7 @@ public final class MathLib {
 		protected Number op(double x) {
 			double d = Math.ceil(x);
 			long l = (long) d;
-			return d == (double) l ? l : d;
+			return LuaMathOperators.hasExactIntegerRepresentation(d) ? (Number) l : (Number) d;
 		}
 
 		@Override
@@ -838,7 +840,7 @@ public final class MathLib {
 			long l = (long) d;
 			// Note: explicit type annotations are necessary: per JLS 15.25, the type of the
 			// expression would be *double* (not java.lang.Number) without them
-			return d == (double) l ? (Number) l : (Number) d;
+			return LuaMathOperators.hasExactIntegerRepresentation(d) ? (Number) l : (Number) d;
 		}
 
 		@Override
@@ -865,7 +867,8 @@ public final class MathLib {
 			if (x instanceof Float || x instanceof Double
 					|| y instanceof Float || y instanceof Double) {
 
-				result = Math.IEEEremainder(x.doubleValue(), y.doubleValue());
+				// as C's fmod: the quotient is truncated, not rounded
+				result = x.doubleValue() % y.doubleValue();
 			}
 			else {
 				long xi = x.longValue();
@@ -1098,6 +1101,9 @@ public final class MathLib {
 				// float in the range [0.0, 1.0)
 				result = random.nextDouble();
 			}
+			else if (args.size() > 2) {
+				throw new LuaRuntimeException("wrong number of arguments");
+			}
 			else {
 				long m = args.nextInteger();
 
@@ -1116,13 +1122,14 @@ public final class MathLib {
 						throw new BadArgumentException(1, name(), "interval is empty");
 					}
 
-					long limit = n - m + 1;  // including the upper bound
-
-					if (limit <= 0) {
+					if (m < 0 && n > Long.MAX_VALUE + m) {
 						throw new BadArgumentException(1, name(), "interval too large");
 					}
 
-					result = m + nextLong(limit);
+					long limit = n - m + 1;  // including the upper bound
+
+					// limit overflows when the interval has 2^63 integers
+					result = m + (limit > 0 ? nextLong(limit) : random.nextLong() & Long.MAX_VALUE);
 				}
 			}
 
@@ -1260,7 +1267,7 @@ public final class MathLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			long x = args.nextInteger();
 			long y = args.nextInteger();
-			context.getReturnBuffer().setTo((x - y) < 0);
+			context.getReturnBuffer().setTo(Long.compareUnsigned(x, y) < 0);
 		}
 
 	}
