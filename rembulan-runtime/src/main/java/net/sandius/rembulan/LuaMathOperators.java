@@ -271,6 +271,10 @@ public final class LuaMathOperators {
 	 *          where {@code a} and {@code b} are Lua floats
 	 */
 	public static double pow(double a, double b) {
+		// as C's pow: unlike Math.pow, 1 ^ b is 1 even for b = nan, and (-1) ^ (+-inf) is 1
+		if (a == 1.0 || (a == -1.0 && Double.isInfinite(b))) {
+			return 1.0;
+		}
 		return Math.pow(a, b);
 	}
 
