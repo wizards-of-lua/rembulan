@@ -1541,16 +1541,16 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
   IPairsWithPairsMetatable in BasicContext succeedsWith (classOf[LuaFunction], classOf[Table], 0)
 
   val IPairsNoTable = fragment ("IPairsNoTable") {
-    """ipairs(42)
+    """return ipairs(42)
     """
   }
-  IPairsNoTable in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'ipairs' (table expected, got number)")
+  IPairsNoTable in BasicContext succeedsWith (classOf[LuaFunction], 42, 0)
 
   val IPairsNoArg = fragment ("IPairsNoArg") {
     """ipairs()
     """
   }
-  IPairsNoArg in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'ipairs' (table expected, got no value)")
+  IPairsNoArg in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'ipairs' (value expected)")
 
   val SelectCount = fragment ("SelectCount") {
     """return select('#', 3, 2, x)

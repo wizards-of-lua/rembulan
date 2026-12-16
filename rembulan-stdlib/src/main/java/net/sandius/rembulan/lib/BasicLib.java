@@ -1028,10 +1028,11 @@ public final class BasicLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 
-			Table table = args.nextTable();
-			long index = args.nextInteger();
-
-			index += 1;
+			// as Lua: the index first, then any value, indexed as t[i] (nil if missing)
+			args.goTo(1);
+			long index = args.nextInteger() + 1;
+			args.rewind();
+			Object table = args.hasNext() ? args.nextAny() : null;
 
 			try {
 				Dispatch.index(context, table, index);
@@ -1108,7 +1109,7 @@ public final class BasicLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table t = args.nextTable();
+			Object t = args.nextAny();
 			context.getReturnBuffer().setTo(INext.INSTANCE, t, 0L);
 		}
 
