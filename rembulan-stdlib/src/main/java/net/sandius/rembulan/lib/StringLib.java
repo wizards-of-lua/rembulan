@@ -2023,6 +2023,14 @@ public final class StringLib {
 			return "pack";
 		}
 
+		/** As Lua, whose {@code str_pack} puts a nil after its arguments: a missing value is nil. */
+		private void requireValue(ArgumentIterator args, String expectedType) {
+			if (!args.hasNext()) {
+				throw new BadArgumentException(args.position() + 1, name(),
+						expectedType + " expected, got nil");
+			}
+		}
+
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			PackFormat format = new PackFormat(args.nextString(), name());
@@ -2039,6 +2047,7 @@ public final class StringLib {
 				padding(result, format.toAlign());
 				switch (format.kind()) {
 					case INT: {
+						requireValue(args, "number");
 						long n = args.nextInteger();
 						if (size < PackFormat.INTEGER_SIZE) {
 							long limit = 1L << (size * 8 - 1);
@@ -2051,6 +2060,7 @@ public final class StringLib {
 						break;
 					}
 					case UINT: {
+						requireValue(args, "number");
 						long n = args.nextInteger();
 						if (size < PackFormat.INTEGER_SIZE
 								&& Long.compareUnsigned(n, 1L << (size * 8)) >= 0) {
@@ -2061,6 +2071,7 @@ public final class StringLib {
 						break;
 					}
 					case FLOAT: {
+						requireValue(args, "number");
 						double n = args.nextFloat();
 						long bits = size == 4
 								? Float.floatToRawIntBits((float) n)
@@ -2070,6 +2081,7 @@ public final class StringLib {
 						break;
 					}
 					case CHAR: {
+						requireValue(args, "string");
 						ByteString s = args.nextString();
 						if (s.length() > size) {
 							throw new BadArgumentException(args.position(), name(),
@@ -2081,6 +2093,7 @@ public final class StringLib {
 						break;
 					}
 					case STRING: {
+						requireValue(args, "string");
 						ByteString s = args.nextString();
 						if (size < PackFormat.INTEGER_SIZE && s.length() >= 1L << (size * 8)) {
 							throw new BadArgumentException(args.position(), name(),
@@ -2093,6 +2106,7 @@ public final class StringLib {
 						break;
 					}
 					case ZSTR: {
+						requireValue(args, "string");
 						ByteString s = args.nextString();
 						if (s.contains((byte) 0)) {
 							throw new BadArgumentException(args.position(), name(), "string contains zeros");
