@@ -41,6 +41,12 @@ class Call {
 
 	private Cons<Coroutine> coroutineStack;
 
+	/**
+	 * The most coroutines in {@link #coroutineStack}, as PUC-Lua's limit of nested C calls
+	 * ({@code LUAI_MAXCCALLS}).
+	 */
+	private static final int MAX_COROUTINE_NESTING = 200;
+
 	private final AtomicInteger currentVersion;
 
 	private static final int VERSION_RUNNING = 0;
@@ -535,12 +541,18 @@ class Call {
 			Coroutine prev = coroutineStack.car;
 
 			boolean resumed = false;
-			try {
-				callStack = Coroutine._resume(prev, target, callStack);
-				resumed = true;
+			if (Cons.length(coroutineStack) >= MAX_COROUTINE_NESTING) {
+				// the stack is on the heap: without a limit, it would grow until the heap is used up
+				error = Errors.cStackOverflow();
 			}
-			catch (IllegalCoroutineStateException ex) {
-				error = ex;
+			else {
+				try {
+					callStack = Coroutine._resume(prev, target, callStack);
+					resumed = true;
+				}
+				catch (IllegalCoroutineStateException ex) {
+					error = ex;
+				}
 			}
 
 			if (resumed) {

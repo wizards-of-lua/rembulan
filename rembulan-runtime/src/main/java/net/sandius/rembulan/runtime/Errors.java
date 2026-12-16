@@ -136,4 +136,12 @@ final class Errors {
 		return new IllegalCoroutineStateException("cannot resume non-suspended coroutine");
 	}
 
+	/**
+	 * The Lua error of a resume beyond the most nested coroutines, as PUC-Lua's
+	 * "C stack overflow".
+	 */
+	static IllegalCoroutineStateException cStackOverflow() {
+		return new IllegalCoroutineStateException("C stack overflow");
+	}
+
 }
