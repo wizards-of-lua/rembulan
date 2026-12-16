@@ -196,7 +196,10 @@ public final class LuaMathOperators {
 	 *          where {@code a} and {@code b} are Lua floats
 	 */
 	public static double mod(double a, double b) {
-		return b != 0 ? a - b * Math.floor(a / b) : Double.NaN;
+		// C's fmod, as in Lua: exact for large quotients, a for an infinite b
+		double m = a % b;
+		// fmod truncates the quotient; the floor modulus has the sign of b
+		return m * b < 0 ? m + b : m;
 	}
 
 	/**
