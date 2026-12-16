@@ -1227,13 +1227,14 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
   }
   AssertWithBooleanErrorObject in BasicContext succeedsWith ("boolean", "boolean")
 
-  val AssertWithNumberErrorObjectIsCastToString = fragment ("AssertWithNumberErrorObjectIsCastToString") {
+  // as in Lua 5.3 (unlike 5.2), the number stays a number
+  val AssertWithNumberErrorObject = fragment ("AssertWithNumberErrorObject") {
     """local a, b = pcall(assert, false, 1)
       |local c, d = pcall(assert, false, 1.2)
       |return type(b), type(d)
     """
   }
-  AssertWithNumberErrorObjectIsCastToString in BasicContext succeedsWith ("string", "string")
+  AssertWithNumberErrorObject in BasicContext succeedsWith ("number", "number")
 
   val AssertWithTableErrorObject = fragment ("AssertWithTableErrorObject") {
     """local a, b = pcall(assert, false, {})

@@ -1378,15 +1378,8 @@ public final class BasicLib {
 			else {
 				final AssertionFailedException ex;
 				if (args.hasNext()) {
-					// message is defined
-					Object message = args.nextAny();
-					ByteString stringMessage = Conversions.stringValueOf(message);
-					if (stringMessage != null) {
-						ex = new AssertionFailedException(stringMessage);
-					}
-					else {
-						ex = new AssertionFailedException(message);
-					}
+					// message is defined: it is the error object as it is, as in error
+					ex = new AssertionFailedException(args.nextAny());
 				}
 				else {
 					// message not defined, use the default
