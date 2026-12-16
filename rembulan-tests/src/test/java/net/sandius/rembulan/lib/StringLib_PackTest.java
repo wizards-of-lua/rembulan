@@ -21,12 +21,11 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import java.io.ByteArrayOutputStream;
-
 /**
  * {@code string.pack}, {@code string.unpack} and {@code string.packsize} as in Lua 5.3
- * (issue #103): the official test suite's {@code tpack.lua}, and values and messages that it
- * checks only in part. The expected values are PUC-Lua 5.3.6's on Linux (x86-64).
+ * (issue #103): values and messages that the official test suite's {@code tpack.lua} (run by
+ * {@code LuaTestSuiteTest}) checks only in part. The expected values are PUC-Lua 5.3.6's on
+ * Linux (x86-64).
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class StringLib_PackTest extends TestBase {
@@ -41,13 +40,6 @@ public class StringLib_PackTest extends TestBase {
 			+ "  assert(not ok, 'no error')\n"
 			+ "  return (msg:gsub('^[^\\n]-:%d+: ', ''))\n"
 			+ "end\n";
-
-	@Test
-	public void test_official_tpack_lua() throws Exception {
-		ByteArrayOutputStream output = captureOutput();
-		run(loadResource("/lua-5.3.4-tests/tpack.lua"));
-		assertThat(getString(output)).startsWith("testing pack/unpack\n").endsWith("OK\n");
-	}
 
 	@Test
 	public void test_pack() throws Exception {
