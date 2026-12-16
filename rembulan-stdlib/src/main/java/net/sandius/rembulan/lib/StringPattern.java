@@ -170,6 +170,13 @@ import java.util.Set;
  * <p>As a special case, the empty capture {@code ()} captures the current string position (a
  * number). For instance, if we apply the pattern {@code "()aa()"} on the string
  * {@code "flaaap"}, there will be two captures: 3 and 5.</p>
+ *
+ * <h2>Errors:</h2>
+ *
+ * <p>A malformed pattern raises the error of Lua 5.3 (e.g. "malformed pattern (missing ']')"),
+ * as do more than 32 captures ("too many captures") and a match in more than 200 nested matches
+ * ("pattern too complex"). Unlike Lua, which raises the error of a malformed pattern only when the
+ * match reaches the malformed part, this class checks the whole pattern before it matches.</p>
  */
 public class StringPattern {
 
@@ -544,9 +551,11 @@ public class StringPattern {
 		private final int[] capBegin;
 		private final Object[] cap;
 		private final WorkMeter meter;
+		/** The nested matches it is in, as Lua counts them (see {@link #nextNested(int)}). */
+		private final int depth;
 
 		MatchState(int piIdx, List<PI> pis, String str, int strIdx, int[] capBegin, Object[] cap,
-				WorkMeter meter) {
+				WorkMeter meter, int depth) {
 			this.piIdx = piIdx;
 			this.pis = pis;
 			this.str = str;
@@ -554,19 +563,20 @@ public class StringPattern {
 			this.capBegin = capBegin;
 			this.cap = cap;
 			this.meter = meter;
+			this.depth = depth;
 		}
 
 		MatchState(List<PI> pis, String str, int strIdx, WorkMeter meter) {
-			this(0, pis, str, strIdx, new int[numCaptures], new Object[numCaptures], meter);
+			this(0, pis, str, strIdx, new int[numCaptures], new Object[numCaptures], meter, 1);
 		}
 
 		private PI pi() {
 			return pis.get(piIdx);
 		}
 
-		private MatchState nextState(int strIdx) {
+		private MatchState nextState(int strIdx, int depth) {
 			if (piIdx + 1 < pis.size()) {
-				return new MatchState(piIdx + 1, pis, str, strIdx, capBegin, cap, meter);
+				return new MatchState(piIdx + 1, pis, str, strIdx, capBegin, cap, meter, depth);
 			}
 			else {
 				return null;
@@ -584,8 +594,25 @@ public class StringPattern {
 		}
 
 		public int next(int strIdx) {
+			return next(strIdx, depth);
+		}
+
+		/**
+		 * Like {@link #next(int)}, where Lua matches the rest of the pattern in a nested match: after
+		 * a capture begins or ends, and for each length that a repetition ({@code ?}, {@code *},
+		 * {@code +}, {@code -}) tries after it has matched a character. As in Lua, a match fails
+		 * with "pattern too complex" in more than 200 nested matches.
+		 */
+		public int nextNested(int strIdx) {
+			if (depth >= MAX_MATCH_DEPTH) {
+				throw new IllegalArgumentException("pattern too complex");
+			}
+			return next(strIdx, depth + 1);
+		}
+
+		private int next(int strIdx, int depth) {
 			meter.steps(1);
-			MatchState ms = nextState(strIdx);
+			MatchState ms = nextState(strIdx, depth);
 			if (ms != null) {
 				return ms.pi().match(ms);
 			}
@@ -611,6 +638,12 @@ public class StringPattern {
 	}
 
 	private static final int NO_MATCH = -1;
+
+	/** As Lua's {@code MAXCCALLS}: the nested matches of a match. */
+	static final int MAX_MATCH_DEPTH = 200;
+
+	/** As Lua's {@code LUA_MAXCAPTURES}. */
+	static final int MAX_CAPTURES = 32;
 
 	private static final PI_eos PI_EOS = new PI_eos();
 
@@ -675,8 +708,11 @@ public class StringPattern {
 						ms.meter.steps(max - min);
 					}
 
+					if (max == min) {
+						return ms.next(min);
+					}
 					for (int j = max; j >= min; j--) {
-						int nxt = ms.next(j);
+						int nxt = ms.nextNested(j);
 						if (nxt != NO_MATCH) {
 							return nxt;
 						}
@@ -698,9 +734,12 @@ public class StringPattern {
 						ms.meter.steps(max - min);
 					}
 
+					if (max == min) {
+						return ms.next(min);
+					}
 					// up to max included: the rest may only match after the whole run
 					for (int j = min; j <= max; j++) {
-						int nxt = ms.next(j);
+						int nxt = ms.nextNested(j);
 						if (nxt != NO_MATCH) {
 							return nxt;
 						}
@@ -725,7 +764,7 @@ public class StringPattern {
 						}
 
 						for (int j = max; j >= min; j--) {
-							int nxt = ms.next(j);
+							int nxt = ms.nextNested(j);
 							if (nxt != NO_MATCH) {
 								return nxt;
 							}
@@ -741,7 +780,7 @@ public class StringPattern {
 				case AT_MOST_ONCE: {
 					int c = ms.peek();
 					if (ccl.matches(c)) {
-						int nxt = ms.next(ms.strIdx + 1);
+						int nxt = ms.nextNested(ms.strIdx + 1);
 						if (nxt != NO_MATCH) {
 							return nxt;
 						}
@@ -917,7 +956,7 @@ public class StringPattern {
 		@Override
 		public int match(MatchState ms) {
 			ms.cap[index - 1] = Long.valueOf(ms.strIdx + 1);
-			return ms.next(ms.strIdx);
+			return ms.nextNested(ms.strIdx);
 		}
 
 	}
@@ -936,7 +975,7 @@ public class StringPattern {
 		@Override
 		public int match(MatchState ms) {
 			ms.capBegin[index - 1] = ms.strIdx;
-			return ms.next(ms.strIdx);
+			return ms.nextNested(ms.strIdx);
 		}
 
 	}
@@ -957,7 +996,7 @@ public class StringPattern {
 			int endIdx = Math.min(ms.str.length(), ms.strIdx);
 			String s = ms.str.substring(ms.capBegin[index - 1], endIdx);
 			ms.cap[index - 1] = s;
-			return ms.next(ms.strIdx);
+			return ms.nextNested(ms.strIdx);
 		}
 
 	}
@@ -989,8 +1028,8 @@ public class StringPattern {
 			assignedCaptures = new HashSet<>();
 		}
 
-		private static RuntimeException parseError(int index, String message) {
-			return new IllegalArgumentException("error at character " + index + ": " + message);
+		private static RuntimeException parseError(String message) {
+			return new IllegalArgumentException(message);
 		}
 
 		private char peek() {
@@ -998,7 +1037,7 @@ public class StringPattern {
 				return pattern.charAt(index);
 			}
 			else {
-				throw parseError(index, "unexpected <eos>");
+				throw parseError("malformed pattern (ends unexpectedly)");
 			}
 		}
 
@@ -1022,7 +1061,7 @@ public class StringPattern {
 				index += 1;
 			}
 			else {
-				throw parseError(index, "expected '" + c + "', got " + pretty(index));
+				throw parseError("malformed pattern (expected '" + c + "', got " + pretty(index) + ")");
 			}
 		}
 
@@ -1081,26 +1120,37 @@ public class StringPattern {
 		}
 
 		private CharacterSet characterSetBody() {
+			if (!isClosedSet()) {
+				throw parseError("malformed pattern (missing ']')");
+			}
 			List<CharacterSet.SetElement> elems = new ArrayList<>();
 			// As in Lua, the first character of a set belongs to it, even a ']'.
-			if (!isEos()) {
-				elems.add(characterSetElement());
-			}
+			elems.add(characterSetElement());
 			while (!isEos() && peek() != ']') {
 				elems.add(characterSetElement());
-			}
-
-			if (elems.isEmpty()) {
-				throw parseError(index, "empty character set");
 			}
 
 			return new CharacterSet(Collections.unmodifiableList(elems));
 		}
 
+		/** Whether the set body that begins here has its {@code ']'}, found as Lua does. */
+		private boolean isClosedSet() {
+			int i = index;
+			do {
+				if (i >= pattern.length()) {
+					return false;
+				}
+				if (pattern.charAt(i++) == '%' && i < pattern.length()) {
+					i++;  // an escaped character, even a ']'
+				}
+			} while (i >= pattern.length() || pattern.charAt(i) != ']');
+			return true;
+		}
+
 		private void PI_frontier(List<PI> pis) {
 			consume("%f");
 			if (!continuesWith("[")) {
-				throw parseError(index, "missing '[' after '%f' in pattern");
+				throw parseError("missing '[' after '%f' in pattern");
 			}
 			consume("[");
 			boolean complement = false;
@@ -1115,6 +1165,9 @@ public class StringPattern {
 
 		private void PI_balanced(List<PI> pis) {
 			consume("%b");
+			if (index + 1 >= pattern.length()) {
+				throw parseError("malformed pattern (missing arguments to '%b')");
+			}
 			char x = next();
 			char y = next();
 			pis.add(new PI_balanced(x, y));
@@ -1127,7 +1180,7 @@ public class StringPattern {
 				int cidx = (int) c - (int) '0';
 				// "(()%1)" and "()%2" should be rejected, but "(()%2)" is ok
 				if (!assignedCaptures.contains(cidx)) {
-					throw parseError(index, "capture #" + cidx + " not resolved at this point");
+					throw parseError("invalid capture index %" + c);
 				}
 				else {
 					pis.add(new PI_cmatch(cidx));
@@ -1135,7 +1188,7 @@ public class StringPattern {
 			}
 			else {
 				// %0 is the whole match in a replacement string, but no capture
-				throw parseError(index, "invalid capture index %" + c);
+				throw parseError("invalid capture index %" + c);
 			}
 		}
 
@@ -1159,7 +1212,7 @@ public class StringPattern {
 			// not at the end, '^' not at the start, a quantifier with nothing before it, a lone ']'.
 			// Only a ')' without its '(' is an error.
 			if (c == ')') {
-				throw parseError(index, "invalid pattern capture");
+				throw parseError("invalid pattern capture");
 			}
 			return new CC_lit(c);
 		}
@@ -1205,6 +1258,9 @@ public class StringPattern {
 				}
 				else {
 					consume("%");
+					if (isEos()) {
+						throw parseError("malformed pattern (ends with '%')");
+					}
 					char c = next();
 					return new CC_lit(c);
 				}
@@ -1278,11 +1334,17 @@ public class StringPattern {
 
 		private void PI_capture(List<PI> pis) {
 			int capIdx = nextCaptureIndex++;
+			if (capIdx > MAX_CAPTURES) {
+				throw parseError("too many captures");
+			}
 
 			consume('(');
 			List<PI> nested = new ArrayList<>();
 			while (!isEos() && peek() != ')') {
 				PI(nested);
+			}
+			if (isEos()) {
+				throw parseError("unfinished capture");
 			}
 			consume(')');
 
