@@ -40,6 +40,11 @@ public class Cons<T> {
 	public final Cons<T> cdr;
 
 	/**
+	 * The length of the list (so that {@link #length(Cons)} takes constant time).
+	 */
+	private final int length;
+
+	/**
 	 * Constructs a new cons list.
 	 *
 	 * @param car  head of the list, must not be {@code null}
@@ -50,6 +55,7 @@ public class Cons<T> {
 	public Cons(T car, Cons<T> cdr) {
 		this.car = Objects.requireNonNull(car);
 		this.cdr = cdr;
+		this.length = cdr != null ? cdr.length + 1 : 1;
 	}
 
 	/**
@@ -204,22 +210,13 @@ public class Cons<T> {
 	/**
 	 * Returns the length of the cons list {@code cons}.
 	 *
-	 * <p>The time complexity of this method is O(<i>n</i>), where <i>n</i> is the
-	 * number of elements in {@code cons}.</p>
+	 * <p>The time complexity of this method is O(1): each cons list knows its length.</p>
 	 *
 	 * @param cons  cons list to get the length of, may be {@code null} (i.e., empty)
 	 * @return  the length of {@code cons}
 	 */
 	public static int length(Cons<?> cons) {
-		int i = 0;
-		Cons<?> p = cons;
-
-		while (p != null) {
-			i += 1;
-			p = p.cdr;
-		}
-
-		return i;
+		return cons != null ? cons.length : 0;
 	}
 
 	/**

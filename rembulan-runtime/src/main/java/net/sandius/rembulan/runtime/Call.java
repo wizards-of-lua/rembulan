@@ -47,6 +47,15 @@ class Call {
 	 */
 	private static final int MAX_COROUTINE_NESTING = 200;
 
+	/**
+	 * The most calls that may wait in the running coroutine ({@link Resumer#callStack}). After a
+	 * pause or a yield, the calls wait there, on the heap, and not on the Java stack, whose
+	 * overflow ends an endless recursion otherwise: without a limit, one that pauses would grow
+	 * until the heap is used up. PUC-Lua limits its Lua stack ({@code LUAI_MAXSTACK}, 1,000,000
+	 * slots), which holds 77,000 to 1,000,000 calls, by the size of their frames.
+	 */
+	private static final int MAX_WAITING_CALLS = 200_000;
+
 	private final AtomicInteger currentVersion;
 
 	private static final int VERSION_RUNNING = 0;
@@ -615,6 +624,12 @@ class Call {
 					// top went on: it has taken the error, if there was one
 					error = null;
 					saveFrames(ct);
+					if (Cons.length(callStack) > MAX_WAITING_CALLS) {
+						// endless recursion that pauses: the innermost call raises the error, and
+						// the pause, yield or resume doesn't take place
+						error = Errors.stackOverflow();
+						continue;
+					}
 					ct.payload().accept(this);
 					return;
 				}
