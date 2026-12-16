@@ -685,14 +685,15 @@ public final class StringLib {
 		ModuleLib.install(env, "string", t);
 	}
 
-	private static int lowerBound(int i, int len) {
-		int j = i < 0 ? len + i + 1 : i;
+	// positions are Lua integers; lowerBound keeps a start beyond the end of the string as it is
+	private static long lowerBound(long i, int len) {
+		long j = i < 0 ? len + i + 1 : i;
 		return Math.max(1, j);
 	}
 
-	private static int upperBound(int i, int len) {
-		int j = i < 0 ? len + i + 1 : i;
-		return Math.max(0, Math.min(len, j));
+	private static int upperBound(long i, int len) {
+		long j = i < 0 ? len + i + 1 : i;
+		return (int) Math.max(0, Math.min(len, j));
 	}
 
 	// StringPattern works on raw strings, with one char for each byte. Captures are raw strings
@@ -781,7 +782,7 @@ public final class StringLib {
 
 			int len = s.length();
 
-			i = lowerBound(i, len);
+			i = (int) lowerBound(i, len);
 			j = upperBound(j, len);
 
 			if (i > j) {
@@ -856,7 +857,7 @@ public final class StringLib {
 			int init = args.nextOptionalInt(1);
 			boolean plain = args.nextOptionalBoolean(false);
 
-			init = lowerBound(init, str.length());
+			init = (int) lowerBound(init, str.length());
 			if (init > str.length() + 1) {
 				// the search starts after the end of the string: nothing can be found
 				context.getReturnBuffer().setTo(null);
@@ -1995,7 +1996,7 @@ public final class StringLib {
 			chargePreparation(context, (long) str.lengthEstimate() + patternStr.lengthEstimate(), patternStr);
 			String s = str.toRawString();
 			String pattern = patternStr.toRawString();
-			init = lowerBound(init, s.length());
+			init = (int) lowerBound(init, s.length());
 
 			StringPattern pat = StringPattern.fromString(pattern);
 
@@ -2263,8 +2264,8 @@ public final class StringLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString s = args.nextString();
-			int i = (int) args.nextInteger();
-			int j = (int) args.nextOptionalInteger(-1);
+			long i = args.nextInteger();
+			long j = args.nextOptionalInteger(-1);
 
 			int len = s.length();
 			i = lowerBound(i, len) - 1;
@@ -2274,7 +2275,7 @@ public final class StringLib {
 			if (i < j) {
 				// charged before the copy
 				WorkMeter.chargeBytes(context, j - i);
-				result = s.substring(i, j);
+				result = s.substring((int) i, (int) j);
 			}
 			else {
 				result = ByteString.empty();
