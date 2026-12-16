@@ -44,6 +44,8 @@
 package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.ByteStringBuilder;
+import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
@@ -92,7 +94,6 @@ public final class DebugLib {
 	static final LuaFunction SETMETATABLE = new SetMetatable();
 	static final LuaFunction SETUPVALUE = new SetUpvalue();
 	static final LuaFunction SETUSERVALUE = new SetUserValue();
-	static final LuaFunction TRACEBACK = new Traceback();
 	static final LuaFunction UPVALUEID = new UpvalueId();
 	static final LuaFunction UPVALUEJOIN = new UpvalueJoin();
 	
@@ -469,14 +470,20 @@ public final class DebugLib {
 	 * to start the traceback (default is 1, the function calling {@code traceback}).</p>
 	 * </blockquote>
 	 *
+	 * <p>Rembulan names a function by its name in the loaded modules, else as the main chunk or
+	 * by where it is defined; the names that calls use ({@code local 'f'} in PUC-Lua) are not
+	 * known. A function that calls {@code traceback} by a tail call has returned when it runs:
+	 * its level is shown as {@code (...tail calls...)}.</p>
+	 *
+	 * @param loaded  the table of loaded modules ({@code package.loaded}), where the names of
+	 *                functions are found; may be {@code null}
 	 * @return  the {@code debug.traceback} function
 	 *
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-debug.traceback">
 	 *     the Lua 5.3 Reference Manual entry for <code>debug.traceback</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction traceback() {
-		return TRACEBACK;
+	public static LuaFunction traceback(Table loaded) {
+		return new Traceback(loaded);
 	}
 
 	/**
@@ -561,7 +568,7 @@ public final class DebugLib {
 		t.rawset("setmetatable", setmetatable());
 		t.rawset("setupvalue", setupvalue());
 		t.rawset("setuservalue", setuservalue());
-		t.rawset("traceback", traceback());
+		t.rawset("traceback", traceback(loadedModules(env)));
 		t.rawset("upvalueid", upvalueid());
 		t.rawset("upvaluejoin", upvaluejoin());
 
@@ -629,6 +636,13 @@ public final class DebugLib {
 
 		/** The function that made a tail call: it has returned. */
 		static final Level TAIL_CALLS = new Level(null, "", null, null, -1);
+
+		/** Whether {@code value} is the function of this level. */
+		boolean is(Object value) {
+			return function != null
+					? value == function
+					: value instanceof LuaFunction && value.getClass().getName().equals(className);
+		}
 
 	}
 
@@ -774,6 +788,13 @@ public final class DebugLib {
 			}
 		}
 		return count;
+	}
+
+	/** The table of loaded modules of {@code env} ({@code package.loaded}), or {@code null}. */
+	private static Table loadedModules(Table env) {
+		Object pkg = env.rawget("package");
+		Object loaded = pkg instanceof Table ? ((Table) pkg).rawget("loaded") : null;
+		return loaded instanceof Table ? (Table) loaded : null;
 	}
 
 	static class UpvalueRef {
@@ -1251,11 +1272,150 @@ public final class DebugLib {
 
 	}
 
-	static class Traceback extends UnimplementedFunction {
-		// TODO
-		public Traceback() {
-			super("debug.traceback");
+	static class Traceback extends AbstractLibFunction {
+
+		/** The levels shown at the start and at the end of a traceback that leaves some out. */
+		private static final int LEVELS1 = 10;
+		private static final int LEVELS2 = 11;
+
+		/** The table of loaded modules, where the names of functions are found; may be null. */
+		private final Table loaded;
+
+		Traceback(Table loaded) {
+			this.loaded = loaded;
 		}
+
+		@Override
+		protected String name() {
+			return "traceback";
+		}
+
+		/** A call of {@code traceback}. */
+		private static class Request {
+			final Coroutine coroutine;
+			final boolean tailCall;
+			final ByteString message;
+			final long level;
+
+			Request(Coroutine coroutine, boolean tailCall, ByteString message, long level) {
+				this.coroutine = coroutine;
+				this.tailCall = tailCall;
+				this.message = message;
+				this.level = level;
+			}
+		}
+
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			Coroutine coroutine = nextCoroutine(context, args);
+			Object message = args.hasNext() ? args.peek() : null;
+			args.skip();
+			ByteString string = Conversions.stringValueOf(message);
+			if (string == null && message != null) {
+				// returned as it is
+				context.getReturnBuffer().setTo(message);
+				return;
+			}
+			Request request = new Request(coroutine, coroutine == null && calledByTailCall(), string,
+					args.nextOptionalInteger(coroutine == null ? 1 : 0));
+			if (coroutine == null) {
+				try {
+					context.unwind();
+				}
+				catch (UnresolvedControlThrowable ct) {
+					throw ct.resolve(this, request);
+				}
+			}
+			answer(context, request);
+		}
+
+		@Override
+		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+			answer(context, (Request) suspendedState);
+		}
+
+		private void answer(ExecutionContext context, Request request) {
+			List<Level> levels = levels(context, request.coroutine, this, request.tailCall);
+			ByteStringBuilder result = new ByteStringBuilder();
+			if (request.message != null) {
+				result.append(request.message).append("\n");
+			}
+			result.append("stack traceback:");
+			int last = levels.size() - 1;
+			int n1 = last - request.level > LEVELS1 + LEVELS2 ? LEVELS1 : -1;
+			for (long i = request.level; i >= 0 && i <= last; i++) {
+				if (n1-- == 0) {
+					result.append("\n\t...");
+					i = last - LEVELS2;
+				}
+				else if (levels.get((int) i) == Level.TAIL_CALLS) {
+					result.append("\n\t(...tail calls...)");
+				}
+				else {
+					Level level = levels.get((int) i);
+					result.append("\n\t").append(level.chunkName != null ? level.chunkName : "[C]").append(":");
+					if (level.line > 0) {
+						result.append(Integer.toString(level.line)).append(":");
+					}
+					result.append(" in ").append(functionName(level));
+				}
+			}
+			context.getReturnBuffer().setTo(result.toByteString());
+		}
+
+		/** The function of a level as PUC-Lua names it in a traceback. */
+		private String functionName(Level level) {
+			String global = globalName(level);
+			if (global != null) {
+				return "function '" + global + "'";
+			}
+			else if (level.chunkName == null || level.definition == null) {
+				return "?";
+			}
+			else if (level.definition.isMainChunk()) {
+				return "main chunk";
+			}
+			else {
+				return "function <" + level.chunkName + ":" + level.definition.line + ">";
+			}
+		}
+
+		/**
+		 * The name of a function in the loaded modules ({@code string.format}, {@code print} for a
+		 * function in {@code _G}), as PUC-Lua finds it; {@code null} if there is none.
+		 */
+		private String globalName(Level level) {
+			if (loaded == null) {
+				return null;
+			}
+			for (Object k = loaded.initialKey(); k != null; k = loaded.successorKeyOf(k)) {
+				Object v = loaded.rawget(k);
+				if (!isString(k)) {
+					continue;
+				}
+				String name = null;
+				if (level.is(v)) {
+					name = k.toString();
+				}
+				else if (v instanceof Table) {
+					Table module = (Table) v;
+					for (Object l = module.initialKey(); l != null && name == null; l = module.successorKeyOf(l)) {
+						if (isString(l) && level.is(module.rawget(l))) {
+							name = k + "." + l;
+						}
+					}
+				}
+				if (name != null) {
+					return name.startsWith("_G.") ? name.substring(3) : name;
+				}
+			}
+			return null;
+		}
+
+		private static boolean isString(Object o) {
+			return o instanceof ByteString || o instanceof String;
+		}
+
 	}
 
 }
