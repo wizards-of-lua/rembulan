@@ -477,22 +477,21 @@ public abstract class IoFile extends DefaultUserdata {
 			IoFile file = args.nextUserdata(typeName(), IoFile.class);
 
 			final Whence whence;
-			final long offset;
 
-			if (args.hasNext()) {
-				String s = args.nextString().toString(); // FIXME
+			ByteString whenceArg = args.nextOptionalString(null);
+			if (whenceArg != null) {
+				String s = whenceArg.toString(); // FIXME
 				Whence w = stringToWhence(s);
 				if (w == null) {
 					throw new BadArgumentException(1, name(), "invalid option '" + s + "'");
 				}
 
 				whence = w;
-				offset = args.nextOptionalInteger(0L);
 			}
 			else {
 				whence = Whence.CURRENT_POSITION;
-				offset = 0L;
 			}
+			final long offset = args.nextOptionalInteger(0L);
 
 			final long position;
 			try {

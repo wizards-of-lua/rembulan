@@ -759,7 +759,7 @@ public final class IoLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			if (args.hasNext()) {
+			if (args.hasNext() && args.peek() != null) {
 				Object arg = args.peek();
 				IoFile f;
 				if (arg instanceof ByteString) {
@@ -943,7 +943,8 @@ public final class IoLib {
 			final boolean binary;
 			final Mode mode;
 
-			String modeString = args.hasNext() ? args.nextString().toString() : null; // FIXME
+			ByteString modeArg = args.nextOptionalString(null);
+			String modeString = modeArg != null ? modeArg.toString() : null; // FIXME
 			if (modeString != null) {
 				if (modeString.endsWith("b")) {
 					binary = true;
@@ -1014,7 +1015,7 @@ public final class IoLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			if (args.hasNext()) {
+			if (args.hasNext() && args.peek() != null) {
 				Object arg = args.peek();
 				IoFile f;
 				if (arg instanceof ByteString) {

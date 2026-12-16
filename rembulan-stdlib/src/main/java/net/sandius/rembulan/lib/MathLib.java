@@ -768,7 +768,7 @@ public final class MathLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			double y = args.nextNumber().doubleValue();
-			double x = args.hasNext() ? args.nextNumber().doubleValue() : 1.0;
+			double x = args.nextOptionalFloat(1.0);
 			context.getReturnBuffer().setTo(Math.atan2(y, x));
 		}
 
@@ -910,7 +910,7 @@ public final class MathLib {
 			double ln = Math.log(x.doubleValue());
 			final double result;
 
-			if (args.hasNext()) {
+			if (args.hasNext() && args.peek() != null) {
 				// explicit base
 				double base = args.nextNumber().doubleValue();
 				result = ln / Math.log(base);
