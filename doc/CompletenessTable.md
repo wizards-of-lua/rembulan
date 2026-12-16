@@ -71,12 +71,12 @@ Statuses:
 | [`string.len`](http://www.lua.org/manual/5.3/manual.html#pdf-string.len) | ![complete](img/complete.png) | |
 | [`string.lower`](http://www.lua.org/manual/5.3/manual.html#pdf-string.lower) | ![complete](img/complete.png) | |
 | [`string.match`](http://www.lua.org/manual/5.3/manual.html#pdf-string.match) | ![complete](img/complete.png) | |
-| [`string.pack`](http://www.lua.org/manual/5.3/manual.html#pdf-string.pack) | ![not implemented](img/not-implemented.png) | |
-| [`string.packsize`](http://www.lua.org/manual/5.3/manual.html#pdf-string.packsize) | ![not implemented](img/not-implemented.png) | |
+| [`string.pack`](http://www.lua.org/manual/5.3/manual.html#pdf-string.pack) | ![complete](img/complete.png) | |
+| [`string.packsize`](http://www.lua.org/manual/5.3/manual.html#pdf-string.packsize) | ![complete](img/complete.png) | |
 | [`string.rep`](http://www.lua.org/manual/5.3/manual.html#pdf-string.rep) | ![complete](img/complete.png) | |
 | [`string.reverse`](http://www.lua.org/manual/5.3/manual.html#pdf-string.reverse) | ![complete](img/complete.png) | |
 | [`string.sub`](http://www.lua.org/manual/5.3/manual.html#pdf-string.sub) | ![complete](img/complete.png) | |
-| [`string.unpack`](http://www.lua.org/manual/5.3/manual.html#pdf-string.unpack) | ![not implemented](img/not-implemented.png) | |
+| [`string.unpack`](http://www.lua.org/manual/5.3/manual.html#pdf-string.unpack) | ![complete](img/complete.png) | |
 | [`string.upper`](http://www.lua.org/manual/5.3/manual.html#pdf-string.upper) | ![complete](img/complete.png) | |
 | [`utf8.char`](http://www.lua.org/manual/5.3/manual.html#pdf-utf8.char) | ![not implemented](img/not-implemented.png) | |
 | [`utf8.charpattern`](http://www.lua.org/manual/5.3/manual.html#pdf-utf8.charpattern) | ![not implemented](img/not-implemented.png) | |

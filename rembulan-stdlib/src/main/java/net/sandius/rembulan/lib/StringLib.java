@@ -52,7 +52,6 @@ import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.impl.NonsuspendableFunctionException;
-import net.sandius.rembulan.impl.UnimplementedFunction;
 import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
@@ -62,6 +61,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -490,8 +490,7 @@ public final class StringLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-string.pack">
 	 *     the Lua 5.3 Reference Manual entry for <code>string.pack</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction pack() {
+	public static LuaFunction pack() {
 		return PACK;
 	}
 
@@ -513,8 +512,7 @@ public final class StringLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-string.packsize">
 	 *     the Lua 5.3 Reference Manual entry for <code>string.packsize</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction packsize() {
+	public static LuaFunction packsize() {
 		return PACKSIZE;
 	}
 
@@ -612,8 +610,7 @@ public final class StringLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-string.unpack">
 	 *     the Lua 5.3 Reference Manual entry for <code>string.unpack</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction unpack() {
+	public static LuaFunction unpack() {
 		return UNPACK;
 	}
 
@@ -2019,22 +2016,163 @@ public final class StringLib {
 
 	}
 
-	static class Pack extends UnimplementedFunction {
+	static class Pack extends AbstractLibFunction {
 
-		// TODO
+		@Override
+		protected String name() {
+			return "pack";
+		}
 
-		public Pack() {
-			super("string.pack");
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			PackFormat format = new PackFormat(args.nextString(), name());
+			ByteArrayOutputStream result = new ByteArrayOutputStream();
+			// charges the bytes of each item before it is packed, so that the scheduler can stop a
+			// call that would take too long before it allocates them
+			WorkMeter bytes = WorkMeter.forBytes(context);
+			long totalSize = 0;
+			while (format.hasNext()) {
+				format.next(totalSize);
+				int size = format.size();
+				totalSize = checkedSize(totalSize, format.toAlign() + (long) size);
+				bytes.steps(format.toAlign());
+				padding(result, format.toAlign());
+				switch (format.kind()) {
+					case INT: {
+						long n = args.nextInteger();
+						if (size < PackFormat.INTEGER_SIZE) {
+							long limit = 1L << (size * 8 - 1);
+							if (n < -limit || n >= limit) {
+								throw new BadArgumentException(args.position(), name(), "integer overflow");
+							}
+						}
+						bytes.steps(size);
+						packInteger(result, n, format.isLittleEndian(), size, n < 0);
+						break;
+					}
+					case UINT: {
+						long n = args.nextInteger();
+						if (size < PackFormat.INTEGER_SIZE
+								&& Long.compareUnsigned(n, 1L << (size * 8)) >= 0) {
+							throw new BadArgumentException(args.position(), name(), "unsigned overflow");
+						}
+						bytes.steps(size);
+						packInteger(result, n, format.isLittleEndian(), size, false);
+						break;
+					}
+					case FLOAT: {
+						double n = args.nextFloat();
+						long bits = size == 4
+								? Float.floatToRawIntBits((float) n)
+								: Double.doubleToRawLongBits(n);
+						bytes.steps(size);
+						packInteger(result, bits, format.isLittleEndian(), size, false);
+						break;
+					}
+					case CHAR: {
+						ByteString s = args.nextString();
+						if (s.length() > size) {
+							throw new BadArgumentException(args.position(), name(),
+									"string longer than given size");
+						}
+						bytes.steps(size);
+						write(result, s);
+						padding(result, size - s.length());
+						break;
+					}
+					case STRING: {
+						ByteString s = args.nextString();
+						if (size < PackFormat.INTEGER_SIZE && s.length() >= 1L << (size * 8)) {
+							throw new BadArgumentException(args.position(), name(),
+									"string length does not fit in given size");
+						}
+						totalSize = checkedSize(totalSize, s.length());
+						bytes.steps(size + (long) s.length());
+						packInteger(result, s.length(), format.isLittleEndian(), size, false);
+						write(result, s);
+						break;
+					}
+					case ZSTR: {
+						ByteString s = args.nextString();
+						if (s.contains((byte) 0)) {
+							throw new BadArgumentException(args.position(), name(), "string contains zeros");
+						}
+						totalSize = checkedSize(totalSize, s.length() + 1L);
+						bytes.steps(s.length() + 1L);
+						write(result, s);
+						result.write(0);
+						break;
+					}
+					case PADDING:
+						bytes.step();
+						result.write(0);
+						break;
+					default:
+						break;
+				}
+			}
+			context.getReturnBuffer().setTo(ByteString.of(result));
+		}
+
+		private static long checkedSize(long totalSize, long size) {
+			if (totalSize + size > ByteString.MAX_LENGTH) {
+				throw new LuaRuntimeException("resulting string too large");
+			}
+			return totalSize + size;
+		}
+
+		private static void padding(ByteArrayOutputStream result, int n) {
+			for (int i = 0; i < n; i++) {
+				result.write(0);
+			}
+		}
+
+		private static void write(ByteArrayOutputStream result, ByteString s) {
+			byte[] b = s.getBytes();
+			result.write(b, 0, b.length);
+		}
+
+		/**
+		 * As Lua's {@code packint}: an integer larger than a Lua integer has the sign of
+		 * {@code n} in its extra bytes if {@code negative}.
+		 */
+		private static void packInteger(ByteArrayOutputStream result, long n, boolean little, int size,
+				boolean negative) {
+			byte[] buffer = new byte[size];
+			for (int i = 0; i < size; i++) {
+				byte b = i < PackFormat.INTEGER_SIZE
+						? (byte) (n >>> (8 * i))
+						: negative ? (byte) 0xff : 0;
+				buffer[little ? i : size - 1 - i] = b;
+			}
+			result.write(buffer, 0, size);
 		}
 
 	}
 
-	static class PackSize extends UnimplementedFunction {
+	static class PackSize extends AbstractLibFunction {
 
-		// TODO
+		@Override
+		protected String name() {
+			return "packsize";
+		}
 
-		public PackSize() {
-			super("string.packsize");
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			PackFormat format = new PackFormat(args.nextString(), name());
+			long totalSize = 0;
+			while (format.hasNext()) {
+				format.next(totalSize);
+				long size = format.size() + (long) format.toAlign();
+				if (totalSize > PackFormat.MAX_SIZE - size) {
+					throw new BadArgumentException(1, name(), "format result too large");
+				}
+				totalSize += size;
+				if (format.kind() == PackFormat.Kind.STRING || format.kind() == PackFormat.Kind.ZSTR) {
+					throw new BadArgumentException(1, name(), "variable-length format");
+				}
+			}
+			context.getReturnBuffer().setTo(totalSize);
 		}
 
 	}
@@ -2133,12 +2271,108 @@ public final class StringLib {
 
 	}
 
-	static class Unpack extends UnimplementedFunction {
+	static class Unpack extends AbstractLibFunction {
 
-		// TODO
+		@Override
+		protected String name() {
+			return "unpack";
+		}
 
-		public Unpack() {
-			super("string.unpack");
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			PackFormat format = new PackFormat(args.nextString(), name());
+			ByteString data = args.nextString();
+			long length = data.length();
+			long init = args.nextOptionalInteger(1L);
+			// as Lua: a negative position counts from the end, and 0 is out of the string
+			long pos = (init >= 0 ? init : -init > length ? 0 : length + init + 1) - 1;
+			if (pos < 0 || pos > length) {
+				throw new BadArgumentException(3, name(), "initial position out of string");
+			}
+			// charges the bytes of each value before it is unpacked
+			WorkMeter bytes = WorkMeter.forBytes(context);
+			List<Object> result = new ArrayList<>();
+			while (format.hasNext()) {
+				format.next(pos);
+				int size = format.size();
+				if (format.toAlign() + (long) size > length - pos) {
+					throw new BadArgumentException(2, name(), "data string too short");
+				}
+				pos += format.toAlign();
+				bytes.steps(size);
+				switch (format.kind()) {
+					case INT:
+					case UINT:
+						result.add(unpackInteger(data, (int) pos, format.isLittleEndian(), size,
+								format.kind() == PackFormat.Kind.INT));
+						break;
+					case FLOAT: {
+						long bits = unpackInteger(data, (int) pos, format.isLittleEndian(), size, false);
+						result.add(size == 4
+								? (double) Float.intBitsToFloat((int) bits)
+								: Double.longBitsToDouble(bits));
+						break;
+					}
+					case CHAR:
+						result.add(data.substring((int) pos, (int) pos + size));
+						break;
+					case STRING: {
+						long n = unpackInteger(data, (int) pos, format.isLittleEndian(), size, false);
+						if (n < 0 || n > length - pos - size) {
+							throw new BadArgumentException(2, name(), "data string too short");
+						}
+						bytes.steps(n);
+						result.add(data.substring((int) pos + size, (int) (pos + size + n)));
+						pos += n;
+						break;
+					}
+					case ZSTR: {
+						// as Lua: up to the end of the string if it has no zero
+						int end = (int) pos;
+						while (end < length && data.byteAt(end) != 0) {
+							end++;
+						}
+						bytes.steps(end - pos);
+						result.add(data.substring((int) pos, end));
+						pos = end + 1;
+						break;
+					}
+					default:
+						break;
+				}
+				pos += size;
+			}
+			result.add(pos + 1);
+			context.getReturnBuffer().setToContentsOf(result);
+		}
+
+		/**
+		 * As Lua's {@code unpackint}: an integer larger than a Lua integer must have the sign of
+		 * its value in its extra bytes.
+		 */
+		private static long unpackInteger(ByteString data, int pos, boolean little, int size,
+				boolean signed) {
+			long result = 0;
+			int limit = Math.min(size, PackFormat.INTEGER_SIZE);
+			for (int i = limit - 1; i >= 0; i--) {
+				result <<= 8;
+				result |= data.byteAt(pos + (little ? i : size - 1 - i)) & 0xff;
+			}
+			if (size < PackFormat.INTEGER_SIZE) {
+				if (signed) {
+					long mask = 1L << (size * 8 - 1);
+					result = (result ^ mask) - mask;
+				}
+			}
+			else if (size > PackFormat.INTEGER_SIZE) {
+				int extra = !signed || result >= 0 ? 0 : 0xff;
+				for (int i = limit; i < size; i++) {
+					if ((data.byteAt(pos + (little ? i : size - 1 - i)) & 0xff) != extra) {
+						throw new LuaRuntimeException(size + "-byte integer does not fit into Lua Integer");
+					}
+				}
+			}
+			return result;
 		}
 
 	}
