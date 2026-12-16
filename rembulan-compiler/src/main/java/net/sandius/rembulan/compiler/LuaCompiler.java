@@ -365,9 +365,9 @@ public class LuaCompiler {
 	 *                               or {@code rootClassName} is {@code null}
 	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
 	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
-	 *                         without a visible label), or has a function that needs more
-	 *                         registers or upvalues than a JVM method can take; its
-	 *                         {@code currentToken} gives the line
+	 *                         without a visible label, or code nested more deeply than Lua
+	 *                         allows), or has a function that needs more registers or upvalues
+	 *                         than a JVM method can take; its {@code currentToken} gives the line
 	 */
 	public CompiledModule compile(String sourceText, String sourceFileName, String rootClassName)
 			throws ParseException {
@@ -390,14 +390,89 @@ public class LuaCompiler {
 	 *                               or {@code rootClassName} is {@code null}
 	 * @throws ParseException  when {@code sourceText} cannot be lexically analysed or parsed
 	 *                         following the Lua rules, or is not a valid chunk (e.g. a goto
-	 *                         without a visible label), or has a function that needs more
-	 *                         registers or upvalues than a JVM method can take; its
-	 *                         {@code currentToken} gives the line
+	 *                         without a visible label, or code nested more deeply than Lua
+	 *                         allows), or has a function that needs more registers or upvalues
+	 *                         than a JVM method can take; its {@code currentToken} gives the line
 	 */
 	public CompiledModule compile(ByteString sourceText, String sourceFileName, String rootClassName)
 			throws ParseException {
 
 		Objects.requireNonNull(sourceText);
+
+		try {
+			return compileOnThisThread(sourceText, sourceFileName, rootClassName);
+		}
+		catch (StackOverflowError ex) {
+			return compileOnNewThread(sourceText, sourceFileName, rootClassName, LARGE_STACK_SIZE);
+		}
+	}
+
+	/**
+	 * The stack size of the thread that compiles a chunk again when compiling it has overflowed
+	 * the stack of the calling thread. Lua compiles a chain of binary operators, calls or
+	 * indexing of any length; its syntax tree is as deep as the chain is long, and the compiler
+	 * walks syntax trees recursively. (The thread takes memory for its stack as it goes.)
+	 */
+	private static final long LARGE_STACK_SIZE = 256L * 1024 * 1024;
+
+	/**
+	 * Compiles the chunk on a new thread with the stack size {@code stackSize}, waiting for it. A
+	 * chunk that overflows that stack too is not valid: as Lua 5.1 said, it has too many syntax
+	 * levels.
+	 */
+	CompiledModule compileOnNewThread(final ByteString sourceText, final String sourceFileName,
+			final String rootClassName, long stackSize) throws ParseException {
+
+		final Object[] outcome = new Object[1];
+		Thread thread = new Thread(null, () -> {
+			try {
+				outcome[0] = compileOnThisThread(sourceText, sourceFileName, rootClassName);
+			}
+			catch (Throwable ex) {
+				outcome[0] = ex;
+			}
+		}, "Rembulan compiler", stackSize);
+		thread.setDaemon(true);
+		thread.start();
+
+		boolean interrupted = false;
+		while (true) {
+			try {
+				thread.join();
+				break;
+			}
+			catch (InterruptedException ex) {
+				// the chunk is being compiled for the caller: wait for it all the same
+				interrupted = true;
+			}
+		}
+		if (interrupted) {
+			Thread.currentThread().interrupt();
+		}
+
+		Object result = outcome[0];
+		if (result instanceof CompiledModule) {
+			return (CompiledModule) result;
+		}
+		else if (result instanceof StackOverflowError) {
+			throw ParseExceptions.at("chunk has too many syntax levels", 0, false);
+		}
+		else if (result instanceof ParseException) {
+			throw (ParseException) result;
+		}
+		else if (result instanceof RuntimeException) {
+			throw (RuntimeException) result;
+		}
+		else if (result instanceof Error) {
+			throw (Error) result;
+		}
+		else {
+			throw new IllegalStateException("Compiler thread failed", (Throwable) result);
+		}
+	}
+
+	private CompiledModule compileOnThisThread(ByteString sourceText, String sourceFileName,
+			String rootClassName) throws ParseException {
 
 		// no locals for the syntax tree and the unprocessed module, so that the garbage collector
 		// can reclaim them while the rest is compiled (a large chunk takes hundreds of megabytes)

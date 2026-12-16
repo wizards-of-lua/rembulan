@@ -25,6 +25,51 @@ import static java.util.Collections.*;
 
 public class Parser {
 
+	/** The limit of {@link #level}: as in PUC-Lua ({@code LUAI_MAXCCALLS}). */
+	private static final int MAX_LEVELS = 200;
+
+	/**
+	 * How deeply nested the code being parsed is, counted as PUC-Lua counts its "C levels": a
+	 * level for each statement and each expression the code being parsed is in, and in an
+	 * expression one for each operator waiting for its right operand (a unary operator, a binary
+	 * operator followed by one of higher precedence, a right-associative one followed by another
+	 * of the same precedence).
+	 * PUC-Lua also counts the C calls the parser runs in, so its limit comes a few levels earlier
+	 * (by 2 for a {@code load} called from a main chunk).
+	 */
+	private int level;
+
+	/**
+	 * The line of the function being parsed (where its parameters start, as PUC-Lua's
+	 * {@code linedefined} of a function expression); 0 for the main chunk.
+	 */
+	private int functionLine;
+
+	/**
+	 * Checks that the level {@code n} is within the limit, as PUC-Lua does: the code is not valid
+	 * otherwise ({@code too many C levels}, at the token {@code t}).
+	 */
+	private void checkLevel(int n, Token t) throws ParseException {
+		if (n > MAX_LEVELS) {
+			String where = functionLine > 0 ? "function at line " + functionLine : "main function";
+			throw ParseExceptions.near("too many C levels (limit is " + MAX_LEVELS + ") in " + where, t);
+		}
+	}
+
+	/** Enters a statement or an expression nested one level deeper. */
+	private void enterLevel() throws ParseException {
+		checkLevel(++level, getToken(1));
+	}
+
+	/**
+	 * Notes that an operator was added to the expression {@code bld} at the level
+	 * {@code exprLevel}: each operator waiting in it nests what follows one level deeper.
+	 */
+	private void afterOperator(int exprLevel, ExprBuilder bld) throws ParseException {
+		level = exprLevel + bld.waitingOperators();
+		checkLevel(level, getToken(1));
+	}
+
 	/**
 	 * Whether the expression the last {@code PrefixExpr} returned is a parenthesised expression:
 	 * a value, not a variable, even if it is a name ({@code (a) = 1} is no assignment), since
@@ -468,8 +513,9 @@ Block Block() :
 	Token st;
 }
 {
-	( { st = getToken(1); } ss=BodyStatement()
+	( { st = getToken(1); enterLevel(); } ss=BodyStatement()
 		{
+			level--;
 			for (BodyStatement s : ss) {
 				if (s.sourceInfo() != null) {
 					statementStarts.put(s.sourceInfo(), src(st));
@@ -478,7 +524,7 @@ Block Block() :
 			stats.addAll(ss);
 		}
 	)*
-	(ret=ReturnStatement())? { return new Block(Collections.unmodifiableList(stats), ret, src(getToken(1))); }
+	( { enterLevel(); } ret=ReturnStatement() { level--; } )? { return new Block(Collections.unmodifiableList(stats), ret, src(getToken(1))); }
 }
 
 List<BodyStatement> BodyStatement() :
@@ -597,14 +643,19 @@ Expr Expr() :
 	Expr e;
 
 	ExprBuilder bld = new ExprBuilder();
+	int exprLevel;
 }
 {
-	(uop=UnOp() { bld.addOp(uop.sourceInfo(), uop.element()); })*
+	{ enterLevel(); exprLevel = level; }
+	(uop=UnOp() { bld.addOp(uop.sourceInfo(), uop.element()); afterOperator(exprLevel, bld); })*
 			e=SimpleExpr() { bld.addExpr(e); }
-			(LOOKAHEAD(2) bop=BinOp() { bld.addOp(bop.sourceInfo(), bop.element()); }
-					(uop=UnOp() { bld.addOp(uop.sourceInfo(), uop.element()); })*
+			(LOOKAHEAD(2) bop=BinOp() { bld.addOp(bop.sourceInfo(), bop.element()); afterOperator(exprLevel, bld); }
+					(uop=UnOp() { bld.addOp(uop.sourceInfo(), uop.element()); afterOperator(exprLevel, bld); })*
 					e=SimpleExpr() { bld.addExpr(e); })*
-			{ return bld.build(); }
+			{
+				level = exprLevel - 1;
+				return bld.build();
+			}
 }
 
 Expr SimpleExpr() :
@@ -725,7 +776,13 @@ AssignRest AssignOrCallRest() :
 	t=<ASSIGN> es=ExprList()  { return new AssignRest(src(t), es); }
 
 	// multiple assignments
-|	(<COMMA> v=LValue() { vs.add(v); })+ t=<ASSIGN> es=ExprList()  { return new AssignRest(src(t), Collections.unmodifiableList(vs), es); }
+|	(<COMMA> v=LValue()
+		{
+			vs.add(v);
+			// as in PUC-Lua: each further variable counts as a level
+			checkLevel(level + vs.size(), getToken(1));
+		}
+	)+ t=<ASSIGN> es=ExprList()  { return new AssignRest(src(t), Collections.unmodifiableList(vs), es); }
 }
 
 LValueExpr LValue() :
@@ -843,9 +900,12 @@ FunctionDefExpr FunctionBody() :
 	FunctionDefExpr.Params params = FunctionDefExpr.Params.empty();
 	Block block;
 	List<SourceInfo> pps = Collections.<SourceInfo>emptyList();
+	int outerFunctionLine = functionLine;
 }
 {
-	t=<PAREN_OPEN> (params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() e=<END>  {
+	t=<PAREN_OPEN> { functionLine = t.beginLine; }
+			(params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() e=<END>  {
+		functionLine = outerFunctionLine;
 		// set last: the functions in the block have set it too
 		lastParams = pps;
 		return Exprs.functionDef(src(t), params, block, e.beginLine);

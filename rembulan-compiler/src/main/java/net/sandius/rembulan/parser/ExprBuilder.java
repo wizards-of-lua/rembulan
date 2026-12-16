@@ -82,6 +82,17 @@ class ExprBuilder {
 		operandStack.push(expr);
 	}
 
+	/**
+	 * Returns the number of operators that wait for their right operand: a unary operator, a
+	 * binary operator followed by one of higher precedence, a right-associative one followed by
+	 * another of the same precedence.
+	 *
+	 * @return  the number of operators waiting
+	 */
+	public int waitingOperators() {
+		return operatorStack.size();
+	}
+
 	public Expr build() {
 		while (!operatorStack.isEmpty()) {
 			makeOp(operatorStack.pop());
