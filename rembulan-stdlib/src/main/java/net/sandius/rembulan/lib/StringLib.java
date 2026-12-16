@@ -992,8 +992,9 @@ public final class StringLib {
 
 		}
 
+		// as lua_pushfstring's %c: a printable ASCII character as it is, any other byte as its code
 		private static String optionToString(char c) {
-			if (Character.isLetterOrDigit(c)) {
+			if (c >= 0x20 && c <= 0x7e) {
 				return "%" + c;
 			}
 			else {
@@ -1090,13 +1091,6 @@ public final class StringLib {
 			return new IllegalArgumentException("invalid option '" + optionToString(c) + "' to 'format'");
 		}
 
-		private static int setFlag(int flags, int mask) {
-			if ((flags & mask) != 0) {
-				throw new IllegalArgumentException("illegal format (repeated flags)");
-			}
-			return flags | mask;
-		}
-
 		private static boolean hasFlag(int flags, int mask) {
 			return (flags & mask) != 0;
 		}
@@ -1153,6 +1147,9 @@ public final class StringLib {
 		private static final int FLAG_SIGN_SPACE = 1 << 3;
 		private static final int FLAG_ZERO_PAD = 1 << 4;
 		private static final int FLAG_ALT_FORM = 1 << 5;
+
+		// the number of different flags (PUC-Lua's L_FMTFLAGS)
+		private static final int MAX_FLAGS = 5;
 
 		private static void format_signed_integer(StringBuilder bld, ArgumentIterator args, char spec, int width, int flags, int precision) {
 			long l = args.nextInteger();
@@ -1418,8 +1415,9 @@ public final class StringLib {
 
 			int flags = 0;
 
-			// flags
+			// flags: as in PUC-Lua, at most MAX_FLAGS flag characters, which may repeat
 			{
+				int numFlags = 0;
 				boolean wasFlag = true;
 
 				do {
@@ -1431,17 +1429,21 @@ public final class StringLib {
 					}
 
 					switch (c) {
-						case '-': flags = setFlag(flags, FLAG_LEFTJUSTIFY); break;
-						case '+': flags = setFlag(flags, FLAG_SIGN_ALWAYS); break;
-						case ' ': flags = setFlag(flags, FLAG_SIGN_SPACE); break;
-						case '0': flags = setFlag(flags, FLAG_ZERO_PAD); break;
-						case '#': flags = setFlag(flags, FLAG_ALT_FORM); break;
+						case '-': flags |= FLAG_LEFTJUSTIFY; break;
+						case '+': flags |= FLAG_SIGN_ALWAYS; break;
+						case ' ': flags |= FLAG_SIGN_SPACE; break;
+						case '0': flags |= FLAG_ZERO_PAD; break;
+						case '#': flags |= FLAG_ALT_FORM; break;
 
 						default:
 							// not a flag, take the character back
 							index -= 1;
 							wasFlag = false;
 							break;
+					}
+
+					if (wasFlag && ++numFlags > MAX_FLAGS) {
+						throw new IllegalArgumentException("invalid format (repeated flags)");
 					}
 
 				} while (wasFlag);
@@ -1464,7 +1466,7 @@ public final class StringLib {
 					if (c >= '0' && c <= '9') {
 						width = Math.max(0, width) * 10 + ((int) c - (int) '0');
 						if (width >= 100) {
-							throw new IllegalArgumentException("illegal format (width or precision too long)");
+							throw new IllegalArgumentException("invalid format (width or precision too long)");
 						}
 					}
 					else {
@@ -1496,7 +1498,7 @@ public final class StringLib {
 						if (c >= '0' && c <= '9') {
 							precision = precision * 10 + ((int) c - (int) '0');
 							if (precision >= 100) {
-								throw new IllegalArgumentException("illegal format (width or precision too long)");
+								throw new IllegalArgumentException("invalid format (width or precision too long)");
 							}
 						}
 						else {

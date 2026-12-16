@@ -1362,13 +1362,13 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
     """rawset({}, uu, uu)
     """
   }
-  RawSetNilFail in BasicContext failsWith (classOf[IllegalArgumentException], "table index is nil")
+  RawSetNilFail in BasicContext failsWith (classOf[LuaRuntimeException], "table index is nil")
 
   val RawSetNaNFail = fragment ("RawSetNaNFail") {
     """rawset({}, 0/0, uu)
     """
   }
-  RawSetNaNFail in BasicContext failsWith (classOf[IllegalArgumentException], "table index is NaN")
+  RawSetNaNFail in BasicContext failsWith (classOf[LuaRuntimeException], "table index is NaN")
 
   val RawSetArgCountFail1 = fragment ("RawSetArgCountFail1") {
     """rawset({})

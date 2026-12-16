@@ -394,7 +394,11 @@ public abstract class IoFile extends DefaultUserdata {
 						format = Format.get(formatSpecfifier);
 					}
 					catch (IllegalArgumentException ex) {
-						throw badFormat(formatIndex, "invalid format");
+						// as in PUC-Lua, a format that is neither a number nor a string is a bad type
+						throw badFormat(formatIndex, Conversions.stringValueOf(formatSpecfifier) != null
+								? "invalid format"
+								: "string expected, got "
+										+ NameMetamethodValueTypeNamer.typeNameOf(formatSpecfifier, context));
 					}
 					final Object value;
 					switch (format) {

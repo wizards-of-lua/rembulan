@@ -278,6 +278,15 @@ public final class CoroutineLib {
 		ModuleLib.install(env, "coroutine", t);
 	}
 
+	// the coroutine argument of resume and status: as in PUC-Lua, a bad one is reported
+	// without its type
+	private static Coroutine nextCoroutine(ArgumentIterator args, String functionName) {
+		if (args.hasNext() && args.peek() instanceof Coroutine) {
+			return args.nextCoroutine();
+		}
+		throw new BadArgumentException(1, functionName, "thread expected");
+	}
+
 	static class Create extends AbstractLibFunction {
 
 		@Override
@@ -303,7 +312,7 @@ public final class CoroutineLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Coroutine coroutine = args.nextCoroutine();
+			Coroutine coroutine = nextCoroutine(args, name());
 			Object[] resumeArgs = args.copyRemaining();
 
 			context.getReturnBuffer().setTo();
@@ -394,7 +403,7 @@ public final class CoroutineLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Coroutine coroutine = args.nextCoroutine();
+			Coroutine coroutine = nextCoroutine(args, name());
 			context.getReturnBuffer().setTo(status(context, coroutine));
 		}
 

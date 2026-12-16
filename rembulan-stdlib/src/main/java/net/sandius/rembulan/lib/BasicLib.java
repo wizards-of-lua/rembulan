@@ -1606,7 +1606,13 @@ public final class BasicLib {
 			Object key = args.nextAny();
 			Object value = args.nextAny();
 
-			table.rawset(key, value);
+			try {
+				table.rawset(key, value);
+			}
+			catch (IllegalArgumentException ex) {
+				// a nil or NaN key: as in PUC-Lua, an error of the table, without the caller's position
+				throw LuaRuntimeException.ofErrorObject(ex.getMessage(), ex);
+			}
 			context.getReturnBuffer().setTo(table);
 		}
 
