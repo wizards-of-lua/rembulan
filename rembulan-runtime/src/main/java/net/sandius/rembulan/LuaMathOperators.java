@@ -172,9 +172,8 @@ public final class LuaMathOperators {
 	 * @throws ArithmeticException  if {@code b} is zero
 	 */
 	public static long mod(long a, long b) {
-		// Note: in JDK 8+, Math.floorMod could be used
 		if (b == 0) throw new ArithmeticException("attempt to perform 'n%0'");
-		else return a - b * (long) Math.floor((double) a / (double) b);
+		else return Math.floorMod(a, b);
 	}
 
 	/**
