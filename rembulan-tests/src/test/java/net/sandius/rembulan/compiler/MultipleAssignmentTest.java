@@ -25,6 +25,7 @@ import org.junit.runners.MethodSorters;
  * In a multiple assignment, all values are evaluated before any assignment is made. Storing the
  * first value must not clobber the remaining values of a call at the tail of the expression list,
  * even if the store itself calls a function (a __newindex metamethod or a call in the target).
+ * The stores go from the last target to the first, as in PUC-Lua 5.3.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class MultipleAssignmentTest extends TestBase {
@@ -41,7 +42,7 @@ public class MultipleAssignmentTest extends TestBase {
 
 		Object[] actual = run(program);
 
-		assertThat(actual).isEqualTo(new Object[] { "a=10 b=20" });
+		assertThat(actual).isEqualTo(new Object[] { "b=20 a=10" });
 	}
 
 	@Test
@@ -53,7 +54,7 @@ public class MultipleAssignmentTest extends TestBase {
 
 		Object[] actual = run(program);
 
-		assertThat(actual).isEqualTo(new Object[] { "a=10 b=20 c=30" });
+		assertThat(actual).isEqualTo(new Object[] { "c=30 b=20 a=10" });
 	}
 
 	@Test
@@ -65,7 +66,7 @@ public class MultipleAssignmentTest extends TestBase {
 
 		Object[] actual = run(program);
 
-		assertThat(actual).isEqualTo(new Object[] { "a=10 b=20 c=30" });
+		assertThat(actual).isEqualTo(new Object[] { "c=30 b=20 a=10" });
 	}
 
 	@Test
@@ -77,7 +78,7 @@ public class MultipleAssignmentTest extends TestBase {
 
 		Object[] actual = run(program);
 
-		assertThat(actual).isEqualTo(new Object[] { "a=10 b=nil c=nil" });
+		assertThat(actual).isEqualTo(new Object[] { "c=nil b=nil a=10" });
 	}
 
 	@Test
@@ -115,7 +116,7 @@ public class MultipleAssignmentTest extends TestBase {
 
 		Object[] actual = run(program);
 
-		assertThat(actual).isEqualTo(new Object[] { "a=10 b=20" });
+		assertThat(actual).isEqualTo(new Object[] { "b=20 a=10" });
 	}
 
 	@Test

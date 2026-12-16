@@ -427,7 +427,10 @@ class IRTranslatorTransformer extends Transformer {
 	private LValueExpr translateVar(VarExpr e) {
 		ResolvedVariable rv = TranslationUtils.resolved(e);
 
-		insns.atLine(e.line());
+		if (!assigning) {
+			// a store is at the line its assignment gives it
+			insns.atLine(e.line());
+		}
 
 		if (rv.isUpvalue()) {
 			Variable.Ref ref = rv.variable().ref();
@@ -1175,10 +1178,12 @@ class IRTranslatorTransformer extends Transformer {
 			srcs.add(src);
 		}
 
-		for (int k = 0; k < node.vars().size(); k++) {
+		// the stores, from the last target to the first, at the line of the last value: as in Lua,
+		// where they follow the whole list of values
+		insns.atLine(node.exprs().get(node.exprs().size() - 1).line());
+		for (int k = node.vars().size() - 1; k >= 0; k--) {
 			LValueExpr lv = node.vars().get(k);
 			if (lv instanceof IndexExpr) {
-				insns.atLine(lv.line());
 				insns.add(new TabSet(objs.get(k), keys.get(k), srcs.get(k)));
 			}
 			else {
