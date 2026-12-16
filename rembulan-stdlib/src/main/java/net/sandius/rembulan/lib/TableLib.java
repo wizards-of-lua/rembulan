@@ -373,10 +373,11 @@ public final class TableLib {
 			// charges its work, so that the scheduler can stop a call that takes too long
 			WorkMeter bytes = WorkMeter.forBytes(context);
 			ByteStringBuilder bld = new ByteStringBuilder();
-			for (long k = i; k <= j; k++) {
+			// protect against overflows when j == Long.MAX_VALUE
+			for (long k = i; (i <= k) && (k <= j); k++) {
 				Object o = t.rawget(k);
 				appendToBuilder(bld, k, o, bytes);
-				if (k + 1 <= j) {
+				if (k < j) {
 					appendSeparator(bld, sep, bytes);
 				}
 			}
@@ -456,7 +457,8 @@ public final class TableLib {
 							appendToBuilder(bld, k, v, bytes);
 
 							// we may now continue
-							if (k <= j) {
+							// protect against overflows when j == Long.MAX_VALUE
+							if ((i <= k) && (k <= j)) {
 								// append the separator
 								appendSeparator(bld, sep, bytes);
 
@@ -468,7 +470,7 @@ public final class TableLib {
 							}
 						}
 
-						assert (k > j);
+						assert (k > j || k == Long.MIN_VALUE);
 
 						// we're done!
 						context.getReturnBuffer().setTo(bld.toByteString());
