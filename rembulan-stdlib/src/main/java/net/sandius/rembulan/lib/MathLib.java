@@ -904,23 +904,45 @@ public final class MathLib {
 			return "log";
 		}
 
+		private static final double LN_2 = Math.log(2.0);
+
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Number x = args.nextNumber();
-			double ln = Math.log(x.doubleValue());
+			double x = args.nextNumber().doubleValue();
 			final double result;
 
 			if (args.hasNext() && args.peek() != null) {
-				// explicit base
+				// explicit base: for 2 and 10 as in PUC-Lua, exact for the powers of the base
 				double base = args.nextNumber().doubleValue();
-				result = ln / Math.log(base);
+				if (base == 2.0) {
+					result = log2(x);
+				}
+				else if (base == 10.0) {
+					result = Math.log10(x);
+				}
+				else {
+					result = Math.log(x) / Math.log(base);
+				}
 			}
 			else {
 				// no base specified
-				result = ln;
+				result = Math.log(x);
 			}
 
 			context.getReturnBuffer().setTo(result);
+		}
+
+		// C's log2 (Java has none): x = m * 2^e with 1 <= m < 2, so a power of two gives e exactly
+		private static double log2(double x) {
+			if (x > 0 && x < Double.POSITIVE_INFINITY) {
+				int e = Math.getExponent(x);
+				if (e < Double.MIN_EXPONENT) {
+					// subnormal: scaled into the normal range first
+					return log2(Math.scalb(x, 54)) - 54;
+				}
+				return e + Math.log(Math.scalb(x, -e)) / LN_2;
+			}
+			return Math.log(x) / LN_2;
 		}
 
 	}
