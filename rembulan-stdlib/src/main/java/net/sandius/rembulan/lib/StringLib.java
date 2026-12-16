@@ -777,12 +777,12 @@ public final class StringLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString s = args.nextString();
-			int i = args.nextOptionalInt(1);
-			int j = args.nextOptionalInt(i);
+			long i = args.nextOptionalInteger(1);
+			long j = args.nextOptionalInteger(i);
 
 			int len = s.length();
 
-			i = (int) lowerBound(i, len);
+			i = lowerBound(i, len);
 			j = upperBound(j, len);
 
 			if (i > j) {
@@ -792,12 +792,12 @@ public final class StringLib {
 			if (j - i >= MAX_BYTE_VALUES) {
 				throw new LuaRuntimeException("string slice too long");
 			}
-			int n = j - i + 1;
+			int n = (int) (j - i + 1);
 			WorkMeter.charge(context, (long) n * WorkMeter.VALUE);
 
 			Object[] values = new Object[n];
 			for (int k = 0; k < n; k++) {
-				values[k] = Long.valueOf(s.byteAt(i - 1 + k) & 0xff);
+				values[k] = Long.valueOf(s.byteAt((int) i - 1 + k) & 0xff);
 			}
 			context.getReturnBuffer().setToContentsOf(values);
 		}
@@ -854,10 +854,10 @@ public final class StringLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString str = args.nextString();
 			ByteString patternStr = args.nextString();
-			int init = args.nextOptionalInt(1);
+			long init = args.nextOptionalInteger(1);
 			boolean plain = args.nextOptionalBoolean(false);
 
-			init = (int) lowerBound(init, str.length());
+			init = lowerBound(init, str.length());
 			if (init > str.length() + 1) {
 				// the search starts after the end of the string: nothing can be found
 				context.getReturnBuffer().setTo(null);
@@ -866,7 +866,7 @@ public final class StringLib {
 
 			if (plain || noSpecials(patternStr)) {
 				// find a substring (as in PUC-Lua also when the pattern has no special characters)
-				int at = indexOf(str, patternStr, init - 1, WorkMeter.forBytes(context));
+				int at = indexOf(str, patternStr, (int) init - 1, WorkMeter.forBytes(context));
 				if (at >= 0) {
 					context.getReturnBuffer().setTo(
 							(long) (at + 1),
@@ -884,7 +884,7 @@ public final class StringLib {
 
 				StringPattern pat = StringPattern.fromString(pattern);
 
-				StringPattern.Match m = pat.match(s, init - 1, context);
+				StringPattern.Match m = pat.match(s, (int) init - 1, context);
 
 				if (m != null) {
 					List<Object> result = new ArrayList<>();
@@ -1726,7 +1726,8 @@ public final class StringLib {
 				}
 			}
 
-			int n = args.nextOptionalInt(Integer.MAX_VALUE);
+			// a count beyond the number of matches (at most the length + 1) means all of them
+			int n = (int) Math.max(0, Math.min(Integer.MAX_VALUE, args.nextOptionalInteger(Integer.MAX_VALUE)));
 
 			chargePreparation(context, rawBytes, patternStr);
 			String s = str.toRawString();
@@ -1991,16 +1992,21 @@ public final class StringLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString str = args.nextString();
 			ByteString patternStr = args.nextString();
-			int init = args.nextOptionalInt(1);
+			long init = args.nextOptionalInteger(1);
 
 			chargePreparation(context, (long) str.lengthEstimate() + patternStr.lengthEstimate(), patternStr);
 			String s = str.toRawString();
 			String pattern = patternStr.toRawString();
-			init = (int) lowerBound(init, s.length());
+			init = lowerBound(init, s.length());
+			if (init > s.length() + 1) {
+				// the search starts after the end of the string: nothing can be found
+				context.getReturnBuffer().setTo(null);
+				return;
+			}
 
 			StringPattern pat = StringPattern.fromString(pattern);
 
-			StringPattern.Match m = pat.match(s, init - 1, context);
+			StringPattern.Match m = pat.match(s, (int) init - 1, context);
 			if (m != null) {
 				if (m.captures().isEmpty()) {
 					context.getReturnBuffer().setTo(ByteString.fromRaw(m.fullMatch()));
@@ -2202,11 +2208,15 @@ public final class StringLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString s = args.nextString();
-			int n = args.nextInt();
+			long n = args.nextInteger();
 			ByteString sep = args.nextOptionalString(ByteString.empty());
 
 			final ByteString result;
 			if (n > 0 && (s.length() > 0 || sep.length() > 0)) {
+				// the result has at least n - 1 bytes (and the length below can't overflow)
+				if (n - 1 > ByteString.MAX_LENGTH) {
+					throw new LuaRuntimeException("resulting string too large");
+				}
 				long length = (long) s.length() * n + (long) sep.length() * (n - 1);
 				if (length > ByteString.MAX_LENGTH) {
 					throw new LuaRuntimeException("resulting string too large");
@@ -2215,7 +2225,7 @@ public final class StringLib {
 				// charges the whole work before it is done, so that the scheduler can stop a call
 				// that would take too long before it allocates the result
 				WorkMeter.forBytes(context).steps(length);
-				result = s.repeat(n, sep);
+				result = s.repeat((int) n, sep);
 			}
 			else {
 				result = ByteString.empty();

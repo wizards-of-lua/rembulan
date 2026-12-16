@@ -1677,9 +1677,9 @@ public final class BasicLib {
 				context.getReturnBuffer().setTo((long) count);
 			}
 			else {
-				int idx = args.nextIntRange(-args.size() + 1, Integer.MAX_VALUE, "index");
+				long idx = args.nextInteger();
 
-				int from = idx >= 0
+				long from = idx >= 0
 						? idx  // from the beginning
 						: args.size() + idx;  // idx < 0: from the end (-1 is the last index)
 
@@ -1691,7 +1691,7 @@ public final class BasicLib {
 				WorkMeter.charge(context, 3L * args.size() * WorkMeter.ARGUMENT);
 				Object[] r = args.copyAll();
 				final Object[] result;
-				result = from > r.length ? new Object[0] : Arrays.copyOfRange(r, from, r.length);
+				result = from > r.length ? new Object[0] : Arrays.copyOfRange(r, (int) from, r.length);
 				context.getReturnBuffer().setToContentsOf(result);
 			}
 		}
