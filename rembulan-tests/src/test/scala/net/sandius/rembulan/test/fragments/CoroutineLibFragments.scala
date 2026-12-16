@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.test.fragments
 
+import net.sandius.rembulan.LuaRuntimeException
 import net.sandius.rembulan.lib.AssertionFailedException
 import net.sandius.rembulan.runtime.{Coroutine, IllegalCoroutineStateException, LuaFunction}
 import net.sandius.rembulan.test.{FragmentBundle, FragmentExpectations}
@@ -149,7 +150,7 @@ object CoroutineLibFragments extends FragmentBundle with FragmentExpectations  {
       |f()
     """
   }
-  WrapNormalFunctionCannotBeCalledTwice in CoroContext failsWith (classOf[IllegalCoroutineStateException], "cannot resume dead coroutine")
+  WrapNormalFunctionCannotBeCalledTwice in CoroContext failsWith (classOf[LuaRuntimeException], "cannot resume dead coroutine")
 
   val WrappedCoroutineRunning = fragment ("WrappedCoroutineRunning") {
     """return coroutine.wrap(coroutine.running)()

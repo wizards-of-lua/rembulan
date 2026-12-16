@@ -19,6 +19,7 @@ package net.sandius.rembulan.runtime;
 import net.sandius.rembulan.impl.DefaultSavedState;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -34,7 +35,8 @@ import java.util.TreeMap;
  * they are added to it as this suppressed exception, as the elements of its stack trace, the
  * innermost first: a compiled Lua function as {@code <class>.run(<chunk name>:<line>)}, at the
  * line of the call it waited for; a Java function as {@code <class>.resume}. Below the Lua frames
- * of the error's own stack trace, they are the Lua call stack at the error.
+ * of the error's own stack trace (of its innermost cause, see {@link #of(Throwable)}), they are
+ * the Lua call stack at the error.
  *
  * <p>A host reads them with {@link #of(Throwable)}; a Java stack trace of the error shows them
  * as its suppressed exception. An error that suppressed exceptions are disabled for gets none.</p>
@@ -59,20 +61,24 @@ public final class SuspendedCallers extends Throwable {
 	}
 
 	/**
-	 * Returns the waiting callers that an error passed, the innermost first.
+	 * Returns the waiting callers that an error and its causes passed, the innermost first. An
+	 * error raised again as a new one with the first as its cause (as by a function that
+	 * {@code coroutine.wrap} made) passes the rest of the calls: the callers of its innermost
+	 * cause come first.
 	 *
 	 * @param error  the error, or an exception it caused
-	 * @return  the callers that the error or one of its causes passed; empty if none
+	 * @return  the callers that the error and its causes passed; empty if none
 	 */
 	public static List<StackTraceElement> of(Throwable error) {
 		Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+		List<StackTraceElement> result = new ArrayList<>();
 		for (Throwable t = error; t != null && seen.add(t); t = t.getCause()) {
 			SuspendedCallers callers = in(t);
 			if (callers != null) {
-				return Collections.unmodifiableList(Arrays.asList(callers.getStackTrace()));
+				result.addAll(0, Arrays.asList(callers.getStackTrace()));
 			}
 		}
-		return Collections.emptyList();
+		return Collections.unmodifiableList(result);
 	}
 
 	/** Adds a waiting caller that an error passes, outside of those it passed before. */

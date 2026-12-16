@@ -700,9 +700,11 @@ public final class DebugLib {
 	/**
 	 * The calls of an error, the innermost first: from the stack trace of its exception down
 	 * to the {@code xpcall} that caught it, then those that waited for them after a resume
-	 * ({@link SuspendedCallers}). A call of a function compiled from Lua is found in the
-	 * method that runs its code ({@code run}, {@code run_N}); a call of a function written in
-	 * Java, from its {@code invoke} method; and the runtime's {@link Dispatch} between them.
+	 * ({@link SuspendedCallers}), but not those of its causes, which are of another coroutine.
+	 * A call of a function compiled from Lua is found in the method that runs its code
+	 * ({@code run}, {@code run_N}); a call of a function written in Java, from its
+	 * {@code invoke} method, or from the method the runtime resumed it with; and the runtime's
+	 * {@link Dispatch} between them.
 	 */
 	private static List<Level> errorLevels(Throwable exception, List<CallFrame> frames) {
 		// the class loaders of the known functions: the error's functions are in one of them
@@ -718,9 +720,17 @@ public final class DebugLib {
 		List<Level> result = new ArrayList<>();
 		boolean lua = false;
 		String javaFunction = null;
+		String outermost = null;
 		for (StackTraceElement elem : exception.getStackTrace()) {
 			String className = elem.getClassName();
-			if (className.equals(XPCALL) || className.equals(RESUMER)) {
+			if (className.equals(XPCALL)) {
+				break;
+			}
+			else if (className.equals(RESUMER)) {
+				if (!lua && outermost != null) {
+					// a function written in Java that failed when it was resumed
+					result.add(Level.ofJava(outermost));
+				}
 				break;
 			}
 			else if (className.equals(DISPATCH)) {
@@ -730,22 +740,29 @@ public final class DebugLib {
 				}
 				lua = false;
 				javaFunction = null;
+				outermost = null;
 			}
 			else if (!lua) {
 				if (isLuaFrame(elem)) {
 					result.add(Level.ofLua(elem, loaders));
 					lua = true;
 				}
-				else if (javaFunction == null && elem.getMethodName().equals("invoke")
-						&& !className.startsWith("net.sandius.rembulan.runtime.")) {
-					javaFunction = className;
+				else if (!className.startsWith("net.sandius.rembulan.runtime.")) {
+					if (javaFunction == null && elem.getMethodName().equals("invoke")) {
+						javaFunction = className;
+					}
+					outermost = className;
 				}
 			}
 		}
-		for (StackTraceElement elem : SuspendedCallers.of(exception)) {
-			result.add(elem.getFileName() != null
-					? Level.ofLua(elem, loaders)
-					: Level.ofJava(elem.getClassName()));
+		for (Throwable suppressed : exception.getSuppressed()) {
+			if (suppressed instanceof SuspendedCallers) {
+				for (StackTraceElement elem : suppressed.getStackTrace()) {
+					result.add(elem.getFileName() != null
+							? Level.ofLua(elem, loaders)
+							: Level.ofJava(elem.getClassName()));
+				}
+			}
 		}
 		return result;
 	}

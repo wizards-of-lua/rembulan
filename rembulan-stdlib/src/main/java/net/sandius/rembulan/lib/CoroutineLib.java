@@ -43,9 +43,13 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.Conversions;
+import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
+import net.sandius.rembulan.runtime.CallFrame;
 import net.sandius.rembulan.runtime.Coroutine;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
@@ -56,6 +60,7 @@ import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -204,6 +209,11 @@ public final class CoroutineLib {
 	 * Returns the same values returned by {@code resume}, except the first boolean. In case
 	 * of error, propagates the error.</p>
 	 * </blockquote>
+	 *
+	 * <p>As in PUC-Lua, the function raises the error of the coroutine again, with the position
+	 * of its caller in front of a string error object. The new error has the coroutine's error
+	 * as its cause, which keeps its stack trace. A function that makes a tail call
+	 * ({@code return f()}) has returned before the call: the position is that of its caller.</p>
 	 *
 	 * @return  the {@code coroutine.wrap} function
 	 *
@@ -422,7 +432,7 @@ public final class CoroutineLib {
 
 	}
 
-	static class WrappedCoroutine extends AbstractFunctionAnyArg {
+	static class WrappedCoroutine extends AbstractFunctionAnyArg implements ProtectedResumable {
 
 		private final Coroutine coroutine;
 
@@ -446,6 +456,31 @@ public final class CoroutineLib {
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			// no-op
+		}
+
+		@Override
+		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+			throw LuaRuntimeException.ofErrorObject(withPosition(context, error));
+		}
+
+		@Override
+		public void resumeException(ExecutionContext context, Object suspendedState, Throwable exception) throws ResolvedControlThrowable {
+			// raised again, keeping the stack trace of the coroutine's error
+			Object error = withPosition(context, Conversions.toErrorObject(exception));
+			throw LuaRuntimeException.ofErrorObject(error, exception);
+		}
+
+		/** A string error object with the position of the caller in front of it, as in Lua. */
+		private static Object withPosition(ExecutionContext context, Object error) {
+			if (error instanceof ByteString || error instanceof String) {
+				List<CallFrame> callers = CallFrame.callers(context);
+				CallFrame caller = callers.isEmpty() ? null : callers.get(0);
+				if (caller != null && caller.chunkName != null && caller.line > 0) {
+					ByteString position = ByteString.of(caller.chunkName + ":" + caller.line + ": ");
+					return position.concat(Conversions.stringValueOf(error));
+				}
+			}
+			return error;
 		}
 
 	}

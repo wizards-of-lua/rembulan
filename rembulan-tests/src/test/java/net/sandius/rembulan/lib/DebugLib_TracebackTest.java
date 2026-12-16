@@ -146,6 +146,26 @@ public class DebugLib_TracebackTest {
 	}
 
 	@Test
+	public void test_handler_of_an_error_raised_again_by_a_wrapped_coroutine() throws Exception {
+		// the calls of the handler's coroutine, not those of the wrapped one
+		String program = "local co = coroutine.wrap(function()\n"
+				+ "  local function inner() coroutine.yield() error('x') end\n"
+				+ "  inner()\n"
+				+ "end)\n"
+				+ "co()\n"
+				+ "local _, t = xpcall(function()\n"
+				+ "  co()\n"
+				+ "end, debug.traceback)\n"
+				+ "return t";
+		assertThat(run(program)).isEqualTo(new Object[] { "traceback.lua:7: traceback.lua:2: x\n"
+				+ "stack traceback:\n"
+				+ "\t[C]: in ?\n"
+				+ "\ttraceback.lua:7: in function <traceback.lua:6>\n"
+				+ "\t[C]: in function 'xpcall'\n"
+				+ "\ttraceback.lua:6: in main chunk" });
+	}
+
+	@Test
 	public void test_levels_left_out() throws Exception {
 		String program = "local function rec(n)\n"
 				+ "  if n == 0 then return (debug.traceback()) end\n"

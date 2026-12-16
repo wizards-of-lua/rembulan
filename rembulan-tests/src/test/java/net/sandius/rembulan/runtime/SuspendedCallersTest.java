@@ -194,7 +194,25 @@ public class SuspendedCallersTest {
 				+ "co()\n");                                // 6
 
 		assertThat(pauses).isEqualTo(0);
-		assertThat(places(error)).containsExactly("null:-1", CHUNK + ":6");
+		assertThat(places(error)).containsExactly(CHUNK + ":6");
+	}
+
+	@Test
+	public void test_an_error_raised_again_by_a_wrapped_coroutine_has_the_callers_of_both() throws Exception {
+		Throwable error = errorOf(""
+				+ "local function inner()\n"                 // 1
+				+ "  coroutine.yield()\n"                    // 2
+				+ "  error('in co')\n"                       // 3
+				+ "end\n"                                    // 4
+				+ "local co = coroutine.wrap(function()\n"   // 5
+				+ "  inner()\n"                              // 6
+				+ "end)\n"                                   // 7
+				+ "co()\n"                                   // 8
+				+ "co()\n");                                 // 9
+
+		assertThat(places(error)).containsExactly(CHUNK + ":6", CHUNK + ":9");
+		assertThat(error.getCause().getMessage()).isEqualTo(CHUNK + ":9: " + CHUNK + ":3: in co");
+		assertThat(error.getCause().getCause().getMessage()).isEqualTo(CHUNK + ":3: in co");
 	}
 
 	@Test

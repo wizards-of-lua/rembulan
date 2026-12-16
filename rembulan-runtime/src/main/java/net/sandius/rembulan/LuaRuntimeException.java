@@ -33,14 +33,16 @@ package net.sandius.rembulan;
 public class LuaRuntimeException extends RuntimeException {
 
 	private final Object errorObject;
+	private final boolean ofCause;
 	private final boolean withPosition;
 
 	private Object errorObjectWithPosition;
 	private boolean positionAdded;
 
-	private LuaRuntimeException(Throwable cause, Object errorObject, boolean withPosition) {
+	private LuaRuntimeException(Throwable cause, boolean ofCause, Object errorObject, boolean withPosition) {
 		super(cause);
 		this.errorObject = errorObject;
+		this.ofCause = ofCause;
 		this.withPosition = withPosition;
 	}
 
@@ -52,7 +54,7 @@ public class LuaRuntimeException extends RuntimeException {
 	 * @param errorObject  the error object, may be {@code null}
 	 */
 	public LuaRuntimeException(Object errorObject) {
-		this(null, errorObject, true);
+		this(null, false, errorObject, true);
 	}
 
 	/**
@@ -65,7 +67,7 @@ public class LuaRuntimeException extends RuntimeException {
 	 * @param cause  the cause of this error, may be {@code null}
 	 */
 	public LuaRuntimeException(Throwable cause) {
-		this(cause, null, false);
+		this(cause, true, null, false);
 	}
 
 	/**
@@ -77,7 +79,20 @@ public class LuaRuntimeException extends RuntimeException {
 	 * @return  a new {@code LuaRuntimeException} with this error object
 	 */
 	public static LuaRuntimeException ofErrorObject(Object errorObject) {
-		return new LuaRuntimeException(null, errorObject, false);
+		return new LuaRuntimeException(null, false, errorObject, false);
+	}
+
+	/**
+	 * Returns a new {@code LuaRuntimeException} with {@code errorObject} as its error object,
+	 * exactly as it is, and with {@code cause} as its cause: an error raised again as a new one
+	 * (e.g. with a position in front of its message) that keeps the stack trace of the first.
+	 *
+	 * @param errorObject  the error object, may be {@code null}
+	 * @param cause  the cause of this error, may be {@code null}
+	 * @return  a new {@code LuaRuntimeException} with this error object and cause
+	 */
+	public static LuaRuntimeException ofErrorObject(Object errorObject, Throwable cause) {
+		return new LuaRuntimeException(cause, false, errorObject, false);
 	}
 
 	/**
@@ -99,7 +114,10 @@ public class LuaRuntimeException extends RuntimeException {
 	 */
 	public Object getErrorObjectWithoutPosition() {
 		Throwable cause = getCause();
-		if (cause instanceof LuaRuntimeException) {
+		if (!ofCause) {
+			return errorObject;
+		}
+		else if (cause instanceof LuaRuntimeException) {
 			return ((LuaRuntimeException) cause).getErrorObjectWithoutPosition();
 		}
 		else if (cause != null) {
@@ -117,7 +135,7 @@ public class LuaRuntimeException extends RuntimeException {
 	 */
 	public Object getErrorObject() {
 		Throwable cause = getCause();
-		if (cause != null) {
+		if (ofCause && cause != null) {
 			return Conversions.toErrorObject(cause);
 		}
 		else if (!withPosition) {
