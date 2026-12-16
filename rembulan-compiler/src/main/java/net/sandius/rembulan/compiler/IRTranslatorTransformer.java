@@ -1367,9 +1367,9 @@ class IRTranslatorTransformer extends Transformer {
 		return node;
 	}
 
-	private Val toNumber(Val addr, String desc) {
+	private Val toNumber(Val addr, String desc, boolean floatOfString) {
 		Val t = newVal();
-		insns.add(new ToNumber(t, addr, desc));
+		insns.add(new ToNumber(t, addr, desc, floatOfString));
 		return t;
 	}
 
@@ -1388,22 +1388,23 @@ class IRTranslatorTransformer extends Transformer {
 		// TODO: any more lines to insert?
 
 		// Note: we coerce parameters to numbers in the same order as in PUC Lua to get
-		// the same error reporting.
+		// the same error reporting. As in PUC Lua, the loop counts with integers only if
+		// the initial value and the step are integers: a string there gives a float.
 
 		node.limit().accept(this);
-		Val t_limit = toNumber(popVal(), "'for' limit");
+		Val t_limit = toNumber(popVal(), "'for' limit", false);
 
 		final Val t_step;
 		if (node.step() != null) {
 			node.step().accept(this);
-			t_step = toNumber(popVal(), "'for' step");
+			t_step = toNumber(popVal(), "'for' step", true);
 		}
 		else {
 			t_step = loadConst(1);
 		}
 
 		node.init().accept(this);
-		Val t_var0 = toNumber(popVal(), "'for' initial value");
+		Val t_var0 = toNumber(popVal(), "'for' initial value", true);
 
 		// var = var - step
 		Val t_var1 = newVal();

@@ -35,7 +35,7 @@ public abstract class ConversionMethods {
 		// not to be instantiated or extended
 	}
 
-	public static InsnList toNumericalValue(String what) {
+	public static InsnList toNumericalValue(String what, boolean floatOfString) {
 		Objects.requireNonNull(what);
 		InsnList il = new InsnList();
 
@@ -43,7 +43,7 @@ public abstract class ConversionMethods {
 		il.add(new MethodInsnNode(
 				INVOKESTATIC,
 				Type.getInternalName(Conversions.class),
-				"toNumericalValue",
+				floatOfString ? "toForLoopNumericalValue" : "toNumericalValue",
 				Type.getMethodDescriptor(
 						Type.getType(Number.class),
 						Type.getType(Object.class),

@@ -1139,7 +1139,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	@Override
 	public void visit(ToNumber node) {
 		il.add(new VarInsnNode(ALOAD, slot(node.src())));
-		il.add(ConversionMethods.toNumericalValue(node.desc()));
+		il.add(ConversionMethods.toNumericalValue(node.desc(), node.floatOfString()));
 		il.add(new VarInsnNode(ASTORE, slot(node.dest())));
 	}
 

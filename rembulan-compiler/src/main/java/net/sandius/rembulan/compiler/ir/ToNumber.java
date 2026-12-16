@@ -24,11 +24,13 @@ public class ToNumber extends BodyNode {
 	private final Val src;
 
 	private final String desc;
+	private final boolean floatOfString;
 
-	public ToNumber(Val dest, Val src, String desc) {
+	public ToNumber(Val dest, Val src, String desc, boolean floatOfString) {
 		this.dest = Objects.requireNonNull(dest);
 		this.src = Objects.requireNonNull(src);
 		this.desc = desc;
+		this.floatOfString = floatOfString;
 	}
 
 	public Val dest() {
@@ -41,6 +43,13 @@ public class ToNumber extends BodyNode {
 
 	public String desc() {
 		return desc;
+	}
+
+	/**
+	 * Whether a string gives a float, as the start and the step of a numeric {@code for} loop.
+	 */
+	public boolean floatOfString() {
+		return floatOfString;
 	}
 
 	@Override

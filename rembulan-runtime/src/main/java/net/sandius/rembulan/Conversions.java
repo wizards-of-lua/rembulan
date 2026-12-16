@@ -119,6 +119,27 @@ public final class Conversions {
 	}
 
 	/**
+	 * Returns the numerical value of the initial value or the step {@code o} of a numeric
+	 * {@code for} loop, as {@link #toNumericalValue(Object, String)} does, except that a string
+	 * gives a float: as in Lua 5.3, the loop counts with integers only if its initial value
+	 * and its step are integers (its limit is converted by {@link #toNumericalValue(Object, String)}).
+	 *
+	 * @param o  object to convert to numerical value, may be {@code null}
+	 * @param name  value name for error reporting, may be {@code null}
+	 * @return number representing the numerical value of {@code o}, a float if {@code o}
+	 *         is a string, guaranteed to be non-{@code null}
+	 *
+	 * @throws ConversionException if {@code o} is not a number or string convertible
+	 *                             to number.
+	 */
+	public static Number toForLoopNumericalValue(Object o, String name) {
+		Number n = toNumericalValue(o, name);
+		return o instanceof ByteString || o instanceof String
+				? (Number) Double.valueOf(n.doubleValue())
+				: n;
+	}
+
+	/**
 	 * Returns the number {@code n} in its canonical representation,
 	 * i.e. a {@link java.lang.Long} if {@code n} is a Lua integer, or a {@link java.lang.Double}
 	 * if {@code n} is a Lua float.
