@@ -1620,7 +1620,7 @@ public final class BasicLib {
 
 	}
 
-	static class Load extends AbstractLibFunction {
+	static class Load extends AbstractLibFunction implements ProtectedResumable {
 
 		static final ByteString DEFAULT_MODE = ByteString.constOf("bt");
 
@@ -1660,23 +1660,30 @@ public final class BasicLib {
 			final ByteString modeString = args.nextOptionalString(DEFAULT_MODE);
 			final Object env = args.nextOptionalAny(defaultEnv);
 
-			// TODO: binary chunks
-
-			if (!modeString.contains((byte) 't')) {
-				ByteStringBuilder bld = new ByteStringBuilder();
-				bld.append("attempt to load a text chunk (mode is '").append(modeString).append("')");
-				context.getReturnBuffer().setTo(null, bld.toByteString());
+			if (chunk instanceof ByteString) {
+				loadFromString(context, chunkName, modeString, env, (ByteString) chunk);
 			}
 			else {
-				if (chunk instanceof ByteString) {
-					loadFromString(context, chunkName, env, (ByteString) chunk);
-				}
-				else {
-					LuaFunction fn = (LuaFunction) chunk;
-					loadFromFunction(context, false, chunkName, env, new ByteStringBuilder(), fn);
-				}
+				LuaFunction fn = (LuaFunction) chunk;
+				loadFromFunction(context, false, chunkName, modeString, env, new ByteStringBuilder(), fn);
 			}
 
+		}
+
+		/**
+		 * The error of loading {@code chunkText} with the mode {@code modeString}, as Lua's
+		 * {@code checkmode} gives it, or {@code null} if the mode allows the kind of the chunk
+		 * (a binary chunk starts with the escape character).
+		 */
+		static ByteString modeError(ByteString chunkText, ByteString modeString) {
+			boolean binary = chunkText.startsWith((byte) 0x1b);
+			if (modeString.contains((byte) (binary ? 'b' : 't'))) {
+				return null;
+			}
+			ByteStringBuilder bld = new ByteStringBuilder();
+			bld.append("attempt to load a ").append(binary ? "binary" : "text")
+					.append(" chunk (mode is '").append(modeString).append("')");
+			return bld.toByteString();
 		}
 
 		/** The longest chunk id, as {@code LUA_IDSIZE} without the terminating zero. */
@@ -1711,7 +1718,16 @@ public final class BasicLib {
 			return prefix + source.substring(0, Math.min(length, room)) + ellipsis + suffix;
 		}
 
-		private void loadFromString(ExecutionContext context, String chunkName, Object env, ByteString chunkText) {
+		private void loadFromString(ExecutionContext context, String chunkName, ByteString modeString, Object env,
+				ByteString chunkText) {
+
+			ByteString modeError = modeError(chunkText, modeString);
+			if (modeError != null) {
+				context.getReturnBuffer().setTo(null, modeError);
+				return;
+			}
+
+			// TODO: binary chunks
 			final LuaFunction fn;
 			try {
 				fn = loader.loadTextChunk(new Variable(env), chunkName, chunkText);
@@ -1735,12 +1751,14 @@ public final class BasicLib {
 		private static class State {
 
 			public final String chunkName;
+			public final ByteString modeString;
 			public final Object env;
 			public final ByteStringBuilder bld;
 			public final LuaFunction fn;
 
-			private State(String chunkName, Object env, ByteStringBuilder bld, LuaFunction fn) {
+			private State(String chunkName, ByteString modeString, Object env, ByteStringBuilder bld, LuaFunction fn) {
 				this.chunkName = chunkName;
+				this.modeString = modeString;
 				this.env = env;
 				this.bld = bld;
 				this.fn = fn;
@@ -1748,8 +1766,8 @@ public final class BasicLib {
 
 		}
 
-		private void loadFromFunction(ExecutionContext context, boolean resuming, String chunkName, Object env, ByteStringBuilder bld, LuaFunction fn)
-				throws ResolvedControlThrowable {
+		private void loadFromFunction(ExecutionContext context, boolean resuming, String chunkName, ByteString modeString,
+				Object env, ByteStringBuilder bld, LuaFunction fn) throws ResolvedControlThrowable {
 
 			ByteString chunkText = null;
 
@@ -1780,18 +1798,28 @@ public final class BasicLib {
 				}
 			}
 			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new State(chunkName, env, bld, fn));
+				throw ct.resolve(this, new State(chunkName, modeString, env, bld, fn));
+			}
+			catch (Exception | StackOverflowError ex) {
+				// an error of the reader: as in Lua, which loads in protected mode, load returns it
+				resumeError(context, null, Conversions.toErrorObject(ex));
+				return;
 			}
 
 			assert (chunkText != null);
 
-			loadFromString(context, chunkName, env, chunkText);
+			loadFromString(context, chunkName, modeString, env, chunkText);
 		}
 
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			State state = (State) suspendedState;
-			loadFromFunction(context, true, state.chunkName, state.env, state.bld, state.fn);
+			loadFromFunction(context, true, state.chunkName, state.modeString, state.env, state.bld, state.fn);
+		}
+
+		@Override
+		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+			context.getReturnBuffer().setTo(null, error);
 		}
 
 	}
@@ -1862,13 +1890,15 @@ public final class BasicLib {
 		try {
 			Path p = fileSystem.getPath(fileName);
 
-			if (!modeString.contains((byte) 't')) {
-				throw new LuaRuntimeException("attempt to load a text chunk (mode is '" + modeString + "')");
-			}
-
 			// FIXME: this is extremely wasteful!
 			byte[] bytes = Files.readAllBytes(p);
-			ByteString chunkText = ByteString.copyOf(bytes);
+			ByteString chunkText = fileChunkText(bytes);
+
+			ByteString modeError = Load.modeError(chunkText, modeString);
+			if (modeError != null) {
+				throw new LoaderException(new LuaRuntimeException(modeError.toString()), null);
+			}
+
 			try {
 				fn = loader.loadTextChunk(new Variable(env), fileName, chunkText);
 			}
@@ -1885,6 +1915,25 @@ public final class BasicLib {
 		}
 
 		return fn;
+	}
+
+	/**
+	 * The text of a chunk file as Lua's {@code luaL_loadfilex} reads it: without a UTF-8 byte
+	 * order mark, and with an empty first line if that starts with {@code #} (as in
+	 * {@code #!/usr/bin/lua}).
+	 */
+	static ByteString fileChunkText(byte[] bytes) {
+		int start = 0;
+		if (bytes.length >= 3 && bytes[0] == (byte) 0xef && bytes[1] == (byte) 0xbb && bytes[2] == (byte) 0xbf) {
+			start = 3;
+		}
+		if (start < bytes.length && bytes[start] == '#') {
+			// up to its line break, which stays: the other lines keep their numbers
+			while (start < bytes.length && bytes[start] != '\n') {
+				start += 1;
+			}
+		}
+		return ByteString.copyOf(bytes, start, bytes.length - start);
 	}
 
 	static class DoFile extends AbstractLibFunction {

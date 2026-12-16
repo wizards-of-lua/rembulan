@@ -652,24 +652,30 @@ public final class ModuleLib {
 			name = name.replace(sep, rep);
 
 			ByteStringBuilder builder = new ByteStringBuilder();
+			boolean template = false;  // an empty template is skipped, as in Lua
 			ByteIterator it = path.byteIterator();
 			while (it.hasNext()) {
 				byte b = it.nextByte();
 				switch (b) {
 					case PATH_TEMPLATE_PLACEHOLDER:
 						builder.append(name);
+						template = true;
 						break;
 					case PATH_SEPARATOR:
-						result.add(builder.toByteString());
+						if (template) {
+							result.add(builder.toByteString());
+						}
 						builder.setLength(0);
+						template = false;
 						break;
 					default:
 						builder.append(b);
+						template = true;
 						break;
 				}
 			}
 
-			if (builder.length() > 0) {
+			if (template) {
 				result.add(builder.toByteString());
 			}
 
