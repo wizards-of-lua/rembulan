@@ -194,9 +194,13 @@ public class StringLiteral extends Literal {
 				}
 				else if (c == 'z') {
 					// skip subsequent whitespace
+					stream.mark(1);
 					while (isWhitespace(stream.read())) {
 						pos += 1;
+						stream.mark(1);
 					}
+					// not whitespace: it is read again
+					stream.reset();
 				}
 				else if (c == '\n' || c == '\r') {
 					if (c == '\r') {
