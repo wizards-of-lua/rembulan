@@ -16,8 +16,6 @@
 
 package net.sandius.rembulan.runtime;
 
-import net.sandius.rembulan.Conversions;
-
 import java.util.Objects;
 
 class ResumeInfo {
@@ -42,7 +40,7 @@ class ResumeInfo {
 			if (resumable instanceof ProtectedResumable) {
 				// top is protected, can handle the error
 				ProtectedResumable pr = (ProtectedResumable) resumable;
-				pr.resumeError(context, savedState, Conversions.toErrorObject(error));
+				pr.resumeException(context, savedState, error);
 				Dispatch.evaluateTailCalls(context);
 				return true;
 			}

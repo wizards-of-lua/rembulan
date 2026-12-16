@@ -209,6 +209,22 @@ public interface ExecutionContext extends StateContext {
 	void pause() throws UnresolvedControlThrowable;
 
 	/**
+	 * Moves the calls of the current coroutine from the Java stack to the heap, and goes on with
+	 * them at once: the function that calls this goes on in its
+	 * {@link Resumable#resume(ExecutionContext, Object)} method, where
+	 * {@link CallFrame#callers(ExecutionContext)} gives all the calls that wait for it.
+	 * <b>This method throws an {@link UnresolvedControlThrowable}</b>: non-local control
+	 * changes are expected to be resolved by the caller of this method.
+	 *
+	 * <p>The default implementation does nothing: the calls stay where they are.</p>
+	 *
+	 * @throws UnresolvedControlThrowable  the control throwable for this control change
+	 */
+	default void unwind() throws UnresolvedControlThrowable {
+		// no-op
+	}
+
+	/**
 	 * Called by code compiled with debug hooks at the start of a line that has a breakpoint, or
 	 * of every line while a debugger steps, followed by {@link #pauseIfRequested()}: see
 	 * {@link SchedulingContext#lineHook(String, int, int)}.

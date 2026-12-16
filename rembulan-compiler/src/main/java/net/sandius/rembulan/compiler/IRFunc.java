@@ -82,6 +82,8 @@ public class IRFunc {
 		else {
 			IRFunc result = new IRFunc(id, params, vararg, upvals, code);
 			result.origin = origin;
+			result.endLine = endLine;
+			result.varargParameter = varargParameter;
 			return result;
 		}
 	}
@@ -107,6 +109,48 @@ public class IRFunc {
 	 */
 	public void setOrigin(String origin) {
 		this.origin = origin;
+	}
+
+	private int endLine;
+
+	/**
+	 * The line of the function's {@code end}, for {@code debug.getinfo}: 0 for the main chunk.
+	 *
+	 * @return  the line, 0 if not known
+	 */
+	public int endLine() {
+		return endLine;
+	}
+
+	/**
+	 * Sets the line of the function's {@code end} (see {@link #endLine()}).
+	 *
+	 * @param endLine  the line
+	 */
+	public void setEndLine(int endLine) {
+		this.endLine = endLine;
+	}
+
+	private boolean varargParameter;
+
+	/**
+	 * Whether the function's parameters end with {@code ...}, for {@code debug.getinfo}: unlike
+	 * {@link #isVararg()}, also if it doesn't use them. The main chunk has them.
+	 *
+	 * @return  {@code true} if the parameters end with {@code ...}
+	 */
+	public boolean hasVarargParameter() {
+		return varargParameter;
+	}
+
+	/**
+	 * Sets whether the function's parameters end with {@code ...} (see
+	 * {@link #hasVarargParameter()}).
+	 *
+	 * @param varargParameter  {@code true} if they do
+	 */
+	public void setVarargParameter(boolean varargParameter) {
+		this.varargParameter = varargParameter;
 	}
 
 }

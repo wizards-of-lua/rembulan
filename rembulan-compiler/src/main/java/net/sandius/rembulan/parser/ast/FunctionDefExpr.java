@@ -24,11 +24,21 @@ public class FunctionDefExpr extends Expr {
 
 	private final Params params;
 	private final Block block;
+	private final int endLine;
 
-	public FunctionDefExpr(Attributes attr, Params params, Block block) {
+	/**
+	 * Creates a function definition.
+	 *
+	 * @param attr  its attributes
+	 * @param params  its parameters
+	 * @param block  its body
+	 * @param endLine  the line of its {@code end}, 0 if not known
+	 */
+	public FunctionDefExpr(Attributes attr, Params params, Block block, int endLine) {
 		super(attr);
 		this.params = Objects.requireNonNull(params);
 		this.block = Objects.requireNonNull(block);
+		this.endLine = endLine;
 	}
 
 	public Params params() {
@@ -39,18 +49,27 @@ public class FunctionDefExpr extends Expr {
 		return block;
 	}
 
+	/**
+	 * Returns the line of the function's {@code end}.
+	 *
+	 * @return  the line, 0 if not known
+	 */
+	public int endLine() {
+		return endLine;
+	}
+
 	public FunctionDefExpr update(Params params, Block block) {
 		if (this.params.equals(params) && this.block.equals(block)) {
 			return this;
 		}
 		else {
-			return new FunctionDefExpr(attributes(), params, block);
+			return new FunctionDefExpr(attributes(), params, block, endLine);
 		}
 	}
 
 	public FunctionDefExpr withAttributes(Attributes attr) {
 		if (attributes().equals(attr)) return this;
-		else return new FunctionDefExpr(attr, params, block);
+		else return new FunctionDefExpr(attr, params, block, endLine);
 	}
 
 	public FunctionDefExpr with(Object o) {

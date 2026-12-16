@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import net.sandius.rembulan.Conversions;
+
 /**
  * An interface for resuming suspended protected Lua function calls.
  */
@@ -53,5 +55,28 @@ public interface ProtectedResumable extends Resumable {
 	 */
 	void resumeError(ExecutionContext context, Object suspendedState, Object error)
 			throws ResolvedControlThrowable;
+
+	/**
+	 * Resumes this protected resumable after an error, like
+	 * {@link #resumeError(ExecutionContext, Object, Object)}, with the exception that raised the
+	 * error: its stack trace and its {@link SuspendedCallers} show the calls that failed.
+	 * <b>This method throws a {@link ResolvedControlThrowable}</b>:
+	 * this method is expected to have resolved non-local control changes up to the point
+	 * of its invocation.
+	 *
+	 * <p>The default implementation calls {@link #resumeError(ExecutionContext, Object, Object)}
+	 * with the error object of {@code exception}.</p>
+	 *
+	 * @param context  execution context, non-{@code null} when called by a call executor
+	 * @param suspendedState  suspended state, equivalent to the suspended state registered
+	 *                        with the call executor
+	 * @param exception  the exception, must not be {@code null}
+	 *
+	 * @throws ResolvedControlThrowable  if the resumed call initiates a non-local control change
+	 */
+	default void resumeException(ExecutionContext context, Object suspendedState, Throwable exception)
+			throws ResolvedControlThrowable {
+		resumeError(context, suspendedState, Conversions.toErrorObject(exception));
+	}
 
 }

@@ -43,17 +43,26 @@
 
 package net.sandius.rembulan.lib;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Userdata;
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.impl.UnimplementedFunction;
+import net.sandius.rembulan.runtime.CallFrame;
+import net.sandius.rembulan.runtime.Coroutine;
+import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
+import net.sandius.rembulan.runtime.FunctionDefinition;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import net.sandius.rembulan.runtime.SuspendedCallers;
+import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -167,13 +176,19 @@ public final class DebugLib {
 	 * the {@code print} function.</p>
 	 * </blockquote>
 	 *
+	 * <p>In Rembulan, the source of a function compiled from Lua is {@code "="} followed by its
+	 * chunk name. The names of functions ({@code 'n'}) and their lines ({@code 'L'}) are not
+	 * known, and no call is marked as a tail call ({@code 't'}). A function that calls
+	 * {@code getinfo} by a tail call has returned when it runs: its level is one of
+	 * {@code what} {@code "tail"}, as in Lua 5.1. In a message handler of {@code xpcall}, the
+	 * levels of the calls that raised the error have no {@code func}.</p>
+	 *
 	 * @return  the {@code debug.getinfo} function
 	 *
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-debug.getinfo">
 	 *     the Lua 5.3 Reference Manual entry for <code>debug.getinfo</code></a>
 	 */
-	// TODO: make public once implemented
-	static LuaFunction getinfo() {
+	public static LuaFunction getinfo() {
 		return GETINFO;
 	}
 
@@ -553,6 +568,214 @@ public final class DebugLib {
 		ModuleLib.install(env, "debug", t);
 	}
 
+	/**
+	 * A function active in a coroutine, at a level of {@code debug.getinfo} and
+	 * {@code debug.traceback}: a call that waits on the heap ({@link CallFrame}), or a call of an
+	 * error that a message handler handles, known only from the error's stack trace.
+	 */
+	static final class Level {
+
+		/** The function; {@code null} for a call known only from a stack trace. */
+		final LuaFunction function;
+		/** The name of the function's class. */
+		final String className;
+		/** The class of the function; {@code null} if not known. */
+		final Class<?> type;
+		/** The chunk of a function compiled from Lua; {@code null} for one written in Java. */
+		final String chunkName;
+		/** The line it is at; -1 if not known. */
+		final int line;
+		/** Where a function compiled from Lua is defined; {@code null} if not known. */
+		final FunctionDefinition definition;
+
+		private Level(LuaFunction function, String className, Class<?> type, String chunkName, int line) {
+			this.function = function;
+			this.className = className;
+			this.type = type;
+			this.chunkName = chunkName;
+			this.line = line;
+			this.definition = type != null ? FunctionDefinition.of(type) : null;
+		}
+
+		static Level of(LuaFunction function, int line) {
+			FunctionDefinition definition = FunctionDefinition.of(function);
+			return new Level(function, function.getClass().getName(), function.getClass(),
+					definition != null ? definition.chunkName : null, line);
+		}
+
+		static Level of(CallFrame frame) {
+			return of(frame.function, frame.line);
+		}
+
+		/** A call of a function compiled from Lua, from a stack trace. */
+		static Level ofLua(StackTraceElement elem, List<ClassLoader> loaders) {
+			Class<?> type = null;
+			for (ClassLoader loader : loaders) {
+				try {
+					type = Class.forName(elem.getClassName(), false, loader);
+					break;
+				}
+				catch (ClassNotFoundException ex) {
+					// in another chunk loader
+				}
+			}
+			return new Level(null, elem.getClassName(), type, elem.getFileName(), elem.getLineNumber());
+		}
+
+		/** A call of a function written in Java, from a stack trace. */
+		static Level ofJava(String className) {
+			return new Level(null, className, null, null, -1);
+		}
+
+		/** The function that made a tail call: it has returned. */
+		static final Level TAIL_CALLS = new Level(null, "", null, null, -1);
+
+	}
+
+	/**
+	 * Returns the next argument if it is a coroutine other than the running one, else
+	 * {@code null} (the running coroutine), as the optional first argument of the functions
+	 * that work on a coroutine's calls.
+	 */
+	private static Coroutine nextCoroutine(ExecutionContext context, ArgumentIterator args) {
+		if (args.hasNext() && args.peek() instanceof Coroutine) {
+			Coroutine coroutine = args.nextCoroutine();
+			return coroutine != context.getCurrentCoroutine() ? coroutine : null;
+		}
+		return null;
+	}
+
+	/**
+	 * The functions active in a coroutine, the innermost first: the levels of
+	 * {@code debug.getinfo} and {@code debug.traceback}. In the running coroutine, level 0 is
+	 * {@code self}, followed by the function that called it by a tail call if {@code tailCall},
+	 * and the other calls must have been unwound ({@link ExecutionContext#unwind()}).
+	 */
+	static List<Level> levels(ExecutionContext context, Coroutine coroutine, LuaFunction self,
+			boolean tailCall) {
+		List<Level> result = new ArrayList<>();
+		List<CallFrame> frames;
+		if (coroutine == null) {
+			result.add(Level.of(self, -1));
+			if (tailCall) {
+				result.add(Level.TAIL_CALLS);
+			}
+			frames = CallFrame.callers(context);
+		}
+		else {
+			frames = CallFrame.of(coroutine);
+		}
+		for (CallFrame frame : frames) {
+			if (frame.state instanceof BasicLib.XPCall.SavedState) {
+				Throwable exception = ((BasicLib.XPCall.SavedState) frame.state).exception;
+				if (exception != null) {
+					// its message handler runs: on top of the calls of the error, as in Lua
+					result.addAll(errorLevels(exception, frames));
+				}
+			}
+			result.add(Level.of(frame));
+		}
+		return result;
+	}
+
+	private static final String DISPATCH = Dispatch.class.getName();
+	private static final String XPCALL = BasicLib.XPCall.class.getName();
+	/** What the runtime resumes a waiting call with: below it, the stack trace is the runtime's. */
+	private static final String RESUMER = "net.sandius.rembulan.runtime.ResumeInfo";
+
+	/**
+	 * The calls of an error, the innermost first: from the stack trace of its exception down
+	 * to the {@code xpcall} that caught it, then those that waited for them after a resume
+	 * ({@link SuspendedCallers}). A call of a function compiled from Lua is found in the
+	 * method that runs its code ({@code run}, {@code run_N}); a call of a function written in
+	 * Java, from its {@code invoke} method; and the runtime's {@link Dispatch} between them.
+	 */
+	private static List<Level> errorLevels(Throwable exception, List<CallFrame> frames) {
+		// the class loaders of the known functions: the error's functions are in one of them
+		List<ClassLoader> loaders = new ArrayList<>();
+		for (CallFrame frame : frames) {
+			ClassLoader loader = frame.function.getClass().getClassLoader();
+			if (FunctionDefinition.of(frame.function) != null && loader != null
+					&& !loaders.contains(loader)) {
+				loaders.add(loader);
+			}
+		}
+
+		List<Level> result = new ArrayList<>();
+		boolean lua = false;
+		String javaFunction = null;
+		for (StackTraceElement elem : exception.getStackTrace()) {
+			String className = elem.getClassName();
+			if (className.equals(XPCALL) || className.equals(RESUMER)) {
+				break;
+			}
+			else if (className.equals(DISPATCH)) {
+				// a call: the function it called is above, its caller below
+				if (!lua && javaFunction != null) {
+					result.add(Level.ofJava(javaFunction));
+				}
+				lua = false;
+				javaFunction = null;
+			}
+			else if (!lua) {
+				if (isLuaFrame(elem)) {
+					result.add(Level.ofLua(elem, loaders));
+					lua = true;
+				}
+				else if (javaFunction == null && elem.getMethodName().equals("invoke")
+						&& !className.startsWith("net.sandius.rembulan.runtime.")) {
+					javaFunction = className;
+				}
+			}
+		}
+		for (StackTraceElement elem : SuspendedCallers.of(exception)) {
+			result.add(elem.getFileName() != null
+					? Level.ofLua(elem, loaders)
+					: Level.ofJava(elem.getClassName()));
+		}
+		return result;
+	}
+
+	/**
+	 * Whether the running function written in Java was called by a tail call: then the function
+	 * that made the call has returned (in PUC-Lua, a C function that a tail call calls runs before
+	 * its caller returns). The {@link Dispatch} that called it is the first in its stack trace.
+	 */
+	private static boolean calledByTailCall() {
+		StackTraceElement[] trace = new Throwable().getStackTrace();
+		int i = 0;
+		while (i < trace.length && !trace[i].getClassName().equals(DISPATCH)) {
+			i++;
+		}
+		for (; i < trace.length && trace[i].getClassName().equals(DISPATCH); i++) {
+			if (trace[i].getMethodName().equals("evaluateTailCalls")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether an element of a stack trace runs the code of a function compiled from Lua. */
+	private static boolean isLuaFrame(StackTraceElement elem) {
+		String method = elem.getMethodName();
+		String file = elem.getFileName();
+		return (method.equals("run") || method.startsWith("run_"))
+				&& elem.getLineNumber() >= 0
+				&& file != null
+				&& !file.endsWith(".java");
+	}
+
+	/** The number of upvalues of a compiled Lua function, as {@code debug.getupvalue} sees them. */
+	private static int upvalueCount(Class<?> type) {
+		int count = 0;
+		for (Field fld : type.getDeclaredFields()) {
+			if (Variable.class.isAssignableFrom(fld.getType()) && !fld.getName().startsWith("$")) {
+				count += 1;
+			}
+		}
+		return count;
+	}
+
 	static class UpvalueRef {
 
 		private final int index;
@@ -616,11 +839,140 @@ public final class DebugLib {
 		}
 	}
 
-	static class GetInfo extends UnimplementedFunction {
-		// TODO
-		public GetInfo() {
-			super("debug.getinfo");
+	static class GetInfo extends AbstractLibFunction {
+
+		private static final ByteString ALL_OPTIONS = ByteString.of("flnStu");
+
+		@Override
+		protected String name() {
+			return "getinfo";
 		}
+
+		/** A call of {@code getinfo} for a level. */
+		private static class Request {
+			final Coroutine coroutine;
+			final boolean tailCall;
+			final long level;
+			final ByteString options;
+			final int optionsArg;
+
+			Request(Coroutine coroutine, boolean tailCall, long level, ByteString options, int optionsArg) {
+				this.coroutine = coroutine;
+				this.tailCall = tailCall;
+				this.level = level;
+				this.options = options;
+				this.optionsArg = optionsArg;
+			}
+		}
+
+		@Override
+		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
+			Coroutine coroutine = nextCoroutine(context, args);
+			int optionsArg = coroutine != null ? 3 : 2;
+			if (args.hasNext() && args.peek() instanceof LuaFunction) {
+				LuaFunction f = args.nextFunction();
+				ByteString options = args.nextOptionalString(ALL_OPTIONS);
+				context.getReturnBuffer().setTo(info(context, Level.of(f, -1), options, optionsArg));
+			}
+			else {
+				Request request = new Request(coroutine, coroutine == null && calledByTailCall(),
+						args.nextInteger(), args.nextOptionalString(ALL_OPTIONS), optionsArg);
+				if (coroutine == null) {
+					try {
+						context.unwind();
+					}
+					catch (UnresolvedControlThrowable ct) {
+						throw ct.resolve(this, request);
+					}
+				}
+				answer(context, request);
+			}
+		}
+
+		@Override
+		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+			answer(context, (Request) suspendedState);
+		}
+
+		private void answer(ExecutionContext context, Request request) {
+			List<Level> levels = levels(context, request.coroutine, this, request.tailCall);
+			if (request.level < 0 || request.level >= levels.size()) {
+				context.getReturnBuffer().setTo((Object) null);
+			}
+			else {
+				Level level = levels.get((int) request.level);
+				context.getReturnBuffer().setTo(info(context, level, request.options, request.optionsArg));
+			}
+		}
+
+		private Table info(ExecutionContext context, Level level, ByteString options, int optionsArg) {
+			String what = options.toString();
+			for (int i = 0; i < what.length(); i++) {
+				if ("SlutnLf".indexOf(what.charAt(i)) < 0) {
+					throw new BadArgumentException(optionsArg, name(), "invalid option");
+				}
+			}
+			Table t = context.newTable();
+			if (level == Level.TAIL_CALLS) {
+				tailCallInfo(t, what);
+				return t;
+			}
+			FunctionDefinition definition = level.definition;
+			boolean java = level.chunkName == null;
+			if (what.indexOf('S') >= 0) {
+				t.rawset("source", java ? "=[C]" : "=" + level.chunkName);
+				t.rawset("short_src", java ? "[C]" : level.chunkName);
+				t.rawset("linedefined", (long) (definition != null ? definition.line : -1));
+				t.rawset("lastlinedefined", (long) (definition != null ? definition.lastLine : -1));
+				t.rawset("what", java ? "C" : definition != null && definition.isMainChunk() ? "main" : "Lua");
+			}
+			if (what.indexOf('l') >= 0) {
+				t.rawset("currentline", (long) level.line);
+			}
+			if (what.indexOf('u') >= 0) {
+				t.rawset("nups", (long) (level.type != null && !java ? upvalueCount(level.type) : 0));
+				t.rawset("nparams", (long) (definition != null ? definition.params : 0));
+				t.rawset("isvararg", definition == null || definition.vararg);
+			}
+			if (what.indexOf('n') >= 0) {
+				// the name a function is called by is not known
+				t.rawset("namewhat", "");
+			}
+			if (what.indexOf('t') >= 0) {
+				// a tail call leaves no trace
+				t.rawset("istailcall", Boolean.FALSE);
+			}
+			if (what.indexOf('f') >= 0) {
+				t.rawset("func", level.function);
+			}
+			return t;
+		}
+
+		/** The function that made a tail call: it has returned, nothing is known about it. */
+		private static void tailCallInfo(Table t, String what) {
+			if (what.indexOf('S') >= 0) {
+				t.rawset("source", "=(tail call)");
+				t.rawset("short_src", "(tail call)");
+				t.rawset("linedefined", -1L);
+				t.rawset("lastlinedefined", -1L);
+				t.rawset("what", "tail");
+			}
+			if (what.indexOf('l') >= 0) {
+				t.rawset("currentline", -1L);
+			}
+			if (what.indexOf('u') >= 0) {
+				t.rawset("nups", 0L);
+				t.rawset("nparams", 0L);
+				t.rawset("isvararg", Boolean.TRUE);
+			}
+			if (what.indexOf('n') >= 0) {
+				t.rawset("namewhat", "");
+			}
+			if (what.indexOf('t') >= 0) {
+				t.rawset("istailcall", Boolean.FALSE);
+			}
+		}
+
 	}
 
 	static class GetHook extends UnimplementedFunction {

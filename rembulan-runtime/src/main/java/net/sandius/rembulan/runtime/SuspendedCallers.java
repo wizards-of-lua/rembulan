@@ -100,7 +100,11 @@ public final class SuspendedCallers extends Throwable {
 		return null;
 	}
 
-	private static StackTraceElement elementOf(ResumeInfo caller) {
+	/**
+	 * A waiting caller as an element of a stack trace: {@code <class>.run(<chunk name>:<line>)}
+	 * for a compiled Lua function, {@code <class>.resume} for another one.
+	 */
+	static StackTraceElement elementOf(ResumeInfo caller) {
 		Class<?> type = caller.resumable.getClass();
 		Lines lines = LINES.get(type);
 		if (lines == null) {

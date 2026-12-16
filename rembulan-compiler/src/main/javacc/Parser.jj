@@ -565,7 +565,7 @@ List<BodyStatement> BodyStatement() :
 			namePositions.put(src(t), pps);
 
 			// re-instantiate with adjusted param list and source information
-			fb = Exprs.functionDef(src(t), params, blk);
+			fb = Exprs.functionDef(src(t), params, blk, fb.endLine());
 		}
 
 		return one(Statements.assignStatement(src(t), fnb.get(), fb));
@@ -579,7 +579,8 @@ List<BodyStatement> BodyStatement() :
 				Statements.localDeclStatement(src(t), sn.element()),
 				Statements.assignStatement(src(t),
 						Collections.<LValueExpr>singletonList(Exprs.var(sn.sourceInfo(), sn.element())),
-						Collections.<Expr>singletonList(Exprs.functionDef(src(u), fb.params(), fb.block()))));
+						Collections.<Expr>singletonList(
+								Exprs.functionDef(src(u), fb.params(), fb.block(), fb.endLine()))));
 	}
 
 	// locals declaration
@@ -623,7 +624,7 @@ Expr SimpleExpr() :
 |	t=<VARARGS>  { return Exprs.varargs(src(t)); }
 |	t=<FUNCTION> fn=FunctionBody()  {
 		namePositions.put(src(t), lastParams);
-		return Exprs.functionDef(src(t), fn.params(), fn.block());
+		return Exprs.functionDef(src(t), fn.params(), fn.block(), fn.endLine());
 	}
 |	e=PrefixExpr()  { return e; }
 |	e=TableConstructor()  { return e; }
@@ -838,15 +839,16 @@ List<Expr> ExprList() :
 FunctionDefExpr FunctionBody() :
 {
 	Token t;
+	Token e;
 	FunctionDefExpr.Params params = FunctionDefExpr.Params.empty();
 	Block block;
 	List<SourceInfo> pps = Collections.<SourceInfo>emptyList();
 }
 {
-	t=<PAREN_OPEN> (params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() <END>  {
+	t=<PAREN_OPEN> (params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() e=<END>  {
 		// set last: the functions in the block have set it too
 		lastParams = pps;
-		return Exprs.functionDef(src(t), params, block);
+		return Exprs.functionDef(src(t), params, block, e.beginLine);
 	}
 }
 

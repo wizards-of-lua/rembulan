@@ -95,6 +95,10 @@ class IRTranslatorTransformer extends Transformer {
 	private final Map<FunctionDefExpr, String> functionNames = new IdentityHashMap<>();
 	/** This function: where it is defined and its name ({@link IRFunc#origin()}). */
 	private String functionOrigin = "0.0|";
+	/** The line of this function's {@code end} ({@link IRFunc#endLine()}); 0 for the main chunk. */
+	private int functionEndLine;
+	/** Whether this function's parameters end with {@code ...} ({@link IRFunc#hasVarargParameter()}). */
+	private boolean functionVarargParameter = true;
 	/** The source info of this function (its {@code function} keyword), or null for the main chunk. */
 	private SourceInfo functionSource;
 
@@ -335,6 +339,8 @@ class IRTranslatorTransformer extends Transformer {
 				Collections.unmodifiableList(upvals),
 				insns.build());
 		result.setOrigin(functionOrigin);
+		result.setEndLine(functionEndLine);
+		result.setVarargParameter(functionVarargParameter);
 		return result;
 	}
 
@@ -832,11 +838,14 @@ class IRTranslatorTransformer extends Transformer {
 		return e;
 	}
 
-	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, SourceInfo fnSource, String fnName) {
+	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, SourceInfo fnSource, String fnName,
+			int endLine, boolean varargParameter) {
 		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx), positions,
 				declarations);
 		visitor.functionSource = fnSource;
 		visitor.functionOrigin = pos(fnSource) + "|" + (fnName != null ? fnName : "");
+		visitor.functionEndLine = endLine;
+		visitor.functionVarargParameter = varargParameter;
 		visitor.addParamsAndUpvals(fi);
 		visitor.mainBlock(b);
 		IRFunc result = visitor.result();
@@ -858,7 +867,8 @@ class IRTranslatorTransformer extends Transformer {
 	private Expr translateFunctionDef(FunctionDefExpr e) {
 		FunctionVarInfo info = TranslationUtils.funcVarInfo(e);
 
-		FunctionId id = nestedFunc(info, nextNestedFnIdx++, e.block(), e.sourceInfo(), functionNames.get(e));
+		FunctionId id = nestedFunc(info, nextNestedFnIdx++, e.block(), e.sourceInfo(), functionNames.get(e),
+				e.endLine(), e.params().isVararg());
 
 		Val dest = newVal();
 		if (positions != null) {

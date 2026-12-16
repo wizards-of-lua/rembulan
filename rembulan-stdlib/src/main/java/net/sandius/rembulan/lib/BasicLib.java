@@ -1373,13 +1373,17 @@ public final class BasicLib {
 			return "xpcall";
 		}
 
-		private static class SavedState {
+		/** The protected call (depth 0) or the handler of its error, that a call waits for. */
+		static class SavedState {
 			public final LuaFunction handler;
 			public final int depth;
+			/** While the handler runs: the exception of the error it handles; else {@code null}. */
+			final Throwable exception;
 
-			private SavedState(LuaFunction handler, int depth) {
+			private SavedState(LuaFunction handler, int depth, Throwable exception) {
 				this.handler = handler;
 				this.depth = depth;
+				this.exception = exception;
 			}
 		}
 
@@ -1397,7 +1401,8 @@ public final class BasicLib {
 			rbuf.setTo(Boolean.FALSE, errorObject);
 		}
 
-		private void handleError(ExecutionContext context, LuaFunction handler, int depth, Object errorObject) throws ResolvedControlThrowable {
+		private void handleError(ExecutionContext context, LuaFunction handler, int depth, Object errorObject,
+				Throwable exception) throws ResolvedControlThrowable {
 			// we want to be able to handle nil error objects, so we need a separate flag
 			boolean isError = true;
 
@@ -1409,10 +1414,11 @@ public final class BasicLib {
 					isError = false;
 				}
 				catch (UnresolvedControlThrowable ct) {
-					throw ct.resolve(this, new SavedState(handler, depth));
+					throw ct.resolve(this, new SavedState(handler, depth, exception));
 				}
 				catch (Exception | StackOverflowError e) {
 					errorObject = Conversions.toErrorObject(e);
+					exception = e;
 					isError = true;
 				}
 			}
@@ -1434,16 +1440,18 @@ public final class BasicLib {
 			Object[] callArgs = args.copyRemaining();
 
 			Object errorObject = null;
+			Throwable exception = null;
 			boolean isError = false;  // need to distinguish nil error objects from no-error
 
 			try {
 				Dispatch.call(context, callTarget, callArgs);
 			}
 			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new SavedState(handler, 0));
+				throw ct.resolve(this, new SavedState(handler, 0, null));
 			}
 			catch (Exception | StackOverflowError e) {
 				errorObject = Conversions.toErrorObject(e);
+				exception = e;
 				isError = true;
 			}
 
@@ -1451,7 +1459,7 @@ public final class BasicLib {
 				prependTrue(context);
 			}
 			else {
-				handleError(context, handler, 0, errorObject);
+				handleError(context, handler, 0, errorObject, exception);
 			}
 		}
 
@@ -1469,7 +1477,14 @@ public final class BasicLib {
 		@Override
 		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
 			SavedState ss = (SavedState) suspendedState;
-			handleError(context, ss.handler, ss.depth, error);
+			handleError(context, ss.handler, ss.depth, error, null);
+		}
+
+		@Override
+		public void resumeException(ExecutionContext context, Object suspendedState, Throwable exception)
+				throws ResolvedControlThrowable {
+			SavedState ss = (SavedState) suspendedState;
+			handleError(context, ss.handler, ss.depth, Conversions.toErrorObject(exception), exception);
 		}
 
 	}

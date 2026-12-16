@@ -42,6 +42,7 @@ import net.sandius.rembulan.compiler.ir.Var;
 import net.sandius.rembulan.impl.DefaultSavedState;
 import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.FunctionDefinition;
 import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.util.ByteVector;
@@ -303,6 +304,23 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return s;
 	}
 
+	/** Where the function is defined, and its parameters ({@link FunctionDefinition#FIELD_NAME}). */
+	private String definition() {
+		int line = 0;
+		String origin = fn.origin();
+		if (origin != null && !fn.id().isRoot()) {
+			int dot = origin.indexOf('.');
+			try {
+				line = Integer.parseInt(origin.substring(0, dot > 0 ? dot : origin.length()));
+			}
+			catch (NumberFormatException ex) {
+				// not known
+			}
+		}
+		return line + ":" + (fn.id().isRoot() ? 0 : fn.endLine()) + ":" + fn.params().size() + ":"
+				+ (fn.hasVarargParameter() ? 1 : 0);
+	}
+
 	/** The description of the function for a hot reload ({@link HotReload#FUNCTION_FIELD_NAME}). */
 	private void describeFunction() {
 		List<String> upvalues = new ArrayList<>();
@@ -412,6 +430,13 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 				Type.getDescriptor(String.class),
 				null,
 				sourceFile));
+		// where the function is defined, and its parameters: for debug.getinfo
+		classNode.fields.add(new FieldNode(
+				ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
+				FunctionDefinition.FIELD_NAME,
+				Type.getDescriptor(String.class),
+				null,
+				definition()));
 		if (debugInfo.hasResumptionLines()) {
 			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(

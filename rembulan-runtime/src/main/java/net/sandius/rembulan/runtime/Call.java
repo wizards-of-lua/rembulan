@@ -308,6 +308,14 @@ class Call {
 
 	private static final ControlPayload PAUSED_PAYLOAD = new ControlPayload(true, null, null, null);
 
+	/** The payload of {@link Resumer#unwind()}. */
+	private static final ControlThrowablePayload UNWOUND_PAYLOAD = new ControlThrowablePayload() {
+		@Override
+		void accept(Visitor visitor) {
+			visitor.unwound();
+		}
+	};
+
 	private static final class ResumeResult {
 
 		private final boolean pause;
@@ -470,8 +478,23 @@ class Call {
 		}
 
 		@Override
+		public void unwind() throws UnresolvedControlThrowable {
+			throw new UnresolvedControlThrowable(UNWOUND_PAYLOAD);
+		}
+
+		@Override
 		public void preempted() {
 			result = PAUSE_RESULT;
+		}
+
+		@Override
+		public void unwound() {
+			// the calls are in callStack: the loop goes on with them
+		}
+
+		/** The calls of the current coroutine that wait for the running one, the innermost first. */
+		Cons<ResumeInfo> waitingFrames() {
+			return callStack;
 		}
 
 		@Override
