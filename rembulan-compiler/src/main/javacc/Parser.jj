@@ -180,7 +180,7 @@ TOKEN_MGR_DECLS: {
 
 SKIP :
 {
-	" " | "\t" | "\n" | "\r" | "\f"
+	" " | "\t" | "\n" | "\r" | "\u000b" | "\f"
 }
 
 /* Long literals */

@@ -105,9 +105,38 @@ public class LuaCompiler {
 		}
 	}
 
+	/**
+	 * Returns {@code text} with each line break as a {@code \n}: as in Lua, each of {@code \n},
+	 * {@code \r}, {@code \r\n} and {@code \n\r} is one line break, and it is a {@code \n} in
+	 * a long string and after a backslash in a string (elsewhere it is whitespace).
+	 */
+	private static String withNewlines(String text) {
+		if (text.indexOf('\r') < 0) {
+			return text;
+		}
+
+		StringBuilder bld = new StringBuilder(text.length());
+		int i = 0;
+		while (i < text.length()) {
+			char c = text.charAt(i++);
+			if (c == '\n' || c == '\r') {
+				// the other one of the two right after it belongs to the same line break
+				if (i < text.length() && (text.charAt(i) == '\n' || text.charAt(i) == '\r')
+						&& text.charAt(i) != c) {
+					i++;
+				}
+				bld.append('\n');
+			}
+			else {
+				bld.append(c);
+			}
+		}
+		return bld.toString();
+	}
+
 	private static Parsed parse(ByteString sourceText) throws ParseException {
 		// a character per byte, as Lua reads a chunk: string literals keep their bytes
-		Parser parser = new Parser(new StringReader(sourceText.toRawString()));
+		Parser parser = new Parser(new StringReader(withNewlines(sourceText.toRawString())));
 		try {
 			Chunk chunk = parser.Chunk();
 			return new Parsed(chunk, new SourcePositions(parser.statementStarts(), parser.namePositions(),
