@@ -92,13 +92,6 @@ public class ErrorPositionTest {
 		assertThat(errorOf("error({})")).isInstanceOf(Table.class);
 	}
 
-	/** PUC-Lua: "t:2: v expected"; the position of a caller is not known after a resume. */
-	@Test
-	public void test_error_at_level_2_has_no_position() throws Exception {
-		assertThat(errorOf("local function check(v) if not v then error('v expected', 2) end end\n"
-				+ "check(nil)")).isEqualTo("v expected");
-	}
-
 	/** Called by a Java function, as by pcall: no position, as in PUC-Lua. */
 	@Test
 	public void test_called_from_java_has_no_position() throws Exception {

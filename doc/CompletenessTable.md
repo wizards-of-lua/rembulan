@@ -25,7 +25,7 @@ Statuses:
 | [`assert`](http://www.lua.org/manual/5.3/manual.html#pdf-assert) | ![complete](img/complete.png) | |
 | [`collectgarbage`](http://www.lua.org/manual/5.3/manual.html#pdf-collectgarbage) | ![not implemented](img/not-implemented.png) | raises an error: the JVM manages the memory |
 | [`dofile`](http://www.lua.org/manual/5.3/manual.html#pdf-dofile) | ![partial](img/partial.png) | binary chunks not supported, stdin mode not supported |
-| [`error`](http://www.lua.org/manual/5.3/manual.html#pdf-error) | ![partial](img/partial.png) | levels above 1 add no position |
+| [`error`](http://www.lua.org/manual/5.3/manual.html#pdf-error) | ![complete](img/complete.png) | |
 | [`_G`](http://www.lua.org/manual/5.3/manual.html#pdf-_G) | ![complete](img/complete.png) | |
 | [`getmetatable`](http://www.lua.org/manual/5.3/manual.html#pdf-getmetatable) | ![complete](img/complete.png) | |
 | [`ipairs`](http://www.lua.org/manual/5.3/manual.html#pdf-ipairs) | ![complete](img/complete.png) | `__ipairs` metamethod not supported |

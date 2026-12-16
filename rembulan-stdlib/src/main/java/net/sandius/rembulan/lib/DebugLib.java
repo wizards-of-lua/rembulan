@@ -784,7 +784,7 @@ public final class DebugLib {
 	 * {@link Dispatch#isTailCall}). The {@link Dispatch} that called it is the first in its stack
 	 * trace.
 	 */
-	private static boolean calledByTailCall() {
+	static boolean calledByTailCall() {
 		StackTraceElement[] trace = new Throwable().getStackTrace();
 		int i = 0;
 		while (i < trace.length && !trace[i].getClassName().equals(DISPATCH)) {

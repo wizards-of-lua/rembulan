@@ -66,6 +66,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -1346,19 +1347,63 @@ public final class BasicLib {
 			return "error";
 		}
 
+		/** A string error at level 2 or higher, while the calls are unwound. */
+		private static class Pending {
+			final Object message;
+			final long level;
+			final boolean tailCall;
+
+			Pending(Object message, long level, boolean tailCall) {
+				this.message = message;
+				this.level = level;
+				this.tailCall = tailCall;
+			}
+		}
+
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			Object arg1 = args.nextOptionalAny(null);
 			long level = args.nextOptionalInteger(1L);
-			if (level == 1 && (arg1 instanceof ByteString || arg1 instanceof String)) {
+			boolean string = arg1 instanceof ByteString || arg1 instanceof String;
+			if (string && level == 1) {
 				// with the position of the function that called error, as in PUC-Lua
 				throw new LuaRuntimeException(arg1);
 			}
+			else if (string && level > 1) {
+				// with the position of a function further out, as in PUC-Lua: after a resume, it
+				// is no longer on the Java stack, so the calls are unwound as for debug.getinfo
+				Pending pending = new Pending(arg1, level, DebugLib.calledByTailCall());
+				try {
+					context.unwind();
+				}
+				catch (UnresolvedControlThrowable ct) {
+					throw ct.resolve(this, pending);
+				}
+				raise(context, pending);
+			}
 			else {
-				// level 0: no position; level 2 and higher: the position of a calling function is
-				// not known after it was resumed (it is no longer on the Java stack), so none
+				// level 0, or not a string: no position
 				throw LuaRuntimeException.ofErrorObject(arg1);
 			}
+		}
+
+		@Override
+		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+			raise(context, (Pending) suspendedState);
+		}
+
+		private void raise(ExecutionContext context, Pending pending) {
+			List<DebugLib.Level> levels = DebugLib.levels(context, null, this, pending.tailCall);
+			Object message = pending.message;
+			if (pending.level < levels.size()) {
+				// as luaL_where: the position of a function compiled from Lua, else none
+				DebugLib.Level level = levels.get((int) pending.level);
+				if (level.chunkName != null && level.line > 0) {
+					ByteString position = ByteString.of(level.chunkName + ":" + level.line + ": ");
+					message = position.concat(Conversions.stringValueOf(message));
+				}
+			}
+			throw LuaRuntimeException.ofErrorObject(message);
 		}
 
 	}
