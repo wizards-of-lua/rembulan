@@ -20,10 +20,12 @@ import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.compiler.CompilerChunkLoader;
+import net.sandius.rembulan.compiler.CompilerSettings;
 import net.sandius.rembulan.env.RuntimeEnvironment;
 import net.sandius.rembulan.env.RuntimeEnvironments;
 import net.sandius.rembulan.exec.CallException;
 import net.sandius.rembulan.exec.CallPausedException;
+import net.sandius.rembulan.exec.Continuation;
 import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.lib.IoLib;
@@ -99,12 +101,62 @@ public class TestBase extends Assertions {
 		Table env = StandardLibrary.in(runtimeEnvironment).installInto(state);
 		IoLib.installInto(state, env, runtimeEnvironment);
 
-		ChunkLoader loader = CompilerChunkLoader.of("LuaProgramBytecode");
+		ChunkLoader loader = CompilerChunkLoader.of(compilerSettings(), "LuaProgramBytecode");
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "LuaProgramChunk", program);
 
 		// run program in order to declare the "dummy" function
-		Object[] result = DirectCallExecutor.newExecutor().call(state, main, args);
+		Object[] result = call(state, main, args);
 		return result;
+	}
+
+	/**
+	 * The compiler settings of the tests: the default settings, changed by the switches of
+	 * {@code ./gradlew test} ({@code -PdebugHooks}, {@code -PcpuAccounting=NO_CPU_ACCOUNTING},
+	 * {@code -PconstFolding=false}, {@code -PconstCaching=false}, {@code -PnodeSizeLimit=10}).
+	 */
+	public static CompilerSettings compilerSettings() {
+		CompilerSettings settings = CompilerSettings.defaultSettings()
+				.withDebugHooks(Boolean.getBoolean("rembulan.test.debugHooks"));
+		String cpuAccounting = System.getProperty("rembulan.test.cpuAccounting");
+		if (cpuAccounting != null) {
+			settings = settings.withCPUAccountingMode(CompilerSettings.CPUAccountingMode.valueOf(cpuAccounting));
+		}
+		String constFolding = System.getProperty("rembulan.test.constFolding");
+		if (constFolding != null) {
+			settings = settings.withConstFolding(Boolean.parseBoolean(constFolding));
+		}
+		String constCaching = System.getProperty("rembulan.test.constCaching");
+		if (constCaching != null) {
+			settings = settings.withConstCaching(Boolean.parseBoolean(constCaching));
+		}
+		Integer nodeSizeLimit = Integer.getInteger("rembulan.test.nodeSizeLimit");
+		if (nodeSizeLimit != null) {
+			settings = settings.withNodeSizeLimit(nodeSizeLimit);
+		}
+		return settings;
+	}
+
+	/**
+	 * Calls {@code fn} with {@code args} and returns its results. With the switch
+	 * {@code -PtickLimit=n} of {@code ./gradlew test}, the call pauses after every {@code n} ticks
+	 * and is resumed until it ends.
+	 */
+	public static Object[] call(StateContext state, LuaFunction fn, Object... args)
+			throws CallException, CallPausedException, InterruptedException {
+		long tickLimit = Long.getLong("rembulan.test.tickLimit", 0L);
+		if (tickLimit <= 0) {
+			return DirectCallExecutor.newExecutor().call(state, fn, args);
+		}
+		DirectCallExecutor executor = DirectCallExecutor.newExecutorWithTickLimit(tickLimit);
+		Continuation continuation = null;
+		while (true) {
+			try {
+				return continuation == null ? executor.call(state, fn, args) : executor.resume(continuation);
+			}
+			catch (CallPausedException ex) {
+				continuation = ex.getContinuation();
+			}
+		}
 	}
 
 	public String getString(ByteArrayOutputStream output) throws UnsupportedEncodingException {

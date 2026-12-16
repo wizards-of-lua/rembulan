@@ -52,8 +52,16 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
   // for Constants_VersionTest: the version the console reports is the build's
   systemProperty 'rembulan.version', project.version
-  // ./gradlew test -PdebugHooks: the fragment tests run code compiled with debug hooks
+  // ./gradlew test -PdebugHooks: the tests run code compiled with debug hooks
   if (project.hasProperty('debugHooks')) {
     systemProperty 'rembulan.test.debugHooks', 'true'
+  }
+  // ./gradlew test -PtickLimit=1: the calls of TestBase pause after every tick and are resumed;
+  // -PcpuAccounting=NO_CPU_ACCOUNTING, -PconstFolding=false, -PconstCaching=false, -PnodeSizeLimit=10:
+  // the tests run code compiled with these settings (TestBase.compilerSettings())
+  ['tickLimit', 'cpuAccounting', 'constFolding', 'constCaching', 'nodeSizeLimit'].each { name ->
+    if (project.hasProperty(name)) {
+      systemProperty "rembulan.test.$name", project.property(name)
+    }
   }
 }

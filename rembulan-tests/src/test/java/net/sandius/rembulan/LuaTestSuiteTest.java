@@ -18,7 +18,6 @@ package net.sandius.rembulan;
 
 import net.sandius.rembulan.compiler.CompilerChunkLoader;
 import net.sandius.rembulan.env.RuntimeEnvironments;
-import net.sandius.rembulan.exec.DirectCallExecutor;
 import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.lib.StandardLibrary;
 import net.sandius.rembulan.runtime.LuaFunction;
@@ -101,15 +100,14 @@ public class LuaTestSuiteTest extends TestBase {
 
 		ByteArrayOutputStream output = captureOutput();
 		StateContext state = StateContexts.newDefaultInstance();
-		CompilerChunkLoader loader = CompilerChunkLoader.of("LuaTestSuite");
+		CompilerChunkLoader loader = CompilerChunkLoader.of(compilerSettings(), "LuaTestSuite");
 		try (StandardLibrary.Installation lib = StandardLibrary.in(
 				RuntimeEnvironments.system(System.in, getOut(), System.err))
 				.withLoader(loader).withDebug(true).install(state)) {
 			Variable env = new Variable(lib.globals());
-			DirectCallExecutor executor = DirectCallExecutor.newExecutor();
-			executor.call(state, loader.loadTextChunk(env, "prelude", PRELUDE));
+			call(state, loader.loadTextChunk(env, "prelude", PRELUDE));
 			LuaFunction main = loader.loadTextChunk(env, file, ByteString.copyOf(text));
-			executor.call(state, main);
+			call(state, main);
 		}
 		return getString(output);
 	}

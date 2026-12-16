@@ -26,6 +26,7 @@ import net.sandius.rembulan.load.{ChunkClassLoader, ChunkLoader}
 import net.sandius.rembulan.runtime.RuntimeCallInitialiser
 import net.sandius.rembulan.test.FragmentExpectations.Env
 import net.sandius.rembulan.test.Util.{BufferPrinter, Printer}
+import net.sandius.rembulan.testenv.TestBase
 import net.sandius.rembulan.{Conversions, StateContext, Table, Variable}
 import org.scalatest.{FunSpec, MustMatchers}
 
@@ -157,9 +158,9 @@ trait FragmentExecTestSuite extends FunSpec with MustMatchers {
         .withConstCaching(ccache)
         .withNodeSizeLimit(nlimit)
 
-    // -PdebugHooks (Gradle): compiled with debug hooks, which must not change what the code does
-    case object DefaultOnly extends CompilerConfigs(Seq(CompilerSettings.defaultSettings()
-        .withDebugHooks(java.lang.Boolean.getBoolean("rembulan.test.debugHooks"))))
+    // the switches of ./gradlew test (TestBase.compilerSettings()), such as -PdebugHooks: compiled
+    // with debug hooks, which must not change what the code does
+    case object DefaultOnly extends CompilerConfigs(Seq(TestBase.compilerSettings()))
     case object All extends CompilerConfigs(allConfigs)
   }
 
