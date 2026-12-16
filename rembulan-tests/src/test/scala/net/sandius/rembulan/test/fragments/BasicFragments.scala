@@ -1479,16 +1479,16 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
   PairsWithMetatable in BasicContext succeedsWith (1, 2, 3)
 
   val PairsNoTable = fragment ("PairsNoTable") {
-    """pairs(42)
+    """return pairs(42)
     """
   }
-  PairsNoTable in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'pairs' (table expected, got number)")
+  PairsNoTable in BasicContext succeedsWith (classOf[LuaFunction], 42, null)
 
   val PairsNoArg = fragment ("PairsNoArg") {
     """pairs()
     """
   }
-  PairsNoArg in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'pairs' (table expected, got no value)")
+  PairsNoArg in BasicContext failsWith (classOf[IllegalArgumentException], "bad argument #1 to 'pairs' (value expected)")
 
   val IPairsOnList = fragment ("IPairsOnList") {
     """local l = {5, 4, 3, 2}

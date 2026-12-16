@@ -1072,7 +1072,7 @@ public final class BasicLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table t = args.nextTable();
+			Object t = args.nextAny();
 			Object metamethod = Metatables.getMetamethod(context, MT_PAIRS, t);
 
 			if (metamethod != null) {
