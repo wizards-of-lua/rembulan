@@ -138,6 +138,14 @@ trait FragmentExpectations {
   protected def stringStartingWith(prefix: String) = ValueMatch.StringStartingWith(prefix)
   protected val NaN = ValueMatch.NaN
 
+  // Lua prints a NaN as C's printf does, with its sign bit ("-nan"); the processor chooses the
+  // sign of 0/0 (negative on x86-64), on the JVM as in C
+  protected val zeroByZeroIsNegative: Boolean = {
+    val zero = java.lang.Double.parseDouble("0")
+    java.lang.Double.doubleToRawLongBits(zero / zero) < 0
+  }
+  protected val zeroByZero: String = if (zeroByZeroIsNegative) "-nan" else "nan"
+
   implicit def stringToMatcher(s: String): StringMatcher = StringMatcher(StringMatcher.Strict(s) :: Nil)
 
 }

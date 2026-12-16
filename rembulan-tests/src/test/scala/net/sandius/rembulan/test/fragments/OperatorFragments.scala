@@ -379,7 +379,7 @@ object OperatorFragments extends FragmentBundle with FragmentExpectations with O
       program ("return 0.0 .. -1") succeedsWith "0.0-1"
       program ("return '0' .. 'x'") succeedsWith "0x"
       program ("return '' .. ''") succeedsWith ""
-      program ("return (0/0)..(0/0)") succeedsWith "nannan"
+      program ("return (0/0)..(0/0)") succeedsWith (zeroByZero + zeroByZero)
       program ("return (1/0)..(-1/0)") succeedsWith "inf-inf"
 
       program ("return 1 .. 2 .. 3") succeedsWith "123"

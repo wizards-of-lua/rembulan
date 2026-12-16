@@ -78,7 +78,7 @@ object BasicLibFragments extends FragmentBundle with FragmentExpectations with O
 
       program ("return tostring(1 / 0)") succeedsWith "inf"
       program ("return tostring(-1 / 0)") succeedsWith "-inf"
-      program ("return tostring(0 / 0)") succeedsWith "nan"
+      program ("return tostring(0 / 0)") succeedsWith zeroByZero
 
       program ("return tostring(function() end)") succeedsWith (stringStartingWith("function: "))
       program ("return tostring(tostring)") succeedsWith (stringStartingWith("function: "))

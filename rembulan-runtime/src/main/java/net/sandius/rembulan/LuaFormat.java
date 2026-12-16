@@ -55,9 +55,12 @@ public final class LuaFormat {
 	public static final ByteString INF = ByteString.constOf("inf");
 
 	/**
-	 * The byte string representation of <i>NaN</i>.
+	 * The byte string representation of <i>NaN</i>. A NaN whose sign bit is set is
+	 * {@code "-nan"}, as C's {@code printf} on Linux writes it.
 	 */
 	public static final ByteString NAN = ByteString.constOf("nan");
+
+	private static final ByteString NEG_NAN = ByteString.constOf("-" + NAN);
 
 
 	/**
@@ -190,7 +193,7 @@ public final class LuaFormat {
 	 * @return  byte string representation of {@code f} for {@code io.write}
 	 */
 	public static ByteString toWriteByteString(double f) {
-		if (Double.isNaN(f)) return NAN;
+		if (Double.isNaN(f)) return nan(f);
 		else if (Double.isInfinite(f)) return f > 0 ? INF : NEG_INF;
 		else return ByteString.of(numberFormat(f));
 	}
@@ -349,6 +352,10 @@ public final class LuaFormat {
 
 	private static final ByteString NEG_INF = ByteString.constOf("-" + INF);
 
+	private static ByteString nan(double f) {
+		return Double.doubleToRawLongBits(f) < 0 ? NEG_NAN : NAN;
+	}
+
 	/**
 	 * Returns the Lua format byte string representation of the float value {@code f}.
 	 *
@@ -356,7 +363,7 @@ public final class LuaFormat {
 	 * @return  byte string representation of {@code f}
 	 */
 	public static ByteString toByteString(double f) {
-		if (Double.isNaN(f)) return NAN;
+		if (Double.isNaN(f)) return nan(f);
 		else if (Double.isInfinite(f)) return f > 0 ? INF : NEG_INF;
 		else return finiteDoubleToByteString(f);
 	}

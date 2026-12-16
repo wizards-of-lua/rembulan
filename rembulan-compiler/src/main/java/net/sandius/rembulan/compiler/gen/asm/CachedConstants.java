@@ -74,12 +74,13 @@ class CachedConstants {
 	}
 
 	public InsnList accessInsns(Object value) {
-		RunMethod.ConstFieldInstance cfi = fieldsByValue.get(value);
+		Object key = keyOf(value);
+		RunMethod.ConstFieldInstance cfi = fieldsByValue.get(key);
 		if (cfi != null) {
 			return cfi.accessInsns();
 		}
 
-		Integer idx = packedIndices.get(value);
+		Integer idx = packedIndices.get(key);
 		if (idx != null) {
 			return packedAccessInsns(value, idx);
 		}
@@ -87,15 +88,43 @@ class CachedConstants {
 		if (fields.size() < MAX_FIELDS && !isLongString(value)) {
 			cfi = newConstFieldInstance(value, fields.size());
 			fields.add(cfi);
-			fieldsByValue.put(value, cfi);
+			fieldsByValue.put(key, cfi);
 			return cfi.accessInsns();
 		}
 		else {
 			idx = packed.size();
 			packed.add(value);
-			packedIndices.put(value, idx);
+			packedIndices.put(key, idx);
 			return packedAccessInsns(value, idx);
 		}
+	}
+
+	/**
+	 * The key of a constant: a float by its bits, as {@code Double.equals} takes all NaNs as
+	 * equal, whatever their sign.
+	 */
+	private static Object keyOf(Object value) {
+		return value instanceof Double ? new FloatKey((Double) value) : value;
+	}
+
+	private static final class FloatKey {
+
+		private final long bits;
+
+		FloatKey(double value) {
+			this.bits = Double.doubleToRawLongBits(value);
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof FloatKey && ((FloatKey) o).bits == bits;
+		}
+
+		@Override
+		public int hashCode() {
+			return Long.hashCode(bits);
+		}
+
 	}
 
 	private static boolean isLongString(Object value) {

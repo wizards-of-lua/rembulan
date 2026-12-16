@@ -1194,9 +1194,9 @@ public final class StringLib {
 			double v = args.nextFloat();
 
 			if (Double.isNaN(v) || Double.isInfinite(v)) {
-				String chars = Double.isNaN(v)
-						? LuaFormat.NAN.toString()
-						: sign(v > 0, flags) + LuaFormat.INF;
+				// as C's printf on Linux: also a NaN has a sign, its sign bit
+				String chars = sign(Double.doubleToRawLongBits(v) >= 0, flags)
+						+ (Double.isNaN(v) ? LuaFormat.NAN : LuaFormat.INF);
 				if (Character.isUpperCase(spec)) {
 					chars = chars.toUpperCase(Locale.ROOT);
 				}
