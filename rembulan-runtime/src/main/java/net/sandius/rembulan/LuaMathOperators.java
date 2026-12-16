@@ -354,7 +354,8 @@ public final class LuaMathOperators {
 	 *          where {@code a} and {@code b} are Lua integers
 	 */
 	public static long shl(long a, long b) {
-		return b < 0 ? shr(a, -b) : (b < 64 ? a << b : 0);
+		// not shr(a, -b): for b = mininteger, -b is mininteger again
+		return b < 0 ? (b > -64 ? a >>> -b : 0) : (b < 64 ? a << b : 0);
 	}
 
 	/**
@@ -371,7 +372,7 @@ public final class LuaMathOperators {
 	 *          where {@code a} and {@code b} are Lua integers
 	 */
 	public static long shr(long a, long b) {
-		return b < 0 ? shl(a, -b) : (b < 64 ? a >>> b : 0);
+		return b < 0 ? (b > -64 ? a << -b : 0) : (b < 64 ? a >>> b : 0);
 	}
 
 	/**
