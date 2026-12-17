@@ -62,7 +62,7 @@ abstract class JavaWrapper<T> extends Userdata {
 		@Override
 		public void invoke(ExecutionContext context, @Nullable Object arg1) throws ResolvedControlThrowable {
 			if (arg1 instanceof JavaWrapper) {
-				JavaWrapper wrapper = (JavaWrapper) arg1;
+				JavaWrapper<?> wrapper = (JavaWrapper<?>) arg1;
 				context.getReturnBuffer().setTo(wrapper.typeName() + " (" + wrapper.get().toString() + ")");
 			}
 			else {

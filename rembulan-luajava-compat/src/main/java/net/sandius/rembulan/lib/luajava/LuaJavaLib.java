@@ -115,7 +115,7 @@ public final class LuaJavaLib {
 			String className = args.nextString().toString();
 			@Nullable Object[] ctorArgs = args.copyRemaining();
 
-			final ObjectWrapper instance;
+			final ObjectWrapper<?> instance;
 			try {
 				instance = ObjectWrapper.newInstance(className, ctorArgs);
 			}
@@ -159,7 +159,7 @@ public final class LuaJavaLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			String className = args.nextString().toString();
 
-			final ClassWrapper wrapper;
+			final ClassWrapper<?> wrapper;
 			try {
 				wrapper = ClassWrapper.of(className);
 			}
@@ -198,9 +198,9 @@ public final class LuaJavaLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			ClassWrapper classWrapper = args.nextUserdata(ClassWrapper.staticTypeName(), ClassWrapper.class);
+			ClassWrapper<?> classWrapper = args.nextUserdata(ClassWrapper.staticTypeName(), ClassWrapper.class);
 
-			final ObjectWrapper instance;
+			final ObjectWrapper<?> instance;
 			try {
 				instance = ObjectWrapper.newInstance(classWrapper.get(), new Object[] { });
 			}

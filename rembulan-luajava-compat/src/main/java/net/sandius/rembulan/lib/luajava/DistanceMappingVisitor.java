@@ -64,7 +64,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	@Override
 	public @Nullable Integer visitReferenceParameter(Class<?> clazz, @Nullable Object arg) {
 		if (arg instanceof JavaWrapper) {
-			return referenceParam(clazz, ((JavaWrapper) arg).get());
+			return referenceParam(clazz, ((JavaWrapper<?>) arg).get());
 		}
 		else if (arg instanceof ByteString || arg instanceof String) {
 			return stringParam(clazz, arg);
