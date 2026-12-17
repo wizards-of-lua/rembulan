@@ -50,6 +50,20 @@ final class Utils {
 		return ByteString.copyOf(baos.toByteArray());
 	}
 
+	/** The UTF-8 byte order mark, in the raw form of a byte string. */
+	private static final String BYTE_ORDER_MARK = "\u00ef\u00bb\u00bf";
+
+	/** Returns {@code s} without a UTF-8 byte order mark at its start. */
+	public static ByteString skipByteOrderMark(ByteString s) {
+		String raw = s.toRawString();
+		if (raw.startsWith(BYTE_ORDER_MARK)) {
+			return ByteString.fromRaw(raw.substring(BYTE_ORDER_MARK.length()));
+		}
+		else {
+			return s;
+		}
+	}
+
 	/** Returns {@code s} without a first line that starts with {@code #}, but with its newline. */
 	public static ByteString skipLeadingShebang(ByteString s) {
 		String raw = s.toRawString();

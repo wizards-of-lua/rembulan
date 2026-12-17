@@ -61,12 +61,28 @@ final class ConsoleProcess {
 
 	/** Runs the console with the command line arguments {@code args}, with an empty input. */
 	static ConsoleProcess run(String... args) throws Exception {
+		return runOn(new File(isWindows() ? "NUL" : "/dev/null"), args);
+	}
+
+	/** Runs the console with the command line arguments {@code args} on the input {@code input}. */
+	static ConsoleProcess runWithInput(byte[] input, String... args) throws Exception {
+		Path file = Files.createTempFile("rembulan-console", ".in");
+		try {
+			Files.write(file, input);
+			return runOn(file.toFile(), args);
+		}
+		finally {
+			Files.delete(file);
+		}
+	}
+
+	private static ConsoleProcess runOn(File input, String... args) throws Exception {
 		String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
 		List<String> command = new ArrayList<>(Arrays.asList(java, "-cp",
 				System.getProperty("java.class.path"), RembulanConsole.class.getName()));
 		command.addAll(Arrays.asList(args));
 		Process process = new ProcessBuilder(command)
-				.redirectInput(new File(isWindows() ? "NUL" : "/dev/null"))
+				.redirectInput(input)
 				.start();
 		ByteArrayOutputStream err = new ByteArrayOutputStream();
 		Thread errReader = new Thread(() -> copy(process.getErrorStream(), err));

@@ -210,7 +210,8 @@ public class RembulanConsole {
 			throw new LoaderException(ex, fileName);
 		}
 
-		executeProgram(Utils.skipLeadingShebang(source), fileName, Objects.requireNonNull(args));
+		executeProgram(Utils.skipLeadingShebang(Utils.skipByteOrderMark(source)), fileName,
+				Objects.requireNonNull(args));
 	}
 
 	private void executeStdin(String[] args)
@@ -224,7 +225,8 @@ public class RembulanConsole {
 			throw new LoaderException(ex, Constants.SOURCE_STDIN);
 		}
 
-		executeProgram(Utils.skipLeadingShebang(source), Constants.SOURCE_STDIN, Objects.requireNonNull(args));
+		executeProgram(Utils.skipLeadingShebang(Utils.skipByteOrderMark(source)), Constants.SOURCE_STDIN,
+				Objects.requireNonNull(args));
 	}
 
 	private void requireModule(String moduleName) throws CallException {
