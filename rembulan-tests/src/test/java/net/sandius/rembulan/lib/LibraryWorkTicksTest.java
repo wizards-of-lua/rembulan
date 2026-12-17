@@ -544,7 +544,7 @@ public class LibraryWorkTicksTest extends TestBase {
 		assertThat(actual).isEqualTo(new Object[] { 1000000L, 1000000L, false, "string slice too long" });
 		actual = run(new Scheduler(Long.MAX_VALUE),
 				"local t = ... return pcall(utf8.codepoint, t, 1, -1)", MB + 1);
-		assertThat(actual).isEqualTo(new Object[] { false, "string slice too long" });
+		assertThat(actual).isEqualTo(new Object[] { false, "stack overflow (string slice too long)" });
 	}
 
 	@Test(timeout = 10000)

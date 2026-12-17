@@ -45,6 +45,7 @@ package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.ByteStringBuilder;
+import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
@@ -379,7 +380,9 @@ public final class Utf8Lib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString s = args.nextString();
-			long last = args.nextInteger() - 1;
+			// a control value that is not an integer counts as 0, as in lua_tointeger
+			Long control = Conversions.integerValueOf(args.nextOptionalAny(null));
+			long last = (control != null ? control.longValue() : 0) - 1;
 
 			int len = s.length();
 			long pos = Math.max(last, 0);
@@ -433,7 +436,7 @@ public final class Utf8Lib {
 				return;
 			}
 			if (last - first >= MAX_CODEPOINT_BYTES) {
-				throw new LuaRuntimeException("string slice too long");
+				throw new LuaRuntimeException("stack overflow (string slice too long)");
 			}
 
 			WorkMeter work = new WorkMeter(context, WorkMeter.UTF8_BYTE);
