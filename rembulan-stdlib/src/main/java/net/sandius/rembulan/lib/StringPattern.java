@@ -588,18 +588,22 @@ public class StringPattern {
 				return strIdx;
 			}
 			else {
-				PI pi = pis.get(0);
-				return pi.match(this);
+				return matchItems();
 			}
 		}
 
+		/**
+		 * Goes on with the next item at {@code strIdx}, after an item that matches in one way only.
+		 * As in Lua, that takes no nested match: the item returns the value of this method, and
+		 * the loop of {@link #matchItems()} goes on with the next item.
+		 */
 		public int next(int strIdx) {
-			return next(strIdx, depth);
+			return continueAt(strIdx);
 		}
 
 		/**
-		 * Like {@link #next(int)}, where Lua matches the rest of the pattern in a nested match: after
-		 * a capture begins or ends, and for each length that a repetition ({@code ?}, {@code *},
+		 * Matches the rest of the pattern at {@code strIdx} in a nested match, as Lua does after a
+		 * capture begins or ends, and for each length that a repetition ({@code ?}, {@code *},
 		 * {@code +}, {@code -}) tries after it has matched a character. As in Lua, a match fails
 		 * with "pattern too complex" in more than 200 nested matches.
 		 */
@@ -607,17 +611,31 @@ public class StringPattern {
 			if (depth >= MAX_MATCH_DEPTH) {
 				throw new IllegalArgumentException("pattern too complex");
 			}
-			return next(strIdx, depth + 1);
-		}
-
-		private int next(int strIdx, int depth) {
 			meter.steps(1);
-			MatchState ms = nextState(strIdx, depth);
+			MatchState ms = nextState(strIdx, depth + 1);
 			if (ms != null) {
-				return ms.pi().match(ms);
+				return ms.matchItems();
 			}
 			else {
 				return strIdx;
+			}
+		}
+
+		// matches the item of this state and the items after it, one after another
+		private int matchItems() {
+			MatchState ms = this;
+			while (true) {
+				int result = ms.pi().match(ms);
+				if (result >= NO_MATCH) {
+					// the item has matched the rest of the pattern itself, or nothing matched
+					return result;
+				}
+				meter.steps(1);
+				int strIdx = continuedAt(result);
+				ms = ms.nextState(strIdx, ms.depth);
+				if (ms == null) {
+					return strIdx;
+				}
 			}
 		}
 
@@ -633,11 +651,25 @@ public class StringPattern {
 
 	static abstract class PI {
 
+		/**
+		 * Matches this item, and the rest of the pattern after it, at the position of {@code ms}.
+		 * Returns the end of the match, {@code NO_MATCH}, or, if this item has matched in one way
+		 * only, the value of {@link MatchState#next(int)} for the position after it.
+		 */
 		public abstract int match(MatchState ms);
 
 	}
 
 	private static final int NO_MATCH = -1;
+
+	// what MatchState.next(int) returns for strIdx: a value below NO_MATCH
+	private static int continueAt(int strIdx) {
+		return NO_MATCH - 1 - strIdx;
+	}
+
+	private static int continuedAt(int result) {
+		return NO_MATCH - 1 - result;
+	}
 
 	/** As Lua's {@code MAXCCALLS}: the nested matches of a match. */
 	static final int MAX_MATCH_DEPTH = 200;
