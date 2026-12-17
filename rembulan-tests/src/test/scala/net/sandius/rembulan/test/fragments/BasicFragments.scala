@@ -1446,13 +1446,13 @@ object BasicFragments extends FragmentBundle with FragmentExpectations with OneL
     """next({}, "boom")
     """
   }
-  NextNonexistentKey in BasicContext failsWith (classOf[IllegalArgumentException], "invalid key to 'next'")
+  NextNonexistentKey in BasicContext failsWith (classOf[LuaRuntimeException], "invalid key to 'next'")
 
   val NextNaNKey = fragment ("NextNaNKey") {
     """next({}, "0/0")
     """
   }
-  NextNaNKey in BasicContext failsWith (classOf[IllegalArgumentException], "invalid key to 'next'")
+  NextNaNKey in BasicContext failsWith (classOf[LuaRuntimeException], "invalid key to 'next'")
 
   val PairsOnTable = fragment ("PairsOnTable") {
     """local t = {u = "hu"}

@@ -1000,7 +1000,13 @@ public final class BasicLib {
 			final Object nxt;
 
 			if (index != null) {
-				nxt = table.successorKeyOf(index);
+				try {
+					nxt = table.successorKeyOf(index);
+				}
+				catch (IllegalArgumentException ex) {
+					// as in PUC-Lua, an error of the table, without the caller's position
+					throw LuaRuntimeException.ofErrorObject(ex.getMessage(), ex);
+				}
 			}
 			else {
 				nxt = table.initialKey();
@@ -1939,8 +1945,8 @@ public final class BasicLib {
 							bld.append(s);
 						}
 						else {
-							context.getReturnBuffer().setTo(null, "reader function must return a string");
-							return;
+							// returned as an error of the reader, with the caller's position
+							throw new LuaRuntimeException("reader function must return a string");
 						}
 					}
 				}
