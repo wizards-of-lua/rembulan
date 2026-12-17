@@ -1927,6 +1927,14 @@ public final class BasicLib {
 					}
 					else {
 						if (s != null) {
+							if (bld.length() == 0) {
+								// as in Lua, the mode is checked before the reader is called again
+								ByteString modeError = modeError(s, modeString);
+								if (modeError != null) {
+									context.getReturnBuffer().setTo(null, modeError);
+									return;
+								}
+							}
 							WorkMeter.chargeBytes(context, s.lengthEstimate());
 							bld.append(s);
 						}
