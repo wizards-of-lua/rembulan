@@ -87,6 +87,23 @@ subprojects {
     enabled = false
   }
 
+  // PMD checks the main code and the tests by pmd-rules.xml: a method that overrides or
+  // implements another without @Override fails the build.
+  apply plugin: 'pmd'
+
+  pmd {
+    toolVersion = '7.30.0'
+    ruleSets = []
+    ruleSetFiles = rootProject.files('pmd-rules.xml')
+    consoleOutput = true
+  }
+
+  // the Java classes the code is compiled against, which PMD looks up overridden methods in
+  tasks.withType(Pmd).configureEach {
+    def jdk = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
+    classpath = classpath + files(jdk.map { it.file('jre/lib/rt.jar') })
+  }
+
   // Eclipse: the code style of eclipse-formatter.xml as the settings of each module, and a Save
   // Action that formats only the edited lines (README, "Code style"). "./gradlew eclipse" writes
   // them into .settings/, and so does Buildship when it refreshes the project; .settings stays
@@ -135,6 +152,9 @@ subprojects {
           new groovy.xml.XmlSlurper().parse(formatterProfile).profile.setting.each {
             props.setProperty(it.@id.text(), it.@value.text())
           }
+          // as PMD in the build: a method that overrides or implements another has @Override
+          props.setProperty('org.eclipse.jdt.core.compiler.problem.missingOverrideAnnotation', 'error')
+          props.setProperty('org.eclipse.jdt.core.compiler.problem.missingOverrideAnnotationForInterfaceMethodImplementation', 'enabled')
         }
       }
     }

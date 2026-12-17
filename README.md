@@ -79,6 +79,10 @@ projects. The settings are written to each module's `.settings/` folder, which i
 In VS Code with the Java extension, set `java.format.settings.url` to `eclipse-formatter.xml`
 and `java.format.settings.profile` to `Rembulan`.
 
+A method that overrides or implements another has `@Override`. The build checks it with
+[PMD](https://pmd.github.io/) (`pmd-rules.xml`), and a missing one fails the build; in Eclipse,
+the module settings make it an error too.
+
 ### Using Rembulan from Gradle
 
 First, publish the artifacts to your local Maven repository:
