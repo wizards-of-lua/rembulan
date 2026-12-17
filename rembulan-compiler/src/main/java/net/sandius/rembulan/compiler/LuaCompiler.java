@@ -151,6 +151,10 @@ public class LuaCompiler {
 			String msg = ex.getMessage();
 			Matcher m = LEXICAL_ERROR_LINE.matcher(msg);
 			int line = m.find() ? Integer.parseInt(m.group(1)) : 0;
+			LexicalError unfinished = parser.token_source.unfinishedLongLiteral(line);
+			if (unfinished != null) {
+				throw ParseExceptions.at(unfinished.getMessage(), line, true);
+			}
 			boolean atEndOfInput = msg.contains("Encountered: <EOF>");
 			throw ParseExceptions.at(msg, line, atEndOfInput);
 		}

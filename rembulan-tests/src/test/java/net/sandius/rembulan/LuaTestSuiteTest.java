@@ -43,7 +43,7 @@ import java.util.Map;
  * <p>Not run: {@code all.lua}, {@code api.lua}, {@code code.lua} and {@code main.lua} (they need
  * the C test library or the {@code lua} program), {@code big.lua} (it tests nothing with
  * {@code _soft}), {@code db.lua} (the debug library), {@code gc.lua} (the garbage collector), and
- * {@code errors.lua} and {@code literals.lua} (mostly the messages of #52 and #54).</p>
+ * {@code errors.lua} (mostly the messages of #52 and #54).</p>
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class LuaTestSuiteTest extends TestBase {
@@ -184,6 +184,11 @@ public class LuaTestSuiteTest extends TestBase {
 	@Test
 	public void test_goto_lua() throws Exception {
 		assertThat(runFile("goto.lua")).endsWith("OK\n");
+	}
+
+	@Test
+	public void test_literals_lua() throws Exception {
+		assertThat(runFile("literals.lua")).endsWith("OK\n");
 	}
 
 	@Test

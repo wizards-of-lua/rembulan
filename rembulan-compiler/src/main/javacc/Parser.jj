@@ -204,6 +204,33 @@ TOKEN_MGR_DECLS: {
 
 	int longLiteralLevel;
 
+	/** The line where the long string or comment being read begins. */
+	int longLiteralLine;
+
+	/**
+	 * Returns the error of an input that ends in a long string or comment, as PUC-Lua's lexer
+	 * gives it at the line {@code line}; {@code null} if the input does not end in one.
+	 *
+	 * @param line  the line where the input ends
+	 * @return  the error, or {@code null}
+	 */
+	public LexicalError unfinishedLongLiteral(int line) {
+		String what;
+		switch (curLexState) {
+			case IN_LL_BODY:
+			case IN_LL_END:
+				what = "string";
+				break;
+			case IN_LC_BODY:
+			case IN_LC_END:
+				what = "comment";
+				break;
+			default:
+				return null;
+		}
+		return new LexicalError("unfinished long " + what + " (starting at line " + longLiteralLine + ")", null, line);
+	}
+
 	/**
 	 * Called after a closing long bracket of another level than the opening one: the long string
 	 * or comment goes on, so if the input ends here, it is unfinished, a lexical error as when the
@@ -261,7 +288,8 @@ SKIP :
 
 TOKEN :
 {
-	<LL_BEGIN: "[" ("=")* "["> { longLiteralLevel = lengthOfMatch - 2; } : IN_LL_BODY
+	<LL_BEGIN: "[" ("=")* "[">
+		{ longLiteralLevel = lengthOfMatch - 2; longLiteralLine = matchedToken.beginLine; } : IN_LL_BODY
 }
 
 <IN_LL_BODY>
@@ -303,7 +331,8 @@ MORE :
 
 MORE :
 {
-	<LONG_COMMENT: "--[" ("=")* "["> { longLiteralLevel = lengthOfMatch - 4; } : IN_LC_BODY
+	<LONG_COMMENT: "--[" ("=")* "[">
+		{ longLiteralLevel = lengthOfMatch - 4; longLiteralLine = input_stream.getBeginLine(); } : IN_LC_BODY
 }
 
 SPECIAL_TOKEN :

@@ -47,7 +47,7 @@ public class LongBracketTest extends TestBase {
 
 	private static void assertUnfinished(String source, int line) {
 		LoaderException ex = errorOf(source);
-		assertThat(ex.getLuaStyleErrorMessage()).as(source).startsWith("t:" + line + ": Lexical error");
+		assertThat(ex.getLuaStyleErrorMessage()).as(source).startsWith("t:" + line + ": unfinished long ");
 		assertThat(ex.isPartialInputError()).as(source).isTrue();
 	}
 
