@@ -47,6 +47,11 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	private static final int STRING_TO_SUPERTYPE = 1;
 	private static final int STRING_TO_OBJECT    = 2;
 
+	// after all primitive parameters (as in Java, where they are applicable before boxing)
+	private static final int VALUE_TO_BOXED     = 7;
+	private static final int VALUE_TO_SUPERTYPE = 8;
+	private static final int VALUE_TO_OBJECT    = 9;
+
 	private static @Nullable Integer add(Integer a, @Nullable Integer b) {
 		if (a != null && b != null) {
 			return a + b;
@@ -64,8 +69,27 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 		else if (arg instanceof ByteString || arg instanceof String) {
 			return stringParam(clazz, arg);
 		}
+		else if (arg instanceof Boolean || arg instanceof Number) {
+			return valueParam(clazz, arg);
+		}
 		else {
 			return referenceParam(clazz, arg);
+		}
+	}
+
+	// a boolean or a number for a parameter of a reference type
+	private static @Nullable Integer valueParam(Class<?> clazz, Object arg) {
+		if (clazz == arg.getClass()) {
+			return VALUE_TO_BOXED;
+		}
+		else if (clazz == Object.class) {
+			return VALUE_TO_OBJECT;
+		}
+		else if (clazz.isAssignableFrom(arg.getClass())) {
+			return VALUE_TO_SUPERTYPE;
+		}
+		else {
+			return null;
 		}
 	}
 
