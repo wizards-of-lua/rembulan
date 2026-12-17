@@ -541,7 +541,7 @@ public class LibraryWorkTicksTest extends TestBase {
 						+ "return select('#', s:byte(1, -1)), select('#', utf8.codepoint(s, 1, -1)),"
 						+ " pcall(string.byte, t, 1, -1)",
 				MB, MB + 1);
-		assertThat(actual).isEqualTo(new Object[] { 1000000L, 1000000L, false, "string slice too long" });
+		assertThat(actual).isEqualTo(new Object[] { 1000000L, 1000000L, false, "stack overflow (string slice too long)" });
 		actual = run(new Scheduler(Long.MAX_VALUE),
 				"local t = ... return pcall(utf8.codepoint, t, 1, -1)", MB + 1);
 		assertThat(actual).isEqualTo(new Object[] { false, "stack overflow (string slice too long)" });

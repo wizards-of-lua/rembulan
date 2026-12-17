@@ -721,6 +721,9 @@ public final class StringLib {
 	/** The most values that string.byte returns, as table.unpack. */
 	static final int MAX_BYTE_VALUES = 1000000;
 
+	/** The most values that string.unpack returns, its position included, as string.byte. */
+	static final int MAX_UNPACK_VALUES = MAX_BYTE_VALUES;
+
 	private static byte toLower(byte b) {
 		int c = b & 0xff;
 		// FIXME: dealing with ASCII only
@@ -790,7 +793,7 @@ public final class StringLib {
 				return;
 			}
 			if (j - i >= MAX_BYTE_VALUES) {
-				throw new LuaRuntimeException("string slice too long");
+				throw new LuaRuntimeException("stack overflow (string slice too long)");
 			}
 			int n = (int) (j - i + 1);
 			WorkMeter.charge(context, (long) n * WorkMeter.VALUE);
@@ -2331,6 +2334,11 @@ public final class StringLib {
 				int size = format.size();
 				if (format.toAlign() + (long) size > length - pos) {
 					throw new BadArgumentException(2, name(), "data string too short");
+				}
+				if (result.size() + 2 > MAX_UNPACK_VALUES) {
+					// room for a value and the position; Lua's message overflows its stack as well,
+					// which leaves only "stack overflow"
+					throw LuaRuntimeException.ofErrorObject("stack overflow");
 				}
 				pos += format.toAlign();
 				bytes.steps(size);
