@@ -1505,12 +1505,13 @@ class IRTranslatorTransformer extends Transformer {
 			}
 
 			if (onStack()) {
-				// fill in the rest from the stack; note that the cases fall through
+				// fill in the rest from the stack, whose first value is at position i;
+				// note that the cases fall through
 				MultiVal mv = multis.pop();
 				switch (i) {
-					case 0: insns.add(new MultiGet(t_f, mv, 0));
-					case 1: insns.add(new MultiGet(t_s, mv, 1));
-					case 2: insns.add(new MultiGet(t_var0, mv, 2));
+					case 0: insns.add(new MultiGet(t_f, mv, 0 - i));
+					case 1: insns.add(new MultiGet(t_s, mv, 1 - i));
+					case 2: insns.add(new MultiGet(t_var0, mv, 2 - i));
 					default:
 				}
 			}
