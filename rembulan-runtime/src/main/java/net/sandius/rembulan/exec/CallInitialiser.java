@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.exec;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An interface for constructing call continuations.
  */
@@ -30,6 +32,6 @@ public interface CallInitialiser {
 	 *
 	 * @throws NullPointerException  if {@code args} is {@code null}
 	 */
-	Continuation newCall(Object fn, Object... args);
+	Continuation newCall(@Nullable Object fn, @Nullable Object... args);
 
 }

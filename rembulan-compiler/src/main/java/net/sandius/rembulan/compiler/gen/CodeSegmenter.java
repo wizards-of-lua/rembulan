@@ -22,6 +22,7 @@ import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.Label;
 import net.sandius.rembulan.compiler.ir.Line;
 import net.sandius.rembulan.compiler.ir.ToNext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -122,7 +123,7 @@ public final class CodeSegmenter {
 		}
 	}
 
-	private static List<BodyNode> bodyOf(Line carried, List<BodyNode> body, int from, int to) {
+	private static List<BodyNode> bodyOf(@Nullable Line carried, List<BodyNode> body, int from, int to) {
 		List<BodyNode> result = new ArrayList<>(to - from + 1);
 		if (carried != null) {
 			result.add(carried);

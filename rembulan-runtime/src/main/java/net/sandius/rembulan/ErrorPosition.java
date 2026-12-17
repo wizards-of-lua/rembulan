@@ -17,6 +17,7 @@
 package net.sandius.rembulan;
 
 import net.sandius.rembulan.runtime.Dispatch;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The position ({@code "chunk:line: "}) that PUC-Lua puts in front of the message of an error
@@ -43,7 +44,7 @@ final class ErrorPosition {
 	 * Returns the position of an error raised where {@code stackTrace} was taken, as
 	 * {@code "chunk:line: "}, or {@code null} if it is not known.
 	 */
-	static String of(StackTraceElement[] stackTrace) {
+	static @Nullable String of(StackTraceElement[] stackTrace) {
 		int i = 0;
 		while (i < stackTrace.length) {
 			StackTraceElement elem = stackTrace[i];
@@ -103,7 +104,7 @@ final class ErrorPosition {
 	 * Returns {@code errorObject} with the position of the error in front of it if it is a string
 	 * and the position is known, else {@code errorObject} itself.
 	 */
-	static Object addTo(Object errorObject, StackTraceElement[] stackTrace) {
+	static @Nullable Object addTo(@Nullable Object errorObject, StackTraceElement[] stackTrace) {
 		if (errorObject instanceof ByteString || errorObject instanceof String) {
 			String position = of(stackTrace);
 			if (position != null) {

@@ -18,6 +18,7 @@ package net.sandius.rembulan.standalone;
 
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.TableFactory;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,11 +61,11 @@ class CommandLineArguments {
 		}
 
 		private final What what;
-		private final String arg0;
-		private final String arg1;
-		private final String[] argArray;
+		private final @Nullable String arg0;
+		private final @Nullable String arg1;
+		private final String @Nullable [] argArray;
 
-		private Step(What what, String arg0, String arg1, String[] argArray) {
+		private Step(What what, @Nullable String arg0, @Nullable String arg1, String @Nullable [] argArray) {
 			this.what = Objects.requireNonNull(what);
 			this.arg0 = arg0;  // may be null
 			this.arg1 = arg1;  // may be null
@@ -75,15 +76,15 @@ class CommandLineArguments {
 			return what;
 		}
 
-		public String arg0() {
+		public @Nullable String arg0() {
 			return arg0;
 		}
 
-		public String arg1() {
+		public @Nullable String arg1() {
 			return arg1;
 		}
 
-		public String[] argArray() {
+		public String @Nullable [] argArray() {
 			return argArray;
 		}
 
@@ -91,7 +92,7 @@ class CommandLineArguments {
 			return new Step(What.PRINT_VERSION, null, null, null);
 		}
 
-		public static Step executeString(String program, String origin) {
+		public static Step executeString(String program, @Nullable String origin) {
 			return new Step(What.EXECUTE_STRING, Objects.requireNonNull(program), origin, null);
 		}
 

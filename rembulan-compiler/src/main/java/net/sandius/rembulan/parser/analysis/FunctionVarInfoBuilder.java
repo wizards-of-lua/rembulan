@@ -17,6 +17,7 @@
 package net.sandius.rembulan.parser.analysis;
 
 import net.sandius.rembulan.parser.ast.Name;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ import java.util.Objects;
 
 class FunctionVarInfoBuilder {
 
-	private final FunctionVarInfoBuilder parent;
+	private final @Nullable FunctionVarInfoBuilder parent;
 
 	// Used as a stack: not using Stack so as to iterate from top to bottom (see JDK bug [JDK-4475301])
 	private final Deque<BlockScope> blockScopes;
@@ -37,7 +38,7 @@ class FunctionVarInfoBuilder {
 	private boolean varargsUsed;
 	private int firstVarargsLine;
 
-	public FunctionVarInfoBuilder(FunctionVarInfoBuilder parent) {
+	public FunctionVarInfoBuilder(@Nullable FunctionVarInfoBuilder parent) {
 		this.parent = parent;
 		this.blockScopes = new ArrayDeque<>();
 		this.params = new ArrayList<>();
@@ -50,7 +51,7 @@ class FunctionVarInfoBuilder {
 		}
 	}
 
-	public FunctionVarInfoBuilder parent() {
+	public @Nullable FunctionVarInfoBuilder parent() {
 		return parent;
 	}
 
@@ -101,7 +102,7 @@ class FunctionVarInfoBuilder {
 		return firstVarargsLine;
 	}
 
-	private Variable findLocal(Name n) {
+	private @Nullable Variable findLocal(Name n) {
 		for (BlockScope b : blockScopes) {
 			Variable v = b.find(n);
 			if (v != null) {
@@ -112,7 +113,7 @@ class FunctionVarInfoBuilder {
 	}
 
 	// returns null if n is a not bound to a declaration and is not _ENV
-	public ResolvedVariable resolve(Name n) {
+	public @Nullable ResolvedVariable resolve(Name n) {
 		Variable v = findLocal(n);
 		if (v != null) {
 			return ResolvedVariable.local(v);
@@ -171,7 +172,7 @@ class FunctionVarInfoBuilder {
 			return v;
 		}
 
-		public Variable find(Name n) {
+		public @Nullable Variable find(Name n) {
 			for (Local l : locals) {
 				if (l.name.equals(n)) {
 					return l.var;

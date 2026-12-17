@@ -28,6 +28,7 @@ import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.Objects;
@@ -56,7 +57,7 @@ final class ClassWrapper<T> extends JavaWrapper<Class<T>> {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		ClassWrapper<?> that = (ClassWrapper<?>) o;
@@ -113,7 +114,7 @@ final class ClassWrapper<T> extends JavaWrapper<Class<T>> {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			if (args.length < 1) {
 				throw new BadArgumentException(1, methodName, staticTypeName() + " expected, got no value");
 			}
@@ -147,7 +148,7 @@ final class ClassWrapper<T> extends JavaWrapper<Class<T>> {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
 

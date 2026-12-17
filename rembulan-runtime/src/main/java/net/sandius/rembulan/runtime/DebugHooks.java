@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -66,7 +67,7 @@ public final class DebugHooks {
 		List<boolean[]> arrays = ARRAYS.get(chunkName);
 		if (arrays == null) {
 			arrays = new ArrayList<>();
-			ARRAYS.put(chunkName, arrays);
+			ARRAYS.put(Objects.requireNonNull(chunkName), arrays);
 		}
 		for (boolean[] a : arrays) {
 			if (a.length >= length) {
@@ -98,7 +99,7 @@ public final class DebugHooks {
 		Set<Integer> bps = BREAKPOINTS.get(chunkName);
 		if (bps == null) {
 			bps = new HashSet<>();
-			BREAKPOINTS.put(chunkName, bps);
+			BREAKPOINTS.put(Objects.requireNonNull(chunkName), bps);
 		}
 		if (on) {
 			bps.add(line);

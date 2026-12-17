@@ -17,6 +17,7 @@
 package net.sandius.rembulan;
 
 import net.sandius.rembulan.util.ByteIterator;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -203,7 +204,7 @@ public abstract class ByteString implements Comparable<ByteString> {
 	 * @return  {@code true} iff {@code o} is a byte string with equal contents to {@code this}
 	 */
 	@Override
-	public final boolean equals(Object o) {
+	public final boolean equals(@Nullable Object o) {
 		return this == o || o instanceof ByteString && this.equals((ByteString) o);
 	}
 

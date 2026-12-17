@@ -17,4 +17,7 @@
 /**
  * Compiler utility classes.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.util;
+
+import org.jspecify.annotations.NullMarked;

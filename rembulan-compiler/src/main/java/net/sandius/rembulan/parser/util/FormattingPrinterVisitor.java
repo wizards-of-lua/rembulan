@@ -23,6 +23,7 @@ import net.sandius.rembulan.parser.analysis.ResolvedVariable;
 import net.sandius.rembulan.parser.analysis.VarMapping;
 import net.sandius.rembulan.parser.analysis.Variable;
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.Nullable;
 
 import java.io.PrintWriter;
 import java.util.Iterator;
@@ -62,15 +63,15 @@ public class FormattingPrinterVisitor extends Visitor {
 		return new FormattingPrinterVisitor(out, indentString, indent + 1, withResolvedNames);
 	}
 
-	private static <T> T getOrNull(List<T> list, int idx) {
+	private static <T> @Nullable T getOrNull(@Nullable List<T> list, int idx) {
 		return (list != null && idx >= 0 && idx < list.size()) ? list.get(idx) : null;
 	}
 
-	private static Variable mappedVar(VarMapping vm, int idx) {
+	private static @Nullable Variable mappedVar(@Nullable VarMapping vm, int idx) {
 		return vm != null ? getOrNull(vm.vars(), idx) : null;
 	}
 
-	private String varNameToString(Name n, Variable v) {
+	private String varNameToString(Name n, @Nullable Variable v) {
 		if (withResolvedNames) {
 			return v == null
 					? "_unresolved_" + n.value()
@@ -81,11 +82,11 @@ public class FormattingPrinterVisitor extends Visitor {
 		}
 	}
 
-	private void printName(Name n, Variable v) {
+	private void printName(Name n, @Nullable Variable v) {
 		out.print(varNameToString(n, v));
 	}
 
-	private void printName(Name n, ResolvedVariable rv) {
+	private void printName(Name n, @Nullable ResolvedVariable rv) {
 		final String result;
 		if (withResolvedNames) {
 			result = rv == null
@@ -98,7 +99,7 @@ public class FormattingPrinterVisitor extends Visitor {
 		out.print(result);
 	}
 
-	private void printLabelName(Name n, ResolvedLabel rl) {
+	private void printLabelName(Name n, @Nullable ResolvedLabel rl) {
 		final String result;
 		if (withResolvedNames) {
 			result = rl == null
@@ -136,7 +137,7 @@ public class FormattingPrinterVisitor extends Visitor {
 		}
 	}
 
-	private void printNameList(Iterable<Name> names, List<Variable> vars) {
+	private void printNameList(Iterable<Name> names, @Nullable List<Variable> vars) {
 		Iterator<Name> it = names.iterator();
 		int i = 0;
 		while (it.hasNext()) {
@@ -147,11 +148,11 @@ public class FormattingPrinterVisitor extends Visitor {
 		}
 	}
 
-	private void printNameList(Iterable<Name> names, VarMapping varMapping) {
+	private void printNameList(Iterable<Name> names, @Nullable VarMapping varMapping) {
 		printNameList(names, varMapping != null ? varMapping.vars() : null);
 	}
 
-	private void printFixedParamList(Iterable<Name> names, FunctionVarInfo fvi) {
+	private void printFixedParamList(Iterable<Name> names, @Nullable FunctionVarInfo fvi) {
 		printNameList(names, fvi != null ? fvi.params() : null);
 	}
 

@@ -20,9 +20,11 @@ import net.sandius.rembulan.parser.ast.LValueExpr;
 import net.sandius.rembulan.parser.ast.Name;
 import net.sandius.rembulan.parser.ast.SourceInfo;
 import net.sandius.rembulan.parser.ast.StringLiteral;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Objects;
 
+@NullMarked
 class FunctionNameBuilder {
 
 	private LValueExpr lv;

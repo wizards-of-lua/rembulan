@@ -19,6 +19,7 @@ package net.sandius.rembulan.lib;
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryNotEmptyException;
@@ -126,7 +127,7 @@ final class IoErrors {
 	 * (after the file name {@code fileName} if not {@code null}) and the number of the error
 	 * {@code ex}, as {@code luaL_fileresult}.
 	 */
-	static void setFailure(ReturnBuffer buffer, Exception ex, String fileName) {
+	static void setFailure(ReturnBuffer buffer, Exception ex, @Nullable String fileName) {
 		String message = message(ex);
 		buffer.setTo(null, fileName != null ? fileName + ": " + message : message, (long) errno(ex));
 	}

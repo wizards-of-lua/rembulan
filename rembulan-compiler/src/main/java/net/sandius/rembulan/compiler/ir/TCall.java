@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collections;
 import java.util.Objects;
 
@@ -25,7 +27,7 @@ public class TCall extends BlockTermNode {
 	private final VList args;
 	private final int line;
 	private final int column;
-	private final String site;
+	private final @Nullable String site;
 
 	/**
 	 * A tail call at the position of the call it replaces (see {@link Call}).
@@ -34,7 +36,7 @@ public class TCall extends BlockTermNode {
 	 * @param column  the column where the call starts, or 0
 	 * @param site  which call of its statement this is, or {@code null}
 	 */
-	public TCall(Val target, VList args, int line, int column, String site) {
+	public TCall(Val target, VList args, int line, int column, @Nullable String site) {
 		this.target = Objects.requireNonNull(target);
 		this.args = Objects.requireNonNull(args);
 		this.line = line;
@@ -58,7 +60,7 @@ public class TCall extends BlockTermNode {
 		return column;
 	}
 
-	public String site() {
+	public @Nullable String site() {
 		return site;
 	}
 

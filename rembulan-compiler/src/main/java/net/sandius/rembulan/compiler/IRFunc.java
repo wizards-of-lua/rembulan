@@ -19,6 +19,7 @@ package net.sandius.rembulan.compiler;
 import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.UpVar;
 import net.sandius.rembulan.compiler.ir.Var;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -40,7 +41,7 @@ public class IRFunc {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		IRFunc that = (IRFunc) o;
@@ -89,7 +90,7 @@ public class IRFunc {
 		}
 	}
 
-	private String origin;
+	private @Nullable String origin;
 
 	/**
 	 * Where the function is defined and under which name, for error messages and (code compiled
@@ -99,7 +100,7 @@ public class IRFunc {
 	 *
 	 * @return  the origin, or {@code null}
 	 */
-	public String origin() {
+	public @Nullable String origin() {
 		return origin;
 	}
 
@@ -109,7 +110,7 @@ public class IRFunc {
 	 * @param origin  the origin
 	 */
 	public void setOrigin(String origin) {
-		this.origin = origin;
+		this.origin = Objects.requireNonNull(origin);
 	}
 
 	private int line;

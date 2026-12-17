@@ -19,6 +19,7 @@ package net.sandius.rembulan.impl;
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.ReturnBufferFactory;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Objects;
@@ -65,17 +66,17 @@ public final class ReturnBuffers {
 
 	interface ReadMapper {
 
-		Object mapReadValue(Object object);
+		@Nullable Object mapReadValue(@Nullable Object object);
 
-		Object[] mapReadArray(Object[] array);
+		@Nullable Object[] mapReadArray(@Nullable Object[] array);
 
 	}
 
 	interface WriteMapper {
 
-		Object mapWrittenValue(Object object);
+		@Nullable Object mapWrittenValue(@Nullable Object object);
 
-		Object[] mapWrittenArray(Object[] array);
+		@Nullable Object[] mapWrittenArray(@Nullable Object[] array);
 
 		Collection<?> mapWrittenCollection(Collection<?> array);
 
@@ -83,9 +84,9 @@ public final class ReturnBuffers {
 
 	abstract static class AbstractMapper implements ReturnBuffers.ReadMapper, ReturnBuffers.WriteMapper {
 
-		protected abstract Object map(Object object);
+		protected abstract @Nullable Object map(@Nullable Object object);
 
-		private Object[] mapArray(Object[] array, Object[] copy) {
+		private @Nullable Object[] mapArray(@Nullable Object[] array, @Nullable Object[] copy) {
 			for (int i = 0; i < copy.length; i++) {
 				copy[i] = map(array[i]);
 			}
@@ -95,29 +96,29 @@ public final class ReturnBuffers {
 		public Collection<Object> mapCollection(final Collection<?> collection) {
 			return new AbstractMappedCollectionView<Object>(collection) {
 				@Override
-				protected Object map(Object object) {
+				protected @Nullable Object map(@Nullable Object object) {
 					return AbstractMapper.this.map(object);
 				}
 			};
 		}
 
 		@Override
-		public Object mapReadValue(Object object) {
+		public @Nullable Object mapReadValue(@Nullable Object object) {
 			return map(object);
 		}
 
 		@Override
-		public Object[] mapReadArray(Object[] array) {
+		public @Nullable Object[] mapReadArray(@Nullable Object[] array) {
 			return mapArray(array, array);
 		}
 
 		@Override
-		public Object mapWrittenValue(Object object) {
+		public @Nullable Object mapWrittenValue(@Nullable Object object) {
 			return map(object);
 		}
 
 		@Override
-		public Object[] mapWrittenArray(Object[] array) {
+		public @Nullable Object[] mapWrittenArray(@Nullable Object[] array) {
 			return mapArray(array, new Object[array.length]);
 		}
 
@@ -133,13 +134,13 @@ public final class ReturnBuffers {
 	static class Canonicaliser extends ReturnBuffers.AbstractMapper {
 
 		@Override
-		protected Object map(Object object) {
+		protected @Nullable Object map(@Nullable Object object) {
 			return Conversions.canonicalRepresentationOf(object);
 		}
 
 	}
 
-	static ReturnBuffer mapped(ReturnBuffer buffer, ReadMapper reads, WriteMapper writes) {
+	static ReturnBuffer mapped(ReturnBuffer buffer, @Nullable ReadMapper reads, @Nullable WriteMapper writes) {
 		Objects.requireNonNull(buffer);
 		if (reads == null && writes == null) {
 			return buffer;
@@ -150,7 +151,7 @@ public final class ReturnBuffers {
 	}
 
 	// TODO: clean up and make public
-	static ReturnBufferFactory mapping(final ReturnBufferFactory factory, final ReadMapper reads, final WriteMapper writes) {
+	static ReturnBufferFactory mapping(final ReturnBufferFactory factory, final @Nullable ReadMapper reads, final @Nullable WriteMapper writes) {
 		Objects.requireNonNull(factory);
 		return new ReturnBufferFactory() {
 			@Override

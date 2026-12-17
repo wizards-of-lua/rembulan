@@ -17,4 +17,7 @@
 /**
  * Syntactic analysis of Lua programs.
  */
+@NullMarked
 package net.sandius.rembulan.parser.analysis;
+
+import org.jspecify.annotations.NullMarked;

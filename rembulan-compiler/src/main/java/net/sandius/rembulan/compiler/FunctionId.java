@@ -18,6 +18,7 @@ package net.sandius.rembulan.compiler;
 
 import net.sandius.rembulan.compiler.gen.ClassNameTranslator;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +57,7 @@ public class FunctionId {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 
@@ -112,7 +113,7 @@ public class FunctionId {
 		return new FunctionId(Collections.unmodifiableList(childIndices));
 	}
 
-	public FunctionId parent() {
+	public @Nullable FunctionId parent() {
 		if (isRoot()) {
 			return null;
 		}

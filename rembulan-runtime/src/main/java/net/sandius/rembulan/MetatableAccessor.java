@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A metatable accessor, an interface for getting and setting object metatables.
  *
@@ -33,7 +35,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code nil} type, may be {@code null}
 	 * @return  the previous metatable for the {@code nil} type
 	 */
-	Table setNilMetatable(Table table);
+	@Nullable Table setNilMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for the {@code boolean} type.
@@ -43,7 +45,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code boolean} type, may be {@code null}
 	 * @return  the previous metatable for the {@code boolean} type
 	 */
-	Table setBooleanMetatable(Table table);
+	@Nullable Table setBooleanMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for the {@code number} type.
@@ -53,7 +55,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code number} type, may be {@code null}
 	 * @return  the previous metatable for the {@code number} type
 	 */
-	Table setNumberMetatable(Table table);
+	@Nullable Table setNumberMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for the {@code string} type.
@@ -63,7 +65,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code string} type, may be {@code null}
 	 * @return  the previous metatable for the {@code string} type
 	 */
-	Table setStringMetatable(Table table);
+	@Nullable Table setStringMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for the {@code function} type.
@@ -73,7 +75,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code function} type, may be {@code null}
 	 * @return  the previous metatable for the {@code function} type
 	 */
-	Table setFunctionMetatable(Table table);
+	@Nullable Table setFunctionMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for the {@code thread} type.
@@ -83,7 +85,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for the {@code thread} type, may be {@code null}
 	 * @return  the previous metatable for the {@code thread} type
 	 */
-	Table setThreadMetatable(Table table);
+	@Nullable Table setThreadMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable for light userdata.
@@ -93,7 +95,7 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable for light userdata, may be {@code null}
 	 * @return  the previous metatable for light userdata
 	 */
-	Table setLightUserdataMetatable(Table table);
+	@Nullable Table setLightUserdataMetatable(@Nullable Table table);
 
 	/**
 	 * Sets the metatable of the object {@code instance} to {@code table}.
@@ -108,6 +110,6 @@ public interface MetatableAccessor extends MetatableProvider {
 	 * @param table  new metatable of {@code instance}, may be {@code null}
 	 * @return  the previous metatable of {@code instance}
 	 */
-	Table setMetatable(Object instance, Table table);
+	@Nullable Table setMetatable(@Nullable Object instance, @Nullable Table table);
 
 }

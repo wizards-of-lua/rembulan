@@ -17,4 +17,7 @@
 /**
  * Static analysis of Lua programs operating on the IR.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.analysis;
+
+import org.jspecify.annotations.NullMarked;

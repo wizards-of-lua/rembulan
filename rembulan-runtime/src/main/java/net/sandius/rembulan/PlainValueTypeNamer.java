@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 import static net.sandius.rembulan.LuaFormat.TYPENAME_BOOLEAN;
 import static net.sandius.rembulan.LuaFormat.TYPENAME_FUNCTION;
 import static net.sandius.rembulan.LuaFormat.TYPENAME_NIL;
@@ -64,7 +66,7 @@ public class PlainValueTypeNamer implements ValueTypeNamer {
 	}
 
 	@Override
-	public ByteString typeNameOf(Object instance) {
+	public ByteString typeNameOf(@Nullable Object instance) {
 		return luaTypeToName(LuaType.typeOf(instance));
 	}
 

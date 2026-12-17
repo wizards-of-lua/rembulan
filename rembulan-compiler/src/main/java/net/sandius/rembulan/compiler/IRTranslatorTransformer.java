@@ -24,6 +24,7 @@ import net.sandius.rembulan.parser.analysis.ResolvedVariable;
 import net.sandius.rembulan.parser.analysis.VarMapping;
 import net.sandius.rembulan.parser.analysis.Variable;
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -73,19 +74,19 @@ class IRTranslatorTransformer extends Transformer {
 	 * declaration (see {@link net.sandius.rembulan.compiler.ir.Line#inScope()}); otherwise
 	 * {@code null}.
 	 */
-	private final List<Var> scope;
+	private final @Nullable List<Var> scope;
 
 	/**
 	 * The positions the parser found, or {@code null}. Code compiled without debug hooks uses
 	 * only the starts of the calls, for the line of an error in a call.
 	 */
-	private final SourcePositions parserPositions;
+	private final @Nullable SourcePositions parserPositions;
 
 	/** Code compiled with debug hooks: the positions the parser found; otherwise {@code null}. */
-	private final SourcePositions positions;
+	private final @Nullable SourcePositions positions;
 
 	/** Code compiled with debug hooks: the start of the statement being translated, or null. */
-	private SourceInfo statementStart;
+	private @Nullable SourceInfo statementStart;
 
 	// ---- the debug info for a debugger that maps a paused frame to another version of the code
 
@@ -94,7 +95,7 @@ class IRTranslatorTransformer extends Transformer {
 	/** The expressions being translated, the innermost first: what a new value holds. */
 	private final Deque<SyntaxElement> exprStack = new ArrayDeque<>();
 	/** The statement being translated. */
-	private SyntaxElement currentStatement;
+	private @Nullable SyntaxElement currentStatement;
 	/** How many values each expression or statement has made so far. */
 	private final Map<SyntaxElement, int[]> valCounts = new IdentityHashMap<>();
 	/** The shapes computed so far. */
@@ -112,10 +113,10 @@ class IRTranslatorTransformer extends Transformer {
 	/** Whether this function's parameters end with {@code ...} ({@link IRFunc#hasVarargParameter()}). */
 	private boolean functionVarargParameter = true;
 	/** The source info of this function (its {@code function} keyword), or null for the main chunk. */
-	private SourceInfo functionSource;
+	private @Nullable SourceInfo functionSource;
 
 	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id,
-			SourcePositions parserPositions, boolean debugHooks, Map<Variable, SourceInfo> declarations) {
+			@Nullable SourcePositions parserPositions, boolean debugHooks, Map<Variable, SourceInfo> declarations) {
 		this.moduleBuilder = Objects.requireNonNull(moduleBuilder);
 		this.id = Objects.requireNonNull(id);
 		this.parserPositions = parserPositions;
@@ -168,7 +169,7 @@ class IRTranslatorTransformer extends Transformer {
 	 * @param positions  the positions the parser found, for code compiled with debug hooks; or
 	 *                   {@code null}
 	 */
-	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions) {
+	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, @Nullable SourcePositions positions) {
 		this(moduleBuilder, positions, positions != null);
 	}
 
@@ -178,14 +179,14 @@ class IRTranslatorTransformer extends Transformer {
 	 * @param debugHooks  whether the code is compiled with debug hooks; without them, only the
 	 *                    starts of the calls in {@code positions} are used
 	 */
-	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, SourcePositions positions,
+	public IRTranslatorTransformer(ModuleBuilder moduleBuilder, @Nullable SourcePositions positions,
 			boolean debugHooks) {
 		this(moduleBuilder, FunctionId.root(), positions, debugHooks && positions != null,
 				new HashMap<Variable, SourceInfo>());
 	}
 
 	/** {@code <line>.<column>} of a source position; {@code 0.0} if unknown. */
-	private static String pos(SourceInfo si) {
+	private static String pos(@Nullable SourceInfo si) {
 		return si != null ? si.line() + "." + si.column() : "0.0";
 	}
 
@@ -267,7 +268,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	/** The locals {@code vs} are declared at the positions recorded for {@code owner}. */
-	private void declared(List<Variable> vs, SourceInfo owner) {
+	private void declared(List<Variable> vs, @Nullable SourceInfo owner) {
 		if (positions != null) {
 			List<SourceInfo> ps = positions.names(owner);
 			for (int i = 0; i < vs.size() && i < ps.size(); i++) {
@@ -311,7 +312,7 @@ class IRTranslatorTransformer extends Transformer {
 	 *
 	 * @param statement  the source info of the statement
 	 */
-	private void startStatement(SyntaxElement node, SourceInfo statement) {
+	private void startStatement(SyntaxElement node, @Nullable SourceInfo statement) {
 		if (positions != null && statement != null) {
 			SourceInfo start = positions.start(statement);
 			statementStart = start;
@@ -324,12 +325,12 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	/** The column of a source position, or 0. */
-	private static int column(SourceInfo si) {
+	private static int column(@Nullable SourceInfo si) {
 		return si != null ? si.column() : 0;
 	}
 
 	/** Adds the head of a loop: with debug hooks, a place to resume at, for the loop {@code start}. */
-	private void loopHead(Label label, SourceInfo start) {
+	private void loopHead(Label label, @Nullable SourceInfo start) {
 		if (positions != null && start != null) {
 			insns.addLoopHead(label, start.column(), "H" + start.line() + "." + start.column());
 		}
@@ -765,7 +766,7 @@ class IRTranslatorTransformer extends Transformer {
 		return e;
 	}
 
-	private VList vlist(Val prefix, List<Expr> exprs) {
+	private VList vlist(@Nullable Val prefix, List<Expr> exprs) {
 		List<Val> as = new ArrayList<>();
 		if (prefix != null) {
 			as.add(prefix);
@@ -816,7 +817,7 @@ class IRTranslatorTransformer extends Transformer {
 	 * A call; with debug hooks, it knows where it starts (a frame that waits in it is there) and
 	 * where its arguments end (a stop after it is there).
 	 */
-	private Call newCall(MultiVal result, Val fn, VList args, SourceInfo call, String site) {
+	private Call newCall(MultiVal result, Val fn, VList args, @Nullable SourceInfo call, @Nullable String site) {
 		SourceInfo start = positions != null ? positions.callStart(call) : null;
 		SourceInfo end = positions != null ? positions.callEnd(call) : null;
 		return new Call(result, fn, args, start != null ? start.line() : 0,
@@ -892,7 +893,7 @@ class IRTranslatorTransformer extends Transformer {
 		return e;
 	}
 
-	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, SourceInfo fnSource, String fnName,
+	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, @Nullable SourceInfo fnSource, String fnName,
 			int line, int endLine, boolean varargParameter) {
 		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx),
 				parserPositions, positions != null, declarations);
@@ -1378,7 +1379,7 @@ class IRTranslatorTransformer extends Transformer {
 		return node;
 	}
 
-	private void condBlock(ConditionalBlock cb, Label l_else, Label l_done) {
+	private void condBlock(ConditionalBlock cb, @Nullable Label l_else, Label l_done) {
 		Objects.requireNonNull(l_done);
 
 		insns.atLine(cb.condition().line());
@@ -1394,7 +1395,7 @@ class IRTranslatorTransformer extends Transformer {
 		}
 	}
 
-	private Label nextLabel(Iterator<Label> ls) {
+	private @Nullable Label nextLabel(Iterator<Label> ls) {
 		return ls.hasNext() ? ls.next() : null;
 	}
 

@@ -22,6 +22,7 @@ import net.sandius.rembulan.compiler.ir.BodyNode;
 import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.Label;
 import net.sandius.rembulan.compiler.ir.ToNext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -90,7 +91,7 @@ public abstract class CodeSimplifier {
 		return fn.update(pruneUnreachableCode(fn.code()));
 	}
 
-	private static BasicBlock merge(BasicBlock a, BasicBlock b) {
+	private static @Nullable BasicBlock merge(BasicBlock a, BasicBlock b) {
 		Objects.requireNonNull(a);
 		Objects.requireNonNull(b);
 
@@ -105,7 +106,7 @@ public abstract class CodeSimplifier {
 		}
 	}
 
-	private static <T> T nextOrNull(Iterator<T> it) {
+	private static <T> @Nullable T nextOrNull(Iterator<T> it) {
 		return it.hasNext() ? it.next() : null;
 	}
 

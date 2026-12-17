@@ -16,14 +16,16 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public class AbstractType extends Type {
 
-	protected final AbstractType supertype;  // may be null
+	protected final @Nullable AbstractType supertype;  // may be null
 	protected final String name;
 
-	protected AbstractType(AbstractType supertype, String name) {
+	protected AbstractType(@Nullable AbstractType supertype, String name) {
 		this.supertype = supertype;
 		this.name = Objects.requireNonNull(name);
 	}
@@ -33,7 +35,7 @@ public class AbstractType extends Type {
 		return name;
 	}
 
-	public AbstractType supertype() {
+	public @Nullable AbstractType supertype() {
 		return supertype;
 	}
 
@@ -48,7 +50,7 @@ public class AbstractType extends Type {
 	}
 
 	@Override
-	public Type join(Type that) {
+	public @Nullable Type join(Type that) {
 		Objects.requireNonNull(that);
 
 		if (that.isSubtypeOf(this)) return this;
@@ -57,7 +59,7 @@ public class AbstractType extends Type {
 	}
 
 	@Override
-	public Type meet(Type that) {
+	public @Nullable Type meet(Type that) {
 		Objects.requireNonNull(that);
 
 		if (this.isSubtypeOf(that)) return this;

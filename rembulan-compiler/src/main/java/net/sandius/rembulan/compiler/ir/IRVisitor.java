@@ -16,11 +16,13 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
 public abstract class IRVisitor {
 
-	private final IRVisitor v;
+	private final @Nullable IRVisitor v;
 
-	public IRVisitor(IRVisitor v) {
+	public IRVisitor(@Nullable IRVisitor v) {
 		this.v = v;
 	}
 

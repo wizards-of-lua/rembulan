@@ -17,4 +17,7 @@
 /**
  * The intermediate representation (IR) of Lua programs used by the compiler.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.ir;
+
+import org.jspecify.annotations.NullMarked;

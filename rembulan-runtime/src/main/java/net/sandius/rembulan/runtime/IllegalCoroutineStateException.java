@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An exception thrown by the call executor when attempting to resume a non-resumable
@@ -30,7 +31,7 @@ public class IllegalCoroutineStateException extends LuaRuntimeException {
 	 *
 	 * @param message  the error message, may be {@code null}
 	 */
-	public IllegalCoroutineStateException(String message) {
+	public IllegalCoroutineStateException(@Nullable String message) {
 		super(message);
 	}
 

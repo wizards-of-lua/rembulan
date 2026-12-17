@@ -20,6 +20,7 @@ import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.TableFactory;
 import net.sandius.rembulan.util.TraversableHashMap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -52,21 +53,21 @@ import java.util.Objects;
 public class ImmutableTable extends Table {
 
 	private final Map<Object, Entry> entries;
-	private final Object initialKey;  // null iff the table is empty
+	private final @Nullable Object initialKey;  // null iff the table is empty
 
 	static class Entry {
 
 		private final Object value;
-		private final Object nextKey;  // may be null
+		private final @Nullable Object nextKey;  // may be null
 
-		private Entry(Object value, Object nextKey) {
+		private Entry(Object value, @Nullable Object nextKey) {
 			this.value = Objects.requireNonNull(value);
 			this.nextKey = nextKey;
 		}
 
 	}
 
-	ImmutableTable(Map<Object, Entry> entries, Object initialKey) {
+	ImmutableTable(Map<Object, Entry> entries, @Nullable Object initialKey) {
 		this.entries = Objects.requireNonNull(entries);
 		this.initialKey = initialKey;
 	}
@@ -145,7 +146,7 @@ public class ImmutableTable extends Table {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		ImmutableTable that = (ImmutableTable) o;
@@ -161,7 +162,7 @@ public class ImmutableTable extends Table {
 	}
 
 	@Override
-	public Object rawget(Object key) {
+	public @Nullable Object rawget(@Nullable Object key) {
 		key = Conversions.normaliseKey(key);
 		Entry e = entries.get(key);
 		return e != null ? e.value : null;
@@ -176,7 +177,7 @@ public class ImmutableTable extends Table {
 	 * @throws UnsupportedOperationException  every time this method is called
 	 */
 	@Override
-	public void rawset(Object key, Object value) {
+	public void rawset(@Nullable Object key, @Nullable Object value) {
 		throw new UnsupportedOperationException("table is immutable");
 	}
 
@@ -189,12 +190,12 @@ public class ImmutableTable extends Table {
 	 * @throws UnsupportedOperationException  every time this method is called
 	 */
 	@Override
-	public void rawset(long idx, Object value) {
+	public void rawset(long idx, @Nullable Object value) {
 		throw new UnsupportedOperationException("table is immutable");
 	}
 
 	@Override
-	public Table getMetatable() {
+	public @Nullable Table getMetatable() {
 		return null;
 	}
 
@@ -207,17 +208,17 @@ public class ImmutableTable extends Table {
 	 * @throws UnsupportedOperationException  every time this method is called
 	 */
 	@Override
-	public Table setMetatable(Table mt) {
+	public Table setMetatable(@Nullable Table mt) {
 		throw new UnsupportedOperationException("table is immutable");
 	}
 
 	@Override
-	public Object initialKey() {
+	public @Nullable Object initialKey() {
 		return initialKey;
 	}
 
 	@Override
-	public Object successorKeyOf(Object key) {
+	public @Nullable Object successorKeyOf(Object key) {
 		key = Conversions.normaliseKey(key);
 		try {
 			Entry e = entries.get(key);
@@ -240,7 +241,7 @@ public class ImmutableTable extends Table {
 
 		private final TraversableHashMap<Object, Object> entries;
 
-		private static void checkKey(Object key) {
+		private static void checkKey(@Nullable Object key) {
 			if (key == null || (key instanceof Double && Double.isNaN(((Double) key).doubleValue()))) {
 				throw new IllegalArgumentException("invalid table key: " + Conversions.toHumanReadableString(key));
 			}
@@ -295,7 +296,7 @@ public class ImmutableTable extends Table {
 		 *
 		 * @throws IllegalArgumentException  when {@code key} is {@code null} or a <i>NaN</i>
 		 */
-		public Builder add(Object key, Object value) {
+		public Builder add(Object key, @Nullable Object value) {
 			key = Conversions.normaliseKey(key);
 			checkKey(key);
 

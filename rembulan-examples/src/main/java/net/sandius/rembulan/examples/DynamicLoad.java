@@ -29,6 +29,7 @@ import net.sandius.rembulan.lib.StandardLibrary;
 import net.sandius.rembulan.load.ChunkLoader;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -48,7 +49,7 @@ public class DynamicLoad {
 
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "load", program);
 
-		Object[] result = DirectCallExecutor.newExecutor().call(state, main, "return 42");
+		@Nullable Object[] result = DirectCallExecutor.newExecutor().call(state, main, "return 42");
 
 		System.out.println("Result: " + Arrays.toString(result));
 

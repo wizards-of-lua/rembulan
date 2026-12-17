@@ -60,6 +60,7 @@ import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -1600,7 +1601,7 @@ public final class StringLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 
 			StringBuilder bld = new StringBuilder(ss.str);
@@ -1682,7 +1683,7 @@ public final class StringLib {
 			}
 
 			@Override
-			public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+			public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 				throw new NonsuspendableFunctionException(this.getClass());
 			}
 		}
@@ -1963,7 +1964,7 @@ public final class StringLib {
 
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			State state = (State) suspendedState;
 			resumeReplace(context, state.bld, state.fullMatch);
 			// the suspended call replaced the match that ended at idx

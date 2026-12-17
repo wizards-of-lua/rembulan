@@ -17,4 +17,7 @@
 /**
  * Provides a high-level execution interface to the runtime based on continuations.
  */
+@NullMarked
 package net.sandius.rembulan.exec;
+
+import org.jspecify.annotations.NullMarked;

@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,13 +34,13 @@ public final class CallFrame {
 	/** The function of the call. */
 	public final LuaFunction function;
 	/** The state it goes on with, as its {@link Resumable#resume} gets it. */
-	public final Object state;
+	public final @Nullable Object state;
 	/** The chunk of a function compiled from Lua; {@code null} for a function written in Java. */
 	public final String chunkName;
 	/** The line of the call it waits for; -1 if not known (a function written in Java). */
 	public final int line;
 
-	private CallFrame(LuaFunction function, Object state, String chunkName, int line) {
+	private CallFrame(LuaFunction function, @Nullable Object state, String chunkName, int line) {
 		this.function = function;
 		this.state = state;
 		this.chunkName = chunkName;
@@ -94,7 +95,7 @@ public final class CallFrame {
 	 *
 	 * @throws NullPointerException  if {@code coroutine} is {@code null}
 	 */
-	public static Throwable errorOf(Coroutine coroutine) {
+	public static @Nullable Throwable errorOf(Coroutine coroutine) {
 		return coroutine.error();
 	}
 
@@ -106,11 +107,11 @@ public final class CallFrame {
 	 *
 	 * @throws NullPointerException  if {@code coroutine} is {@code null}
 	 */
-	public static Object bodyOf(Coroutine coroutine) {
+	public static @Nullable Object bodyOf(Coroutine coroutine) {
 		return coroutine.body();
 	}
 
-	private static List<CallFrame> framesOf(Cons<ResumeInfo> stack) {
+	private static List<CallFrame> framesOf(@Nullable Cons<ResumeInfo> stack) {
 		List<CallFrame> result = new ArrayList<>();
 		for (Cons<ResumeInfo> cs = stack; cs != null; cs = cs.cdr) {
 			ResumeInfo ri = cs.car;

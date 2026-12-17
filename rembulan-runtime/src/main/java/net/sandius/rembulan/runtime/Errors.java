@@ -24,6 +24,7 @@ import net.sandius.rembulan.Metatables;
 import net.sandius.rembulan.NoIntegerRepresentationException;
 import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.Table;
+import org.jspecify.annotations.Nullable;
 
 final class Errors {
 
@@ -57,7 +58,7 @@ final class Errors {
 	 * The type of a value in a message, as in Lua: for a table or userdata whose metatable has a
 	 * string {@code "__name"}, that name.
 	 */
-	private static String typeNameOf(Object o) {
+	private static String typeNameOf(@Nullable Object o) {
 		if (o instanceof LuaObject) {
 			Object name = Metatables.getMetamethod(MT_NAME, (LuaObject) o);
 			if (name instanceof ByteString || name instanceof String) {
@@ -71,17 +72,17 @@ final class Errors {
 		return "attempt to " + opName + " a " + target + " value";
 	}
 
-	static IllegalOperationAttemptException illegalArithmeticAttempt(Object a, Object b) {
+	static IllegalOperationAttemptException illegalArithmeticAttempt(@Nullable Object a, @Nullable Object b) {
 		String typeName = typeNameOf(Conversions.numericalValueOf(a) == null ? a : b);
 		return new IllegalOperationAttemptException(attemptTemplateMessage("perform arithmetic on", typeName));
 	}
 
-	static IllegalOperationAttemptException illegalArithmeticAttempt(Object o) {
+	static IllegalOperationAttemptException illegalArithmeticAttempt(@Nullable Object o) {
 		String typeName = typeNameOf(o);
 		return new IllegalOperationAttemptException(attemptTemplateMessage("perform arithmetic on", typeName));
 	}
 
-	static IllegalOperationAttemptException illegalComparisonAttempt(Object a, Object b) {
+	static IllegalOperationAttemptException illegalComparisonAttempt(@Nullable Object a, @Nullable Object b) {
 		String ta = typeNameOf(a);
 		String tb = typeNameOf(b);
 		String message = ta.equals(tb)
@@ -90,18 +91,18 @@ final class Errors {
 		return new IllegalOperationAttemptException(message);
 	}
 
-	static IllegalOperationAttemptException illegalCallAttempt(Object o) {
+	static IllegalOperationAttemptException illegalCallAttempt(@Nullable Object o) {
 		String typeName = typeNameOf(o);
 		return new IllegalOperationAttemptException(attemptTemplateMessage("call", typeName));
 	}
 
-	static IllegalOperationAttemptException illegalIndexAttempt(Object table, Object key) {
+	static IllegalOperationAttemptException illegalIndexAttempt(@Nullable Object table, @Nullable Object key) {
 		Object o = table instanceof Table ? key : table;
 		String typeName = typeNameOf(o);
 		return new IllegalOperationAttemptException(attemptTemplateMessage("index", typeName));
 	}
 
-	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(Object a, Object b) {
+	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(@Nullable Object a, @Nullable Object b) {
 		Object nonNumeric = Conversions.numericalValueOf(a) == null ? a : b;
 
 		if (Conversions.numericalValueOf(nonNumeric) == null) {
@@ -115,7 +116,7 @@ final class Errors {
 		}
 	}
 
-	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(Object o) {
+	static IllegalOperationAttemptException illegalBitwiseOperationAttempt(@Nullable Object o) {
 		if (Conversions.numericalValueOf(o) == null) {
 			// indeed it's not a number
 			String typeName = typeNameOf(o);
@@ -127,12 +128,12 @@ final class Errors {
 		}
 	}
 
-	static IllegalOperationAttemptException illegalGetLengthAttempt(Object o) {
+	static IllegalOperationAttemptException illegalGetLengthAttempt(@Nullable Object o) {
 		String typeName = typeNameOf(o);
 		return new IllegalOperationAttemptException("attempt to get length of a " + typeName + " value");
 	}
 
-	static IllegalOperationAttemptException illegalConcatenationAttempt(Object a, Object b) {
+	static IllegalOperationAttemptException illegalConcatenationAttempt(@Nullable Object a, @Nullable Object b) {
 		String typeName = typeNameOf(Conversions.stringValueOf(a) == null ? a : b);
 		return new IllegalOperationAttemptException(attemptTemplateMessage("concatenate", typeName));
 	}

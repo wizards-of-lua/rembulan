@@ -24,6 +24,7 @@ import net.sandius.rembulan.compiler.analysis.types.ReturnType;
 import net.sandius.rembulan.compiler.analysis.types.Type;
 import net.sandius.rembulan.compiler.analysis.types.TypeSeq;
 import net.sandius.rembulan.compiler.ir.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -53,7 +54,7 @@ class TyperVisitor extends CodeVisitor {
 	private final Set<ReturnType> returnTypes;
 
 	private boolean changed;
-	private VarState currentVarState;
+	private @Nullable VarState currentVarState;
 
 	/** Whether a value loaded from a local variable is {@link LuaTypes#DYNAMIC} (debug hooks). */
 	private final boolean untypedLocals;
@@ -112,11 +113,11 @@ class TyperVisitor extends CodeVisitor {
 		return ret != null ? ret : TypeSeq.vararg();
 	}
 
-	private static Type joinTypes(Type a, Type b) {
+	private static @Nullable Type joinTypes(Type a, Type b) {
 		return a == null ? b : (b == null ? a : a.join(b));
 	}
 
-	private VarState currentVarState() {
+	private @Nullable VarState currentVarState() {
 		return currentVarState;
 	}
 
@@ -378,7 +379,7 @@ class TyperVisitor extends CodeVisitor {
 		assign(node.dest(), LuaTypes.STRING.newLiteralType(node.value()));
 	}
 
-	private static StaticMathImplementation staticMath(BinOp.Op op) {
+	private static @Nullable StaticMathImplementation staticMath(BinOp.Op op) {
 		switch (op) {
 			case ADD:  return MAY_BE_INTEGER;
 			case SUB:  return MAY_BE_INTEGER;

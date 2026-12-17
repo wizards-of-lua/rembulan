@@ -21,6 +21,7 @@ import net.sandius.rembulan.util.ByteVector;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -105,7 +106,7 @@ public class ChunkClassLoader extends ClassLoader {
 		synchronized (this) {
 			ByteVector bv = installed.remove(name);
 			if (bv != null) {
-				loaded.add(name);
+				loaded.add(Objects.requireNonNull(name));
 				return defineClass(name, bv);
 			}
 			else {

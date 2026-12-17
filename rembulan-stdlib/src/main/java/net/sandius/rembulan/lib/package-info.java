@@ -17,4 +17,7 @@
 /**
  * An abstract interface to the standard library.
  */
+@NullMarked
 package net.sandius.rembulan.lib;
+
+import org.jspecify.annotations.NullMarked;

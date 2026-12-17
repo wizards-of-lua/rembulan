@@ -59,6 +59,7 @@ import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.util.ByteIterator;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
@@ -164,7 +165,7 @@ public final class ModuleLib {
 	 *
 	 * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
 	 */
-	public static void installInto(StateContext context, Table env, RuntimeEnvironment runtimeEnvironment, ChunkLoader chunkLoader, ClassLoader classLoader) {
+	public static void installInto(StateContext context, Table env, @Nullable RuntimeEnvironment runtimeEnvironment, @Nullable ChunkLoader chunkLoader, @Nullable ClassLoader classLoader) {
 		Objects.requireNonNull(context);
 		Objects.requireNonNull(env);
 
@@ -273,7 +274,7 @@ public final class ModuleLib {
 		addToLoaded(env, modName, value);
 	}
 
-	static Table searchers(Table libTable) {
+	static @Nullable Table searchers(Table libTable) {
 		Object o = libTable.rawget("searchers");
 		return o instanceof Table ? (Table) o : null;
 	}
@@ -283,7 +284,7 @@ public final class ModuleLib {
 		return ByteString.of("/usr/local/share/lua/5.3/?.lua;/usr/local/share/lua/5.3/?/init.lua;/usr/local/lib/lua/5.3/?.lua;/usr/local/lib/lua/5.3/?/init.lua;./?.lua;./?/init.lua");
 	}
 
-	static ByteString getPath(String envPath, ByteString defaultPath) {
+	static ByteString getPath(@Nullable String envPath, ByteString defaultPath) {
 		if (envPath != null) {
 			return ByteString.of(envPath).replace(ByteString.of(";;"), defaultPath);
 		}
@@ -398,7 +399,7 @@ public final class ModuleLib {
 			load(context, modName, loader, origin);
 		}
 
-		private void load(ExecutionContext context, ByteString modName, LuaFunction loader, Object origin)
+		private void load(ExecutionContext context, ByteString modName, LuaFunction loader, @Nullable Object origin)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -411,7 +412,7 @@ public final class ModuleLib {
 			resumeLoad(context, modName);
 		}
 
-		private void resumeLoad(ExecutionContext context, ByteString modName) {
+		private void resumeLoad(ExecutionContext context, @Nullable ByteString modName) {
 			Object loadResult = context.getReturnBuffer().get0();
 			Object requireResult = loadResult != null ? loadResult : true;
 
@@ -420,7 +421,7 @@ public final class ModuleLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			if (suspendedState instanceof Require_SuspendedState) {
 				Require_SuspendedState ss = (Require_SuspendedState) suspendedState;
 				search(context, ss.state, ss.error, ss.modName, ss.searchers, ss.idx);
@@ -473,7 +474,7 @@ public final class ModuleLib {
 			this.fileSystem = Objects.requireNonNull(fileSystem);
 			this.libTable = Objects.requireNonNull(libTable);
 			this.loader = Objects.requireNonNull(loader);
-			this.env = env;
+			this.env = Objects.requireNonNull(env);
 		}
 
 		@Override
@@ -545,7 +546,7 @@ public final class ModuleLib {
 			return "(" + serviceClass.getName() + " ServiceLoader searcher)";
 		}
 
-		private LuaFunction findLoader(String modName) {
+		private @Nullable LuaFunction findLoader(String modName) {
 			try {
 				for (T service : serviceLoader) {
 					if (matches(modName, service)) {

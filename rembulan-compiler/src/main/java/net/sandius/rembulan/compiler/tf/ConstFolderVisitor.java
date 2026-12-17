@@ -27,6 +27,7 @@ import net.sandius.rembulan.compiler.ir.LoadConst;
 import net.sandius.rembulan.compiler.ir.ToNumber;
 import net.sandius.rembulan.compiler.ir.UnOp;
 import net.sandius.rembulan.compiler.ir.Val;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.ListIterator;
@@ -44,7 +45,7 @@ public class ConstFolderVisitor extends CodeTransformerVisitor {
 		this.replacements = new IdentityHashMap<>();
 	}
 
-	private static LoadConst objectToLoadConstNode(Val dest, Object o) {
+	private static @Nullable LoadConst objectToLoadConstNode(Val dest, Object o) {
 		Objects.requireNonNull(dest);
 
 		if (o instanceof Number) {

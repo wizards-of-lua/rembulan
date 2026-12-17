@@ -16,19 +16,21 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 class ResumeInfo {
 
 	public final Resumable resumable;
-	public final Object savedState;
+	public final @Nullable Object savedState;
 
-	public ResumeInfo(Resumable resumable, Object savedState) {
+	public ResumeInfo(Resumable resumable, @Nullable Object savedState) {
 		this.resumable = Objects.requireNonNull(resumable);
 		this.savedState = savedState;
 	}
 
-	public boolean resume(ExecutionContext context, Throwable error) throws ResolvedControlThrowable {
+	public boolean resume(ExecutionContext context, @Nullable Throwable error) throws ResolvedControlThrowable {
 		if (error == null) {
 			// no errors
 			resumable.resume(context, savedState);

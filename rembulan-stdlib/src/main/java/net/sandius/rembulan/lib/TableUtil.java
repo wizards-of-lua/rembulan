@@ -19,6 +19,7 @@ package net.sandius.rembulan.lib;
 import net.sandius.rembulan.Metatables;
 import net.sandius.rembulan.Ordering;
 import net.sandius.rembulan.Table;
+import org.jspecify.annotations.Nullable;
 
 final class TableUtil {
 
@@ -38,7 +39,7 @@ final class TableUtil {
 		return Metatables.getMetamethod(Metatables.MT_NEWINDEX, t) != null;
 	}
 
-	public static Ordering<Object> rawSequenceOrderingOf(Table t, long firstIdx, long lastIdx) {
+	public static @Nullable Ordering<Object> rawSequenceOrderingOf(Table t, long firstIdx, long lastIdx) {
 		long count = lastIdx - firstIdx + 1;
 
 		if (count < 2) {

@@ -20,6 +20,7 @@ import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.exec.CallInitialiser;
 import net.sandius.rembulan.exec.Continuation;
 import net.sandius.rembulan.impl.ReturnBuffers;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -70,7 +71,7 @@ public class RuntimeCallInitialiser implements CallInitialiser {
 	}
 
 	@Override
-	public Continuation newCall(Object fn, Object... args) {
+	public Continuation newCall(@Nullable Object fn, @Nullable Object... args) {
 		return Call.init(stateContext, returnBufferFactory, fn, args).getCurrentContinuation();
 	}
 

@@ -27,14 +27,15 @@ import net.sandius.rembulan.compiler.analysis.types.Type;
 import net.sandius.rembulan.compiler.ir.BinOp;
 import net.sandius.rembulan.compiler.ir.UnOp;
 import net.sandius.rembulan.runtime.Dispatch;
+import org.jspecify.annotations.Nullable;
 
 public class Typer {
 
-	private static Object literalValue(Type t) {
+	private static @Nullable Object literalValue(Type t) {
 		return t instanceof LiteralType ? ((LiteralType<?>) t).value() : null;
 	}
 
-	private static LiteralType<?> objectToLiteralType(Object o) {
+	private static @Nullable LiteralType<?> objectToLiteralType(Object o) {
 		if (o instanceof Number) {
 			Number n = (Number) o;
 			if (n instanceof Double || n instanceof Float) {
@@ -55,7 +56,7 @@ public class Typer {
 		}
 	}
 
-	private static Object tryEmulateArithmeticOperation(BinOp.Op op, Object l, Object r) {
+	private static @Nullable Object tryEmulateArithmeticOperation(BinOp.Op op, Object l, Object r) {
 		Number nl = Conversions.arithmeticValueOf(l);
 		Number nr = Conversions.arithmeticValueOf(r);
 
@@ -80,7 +81,7 @@ public class Typer {
 		}
 	}
 
-	private static Object tryEmulateBitwiseOperation(BinOp.Op op, Object l, Object r) {
+	private static @Nullable Object tryEmulateBitwiseOperation(BinOp.Op op, Object l, Object r) {
 		Long il = Conversions.integerValueOf(l);
 		Long ir = Conversions.integerValueOf(r);
 
@@ -98,7 +99,7 @@ public class Typer {
 		}
 	}
 
-	private static ByteString tryEmulateConcatOperation(Object l, Object r) {
+	private static @Nullable ByteString tryEmulateConcatOperation(Object l, Object r) {
 		ByteString sl = Conversions.stringValueOf(l);
 		ByteString sr = Conversions.stringValueOf(r);
 
@@ -109,7 +110,7 @@ public class Typer {
 		return sl.concat(sr);
 	}
 
-	private static Object tryEmulateComparisonOperation(BinOp.Op op, Object l, Object r) {
+	private static @Nullable Object tryEmulateComparisonOperation(BinOp.Op op, Object l, Object r) {
 		if (l == null || r == null) {
 			return null;
 		}
@@ -129,7 +130,7 @@ public class Typer {
 		}
 	}
 
-	private static Object tryEmulateOperation(BinOp.Op op, Object l, Object r) {
+	private static @Nullable Object tryEmulateOperation(BinOp.Op op, @Nullable Object l, @Nullable Object r) {
 		if (l == null || r == null) {
 			return null;
 		}
@@ -166,7 +167,7 @@ public class Typer {
 		}
 	}
 
-	private static Object tryEmulateOperation(UnOp.Op op, Object arg) {
+	private static @Nullable Object tryEmulateOperation(UnOp.Op op, @Nullable Object arg) {
 		if (arg == null) {
 			return null;
 		}
@@ -195,12 +196,12 @@ public class Typer {
 		}
 	}
 
-	static LiteralType<?> emulateOp(BinOp.Op op, Type l, Type r) {
+	static @Nullable LiteralType<?> emulateOp(BinOp.Op op, Type l, Type r) {
 		Object result = tryEmulateOperation(op, literalValue(l), literalValue(r));
 		return result != null ? objectToLiteralType(result) : null;
 	}
 
-	static LiteralType<?> emulateOp(UnOp.Op op, Type t) {
+	static @Nullable LiteralType<?> emulateOp(UnOp.Op op, Type t) {
 		Object result = tryEmulateOperation(op, literalValue(t));
 		return result != null ? objectToLiteralType(result) : null;
 	}

@@ -20,12 +20,14 @@ import net.sandius.rembulan.parser.ast.AssignStatement;
 import net.sandius.rembulan.parser.ast.Expr;
 import net.sandius.rembulan.parser.ast.LValueExpr;
 import net.sandius.rembulan.parser.ast.SourceInfo;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+@NullMarked
 class AssignRest {
 
 	public final SourceInfo src;

@@ -17,6 +17,7 @@
 package net.sandius.rembulan.lib.luajava;
 
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -48,11 +49,11 @@ class MappedMethod {
 		return Collections.unmodifiableList(Arrays.asList(parameterMappings));
 	}
 
-	public void invoke(ReturnBuffer buffer, Object instance, Object[] args)
+	public void invoke(ReturnBuffer buffer, @Nullable Object instance, @Nullable Object[] args)
 			throws InvocationTargetException, IllegalAccessException {
 
 		// convert the call arguments
-		Object[] actualArgs = ApplyMappingVisitor.applyAll(parameterMappings, args);
+		@Nullable Object[] actualArgs = ApplyMappingVisitor.applyAll(parameterMappings, args);
 
 		// invoke
 		Object result = method.invoke(instance, actualArgs);

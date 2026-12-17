@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public final class SourceInfo {
@@ -29,7 +31,7 @@ public final class SourceInfo {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		SourceInfo that = (SourceInfo) o;

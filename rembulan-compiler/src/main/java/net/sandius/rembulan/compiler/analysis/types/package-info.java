@@ -17,4 +17,7 @@
 /**
  * Classes representing Lua types, used in static analysis.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.analysis.types;
+
+import org.jspecify.annotations.NullMarked;

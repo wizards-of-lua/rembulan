@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Abstract function of five arguments.
  */
@@ -27,27 +29,27 @@ public abstract class AbstractFunction5 extends LuaFunction {
 	}
 
 	@Override
-	public void invoke(ExecutionContext context, Object arg1) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object arg1) throws ResolvedControlThrowable {
 		invoke(context, arg1, null, null, null, null);
 	}
 
 	@Override
-	public void invoke(ExecutionContext context, Object arg1, Object arg2) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2) throws ResolvedControlThrowable {
 		invoke(context, arg1, arg2, null, null, null);
 	}
 
 	@Override
-	public void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) throws ResolvedControlThrowable {
 		invoke(context, arg1, arg2, arg3, null, null);
 	}
 
 	@Override
-	public void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3, Object arg4) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4) throws ResolvedControlThrowable {
 		invoke(context, arg1, arg2, arg3, arg4, null);
 	}
 
 	@Override
-	public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 		Object a = null, b = null, c = null, d = null, e = null;
 		switch (args.length) {
 			default:

@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -63,7 +65,7 @@ public final class Attributes {
 		}
 	}
 
-	public <T> T get(Class<T> clazz) {
+	public <T> @Nullable T get(Class<T> clazz) {
 		Objects.requireNonNull(clazz);
 		Object result = attribs.get(clazz);
 

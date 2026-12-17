@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public abstract class SyntaxElement {
@@ -26,7 +28,7 @@ public abstract class SyntaxElement {
 		this.attr = Objects.requireNonNull(attr);
 	}
 
-	public SourceInfo sourceInfo() {
+	public @Nullable SourceInfo sourceInfo() {
 		return attr.get(SourceInfo.class);
 	}
 

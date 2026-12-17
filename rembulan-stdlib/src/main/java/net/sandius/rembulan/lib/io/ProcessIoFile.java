@@ -21,6 +21,7 @@ import net.sandius.rembulan.Table;
 import net.sandius.rembulan.lib.IoFile;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -42,23 +43,23 @@ public class ProcessIoFile extends IoFile {
 	private static final ByteString EXIT = ByteString.constOf("exit");
 
 	private final Process process;
-	private final InputStreamChannel channel;
-	private final ChannelReader reader;
-	private final OutputStream out;
+	private final @Nullable InputStreamChannel channel;
+	private final @Nullable ChannelReader reader;
+	private final @Nullable OutputStream out;
 	private boolean closed;
 	private int exitStatus;
 
 	/** A file that reads the standard output of {@code process}. */
-	public static ProcessIoFile reading(Process process, Table metatable, Object userValue) {
+	public static ProcessIoFile reading(Process process, Table metatable, @Nullable Object userValue) {
 		return new ProcessIoFile(process, false, metatable, userValue);
 	}
 
 	/** A file that writes the standard input of {@code process}. */
-	public static ProcessIoFile writing(Process process, Table metatable, Object userValue) {
+	public static ProcessIoFile writing(Process process, Table metatable, @Nullable Object userValue) {
 		return new ProcessIoFile(process, true, metatable, userValue);
 	}
 
-	private ProcessIoFile(Process process, boolean write, Table metatable, Object userValue) {
+	private ProcessIoFile(Process process, boolean write, Table metatable, @Nullable Object userValue) {
 		super(metatable, userValue);
 		this.process = Objects.requireNonNull(process);
 		if (write) {
@@ -178,31 +179,31 @@ public class ProcessIoFile extends IoFile {
 	}
 
 	@Override
-	public ByteString readLine(boolean returnEol) throws IOException {
+	public @Nullable ByteString readLine(boolean returnEol) throws IOException {
 		checkReadable();
 		return reader.readLine(returnEol);
 	}
 
 	@Override
-	public Number readNumber() throws IOException {
+	public @Nullable Number readNumber() throws IOException {
 		checkReadable();
 		return reader.readNumber();
 	}
 
 	@Override
-	public ByteString readRestOfFile() throws IOException {
+	public @Nullable ByteString readRestOfFile() throws IOException {
 		checkReadable();
 		return reader.readRestOfFile();
 	}
 
 	@Override
-	public ByteString readChunk(long len) throws IOException {
+	public @Nullable ByteString readChunk(long len) throws IOException {
 		checkReadable();
 		return reader.readChunk(len);
 	}
 
 	@Override
-	protected void setReadMeter(WorkMeter meter) {
+	protected void setReadMeter(@Nullable WorkMeter meter) {
 		if (reader != null) {
 			reader.setMeter(meter);
 		}

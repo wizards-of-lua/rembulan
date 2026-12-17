@@ -18,6 +18,7 @@ package net.sandius.rembulan.lib.io;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteBuffer;
 
@@ -38,7 +39,7 @@ public class NumberTokenizer extends AbstractTokenizer<Number> {
 		EXPONENT
 	}
 
-	private State state;
+	private @Nullable State state;
 	private boolean hex;
 	private int digits;
 	private boolean tooLong;
@@ -158,7 +159,7 @@ public class NumberTokenizer extends AbstractTokenizer<Number> {
 	}
 
 	@Override
-	protected Number toResult() {
+	protected @Nullable Number toResult() {
 		return tooLong ? null : Conversions.numericalValueOf(ByteString.of(output));
 	}
 

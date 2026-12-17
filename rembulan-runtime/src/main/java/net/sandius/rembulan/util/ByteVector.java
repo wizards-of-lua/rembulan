@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.util;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -66,7 +68,7 @@ public final class ByteVector {
 	 *          to this byte vector
 	 */
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 

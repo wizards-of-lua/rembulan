@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.impl.DefaultSavedState;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -128,7 +129,7 @@ public final class SuspendedCallers extends Throwable {
 		callers.added.add(elementOf(caller));
 	}
 
-	private static SuspendedCallers in(Throwable t) {
+	private static @Nullable SuspendedCallers in(Throwable t) {
 		for (Throwable s : t.getSuppressed()) {
 			if (s instanceof SuspendedCallers) {
 				return (SuspendedCallers) s;
@@ -159,7 +160,7 @@ public final class SuspendedCallers extends Throwable {
 		final String chunkName;
 		final Map<Integer, Integer> byState = new TreeMap<>();
 
-		Lines(String chunkName, String encoded) {
+		Lines(String chunkName, @Nullable String encoded) {
 			this.chunkName = chunkName;
 			if (encoded == null || encoded.isEmpty()) {
 				return;
@@ -175,7 +176,7 @@ public final class SuspendedCallers extends Throwable {
 	/** The lines of a compiled function, or {@code null} for a class that is none. */
 	private static final ClassValue<Lines> LINES = new ClassValue<Lines>() {
 		@Override
-		protected Lines computeValue(Class<?> type) {
+		protected @Nullable Lines computeValue(Class<?> type) {
 			String chunkName;
 			try {
 				Field chunk = type.getField(DebugFrame.CHUNK_FIELD_NAME);

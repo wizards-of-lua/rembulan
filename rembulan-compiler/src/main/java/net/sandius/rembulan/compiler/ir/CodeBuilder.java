@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.parser.util.Util;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,11 +39,11 @@ public class CodeBuilder {
 
 	private int labelIdx;
 
-	private Block currentBlock;
+	private @Nullable Block currentBlock;
 	private int currentLine;
 
 	/** The local variables in scope, for the lines of code compiled with debug hooks; or null. */
-	private Supplier<List<Var>> scope;
+	private @Nullable Supplier<List<Var>> scope;
 
 	public CodeBuilder() {
 		this.uses = new HashMap<>();
@@ -123,7 +124,7 @@ public class CodeBuilder {
 	 */
 	public void addLoopHead(Label label, int column, String anchor) {
 		pendingColumn = column;
-		pendingAnchor = anchor;
+		pendingAnchor = Objects.requireNonNull(anchor);
 		try {
 			add(label, true);
 		}
@@ -134,10 +135,10 @@ public class CodeBuilder {
 	}
 
 	private int pendingColumn;
-	private String pendingAnchor;
+	private @Nullable String pendingAnchor;
 
 	/** Code compiled with debug hooks: the statement whose blocks start now, or null. */
-	private String blockAnchor;
+	private @Nullable String blockAnchor;
 	/** How many blocks each statement has started. */
 	private final Map<String, Integer> blockCounts = new HashMap<>();
 
@@ -148,7 +149,7 @@ public class CodeBuilder {
 	 *
 	 * @param statement  {@code W<line>.<column>#<shape>} of the statement, or {@code null}
 	 */
-	public void setBlockAnchor(String statement) {
+	public void setBlockAnchor(@Nullable String statement) {
 		this.blockAnchor = statement;
 	}
 
@@ -157,7 +158,7 @@ public class CodeBuilder {
 	 *
 	 * @return  the statement, or {@code null}
 	 */
-	public String blockAnchor() {
+	public @Nullable String blockAnchor() {
 		return blockAnchor;
 	}
 

@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A representation of one of the two arithmetic modes (integer or float).
  *
@@ -267,7 +269,7 @@ public abstract class Arithmetic {
 	 *          {@link #FLOAT} if {@code a} or {@code b} is a Lua float;
 	 *          {@link #INTEGER} if {@code a} and {@code b} are Lua integers
 	 */
-	public static Arithmetic of(Number a, Number b) {
+	public static @Nullable Arithmetic of(@Nullable Number a, @Nullable Number b) {
 		if (a == null || b == null) {
 			return null;
 		}
@@ -292,7 +294,7 @@ public abstract class Arithmetic {
 	 *          {@link #FLOAT} if {@code n} is a Lua float;
 	 *          {@link #INTEGER} if {@code n} is a Lua integer
 	 */
-	public static Arithmetic of(Number n) {
+	public static @Nullable Arithmetic of(@Nullable Number n) {
 		if (n == null) {
 			return null;
 		}

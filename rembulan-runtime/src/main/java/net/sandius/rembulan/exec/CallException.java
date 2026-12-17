@@ -18,6 +18,7 @@ package net.sandius.rembulan.exec;
 
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.load.ChunkClassLoader;
+import org.jspecify.annotations.Nullable;
 
 import java.io.PrintStream;
 import java.util.Objects;
@@ -63,7 +64,7 @@ public class CallException extends Exception {
 	public void printLuaFormatStackTraceback(
 			PrintStream stream,
 			ChunkClassLoader chunkClassLoader,
-			String[] suppress) {
+			String @Nullable [] suppress) {
 
 		Throwable cause = this.getCause();
 

@@ -20,6 +20,7 @@ import net.sandius.rembulan.MetatableAccessor;
 import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.TableFactory;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -60,82 +61,82 @@ public abstract class AbstractStateContext implements StateContext {
 	}
 
 	@Override
-	public Table getMetatable(Object instance) {
+	public @Nullable Table getMetatable(@Nullable Object instance) {
 		return metatableAccessor.getMetatable(instance);
 	}
 
 	@Override
-	public Table getNilMetatable() {
+	public @Nullable Table getNilMetatable() {
 		return metatableAccessor.getNilMetatable();
 	}
 
 	@Override
-	public Table getBooleanMetatable() {
+	public @Nullable Table getBooleanMetatable() {
 		return metatableAccessor.getBooleanMetatable();
 	}
 
 	@Override
-	public Table getNumberMetatable() {
+	public @Nullable Table getNumberMetatable() {
 		return metatableAccessor.getNumberMetatable();
 	}
 
 	@Override
-	public Table getStringMetatable() {
+	public @Nullable Table getStringMetatable() {
 		return metatableAccessor.getStringMetatable();
 	}
 
 	@Override
-	public Table getFunctionMetatable() {
+	public @Nullable Table getFunctionMetatable() {
 		return metatableAccessor.getFunctionMetatable();
 	}
 
 	@Override
-	public Table getThreadMetatable() {
+	public @Nullable Table getThreadMetatable() {
 		return metatableAccessor.getThreadMetatable();
 	}
 
 	@Override
-	public Table getLightUserdataMetatable() {
+	public @Nullable Table getLightUserdataMetatable() {
 		return metatableAccessor.getLightUserdataMetatable();
 	}
 
 	@Override
-	public Table setMetatable(Object instance, Table table) {
+	public @Nullable Table setMetatable(@Nullable Object instance, @Nullable Table table) {
 		return metatableAccessor.setMetatable(instance, table);
 	}
 
 	@Override
-	public Table setNilMetatable(Table table) {
+	public @Nullable Table setNilMetatable(@Nullable Table table) {
 		return metatableAccessor.setNilMetatable(table);
 	}
 
 	@Override
-	public Table setBooleanMetatable(Table table) {
+	public @Nullable Table setBooleanMetatable(@Nullable Table table) {
 		return metatableAccessor.setBooleanMetatable(table);
 	}
 
 	@Override
-	public Table setNumberMetatable(Table table) {
+	public @Nullable Table setNumberMetatable(@Nullable Table table) {
 		return metatableAccessor.setNumberMetatable(table);
 	}
 
 	@Override
-	public Table setStringMetatable(Table table) {
+	public @Nullable Table setStringMetatable(@Nullable Table table) {
 		return metatableAccessor.setStringMetatable(table);
 	}
 
 	@Override
-	public Table setFunctionMetatable(Table table) {
+	public @Nullable Table setFunctionMetatable(@Nullable Table table) {
 		return metatableAccessor.setFunctionMetatable(table);
 	}
 
 	@Override
-	public Table setThreadMetatable(Table table) {
+	public @Nullable Table setThreadMetatable(@Nullable Table table) {
 		return metatableAccessor.setThreadMetatable(table);
 	}
 
 	@Override
-	public Table setLightUserdataMetatable(Table table) {
+	public @Nullable Table setLightUserdataMetatable(@Nullable Table table) {
 		return metatableAccessor.setLightUserdataMetatable(table);
 	}
 

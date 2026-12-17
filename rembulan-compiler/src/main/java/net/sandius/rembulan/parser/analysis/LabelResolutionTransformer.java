@@ -17,6 +17,7 @@
 package net.sandius.rembulan.parser.analysis;
 
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -115,7 +116,7 @@ class LabelResolutionTransformer extends Transformer {
 		return e.update(e.params(), child.transformTopBlock(e.block()));
 	}
 
-	private static Statement lastNonVoidStatement(Block block) {
+	private static @Nullable Statement lastNonVoidStatement(Block block) {
 		Statement result = null;
 		for (BodyStatement bs : block.statements()) {
 			if (!isVoidStatement(bs)) {

@@ -25,6 +25,7 @@ import net.sandius.rembulan.ValueTypeNamer;
 import net.sandius.rembulan.runtime.Coroutine;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -59,17 +60,17 @@ public class ArgumentIterator implements Iterator<Object> {
 	private final ValueTypeNamer namer;
 
 	private final String name;
-	private final Object[] args;
+	private final @Nullable Object[] args;
 	private int index;
 
-	private ArgumentIterator(ValueTypeNamer namer, String name, Object[] args, int index) {
+	private ArgumentIterator(ValueTypeNamer namer, String name, @Nullable Object[] args, int index) {
 		this.namer = Objects.requireNonNull(namer);
 		this.name = Objects.requireNonNull(name);
 		this.args = Objects.requireNonNull(args);
 		this.index = Check.nonNegative(index);
 	}
 
-	ArgumentIterator(ValueTypeNamer namer, String name, Object[] args) {
+	ArgumentIterator(ValueTypeNamer namer, String name, @Nullable Object[] args) {
 		this(namer, name, args, 0);
 	}
 
@@ -89,7 +90,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @throws NullPointerException  if {@code metatableProvider}, {@code name} or {@code args}
 	 *                               is {@code null}
 	 */
-	public static ArgumentIterator of(MetatableProvider metatableProvider, String name, Object[] args) {
+	public static ArgumentIterator of(MetatableProvider metatableProvider, String name, @Nullable Object[] args) {
 		return new ArgumentIterator(
 				new NameMetamethodValueTypeNamer(metatableProvider),
 				name,
@@ -102,7 +103,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	}
 
 	@Override
-	public Object next() {
+	public @Nullable Object next() {
 		Object o = peek();
 		skip();
 		return o;
@@ -192,7 +193,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 *
 	 * @return  an array containing all arguments
 	 */
-	public Object[] copyAll() {
+	public @Nullable Object[] copyAll() {
 		return Arrays.copyOf(args, args.length);
 	}
 
@@ -205,7 +206,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 *
 	 * @return  an array containing the remaining arguments
 	 */
-	public Object[] copyRemaining() {
+	public @Nullable Object[] copyRemaining() {
 		return index <= args.length
 				? Arrays.copyOfRange(args, index, args.length)
 				: new Object[0];
@@ -226,7 +227,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 *
 	 * @throws NoSuchElementException  if there is no argument at the current position
 	 */
-	public Object peek() {
+	public @Nullable Object peek() {
 		if (index < args.length) {
 			return args[index];
 		}
@@ -235,7 +236,7 @@ public class ArgumentIterator implements Iterator<Object> {
 		}
 	}
 
-	private Object peek(String expectedType) {
+	private @Nullable Object peek(String expectedType) {
 		try {
 			return peek();
 		}
@@ -268,7 +269,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 *
 	 * @throws BadArgumentException  if there is no argument at current position
 	 */
-	public Object nextAny() {
+	public @Nullable Object nextAny() {
 		final Object result;
 		try {
 			result = peek();
@@ -428,7 +429,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 *                               or the argument at current position has no integer value,
 	 *                               or the integer value is not within the specified range
 	 */
-	public int nextIntRange(int min, int max, String rangeName) {
+	public int nextIntRange(int min, int max, @Nullable String rangeName) {
 		final int result;
 		try {
 			long value = Conversions.toIntegerValue(peekNumber());
@@ -658,7 +659,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @return  the argument at the current position,
 	 *          or {@code defaultValue} if there is no argument at the current position
 	 */
-	public Object nextOptionalAny(Object defaultValue) {
+	public @Nullable Object nextOptionalAny(@Nullable Object defaultValue) {
 		return hasNext() ? nextAny() : defaultValue;
 	}
 
@@ -778,7 +779,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @throws BadArgumentException  if there is a non-{@code null} argument at the current
 	 *                               position and it has no string value
 	 */
-	public ByteString nextOptionalString(ByteString defaultValue) {
+	public @Nullable ByteString nextOptionalString(@Nullable ByteString defaultValue) {
 		if (hasNext() && peek() != null) {
 			return nextString();
 		}
@@ -801,7 +802,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @throws BadArgumentException  if there is a non-{@code null} argument at the current
 	 *                               position and it is not a function
 	 */
-	public LuaFunction nextOptionalFunction(LuaFunction defaultValue) {
+	public @Nullable LuaFunction nextOptionalFunction(@Nullable LuaFunction defaultValue) {
 		if (hasNext() && peek() != null) {
 			return nextFunction();
 		}
@@ -824,7 +825,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @throws BadArgumentException  if there is a non-{@code null} argument at the current
 	 *                               position and it is not a table
 	 */
-	public Table nextOptionalTable(Table defaultValue) {
+	public @Nullable Table nextOptionalTable(@Nullable Table defaultValue) {
 		if (hasNext() && peek() != null) {
 			return nextTable();
 		}
@@ -847,7 +848,7 @@ public class ArgumentIterator implements Iterator<Object> {
 	 * @throws BadArgumentException  if there is a non-{@code null} argument at the current
 	 *                               position and it is not a coroutine
 	 */
-	public Coroutine nextOptionalCoroutine(Coroutine defaultValue) {
+	public @Nullable Coroutine nextOptionalCoroutine(@Nullable Coroutine defaultValue) {
 		if (hasNext() && peek() != null) {
 			return nextCoroutine();
 		}

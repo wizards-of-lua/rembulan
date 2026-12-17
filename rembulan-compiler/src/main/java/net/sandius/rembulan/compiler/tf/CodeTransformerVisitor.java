@@ -23,6 +23,7 @@ import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.CodeVisitor;
 import net.sandius.rembulan.compiler.ir.IRVisitor;
 import net.sandius.rembulan.compiler.ir.Label;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,11 +34,11 @@ class CodeTransformerVisitor extends CodeVisitor {
 
 	private final List<BasicBlock> basicBlocks;
 
-	private Label label;
-	private List<BodyNode> body;
-	private BlockTermNode end;
+	private @Nullable Label label;
+	private @Nullable List<BodyNode> body;
+	private @Nullable BlockTermNode end;
 
-	public CodeTransformerVisitor(IRVisitor visitor) {
+	public CodeTransformerVisitor(@Nullable IRVisitor visitor) {
 		super(visitor);
 		this.basicBlocks = new ArrayList<>();
 	}
@@ -78,7 +79,7 @@ class CodeTransformerVisitor extends CodeVisitor {
 		basicBlocks.add(block.equals(bb) ? block : bb);
 	}
 
-	protected Label currentLabel() {
+	protected @Nullable Label currentLabel() {
 		return label;
 	}
 
@@ -87,11 +88,11 @@ class CodeTransformerVisitor extends CodeVisitor {
 		label = l;
 	}
 
-	protected List<BodyNode> currentBody() {
+	protected @Nullable List<BodyNode> currentBody() {
 		return body;
 	}
 
-	protected BlockTermNode currentEnd() {
+	protected @Nullable BlockTermNode currentEnd() {
 		return end;
 	}
 

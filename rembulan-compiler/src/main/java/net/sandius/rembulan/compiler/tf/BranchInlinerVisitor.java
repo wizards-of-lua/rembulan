@@ -22,13 +22,14 @@ import net.sandius.rembulan.compiler.analysis.types.Type;
 import net.sandius.rembulan.compiler.ir.Branch;
 import net.sandius.rembulan.compiler.ir.Jmp;
 import net.sandius.rembulan.compiler.ir.ToNext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
 class BranchInlinerVisitor extends CodeTransformerVisitor {
 
 	private final TypeInfo types;
-	private Boolean inline;
+	private @Nullable Boolean inline;
 
 	public BranchInlinerVisitor(TypeInfo types) {
 		this.types = Objects.requireNonNull(types);

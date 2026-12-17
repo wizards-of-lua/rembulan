@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.lib.luajava;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
@@ -46,10 +48,10 @@ class MappedConstructor<T> {
 		return Collections.unmodifiableList(Arrays.asList(parameterMappings));
 	}
 
-	public T newInstance(Object[] args)
+	public T newInstance(@Nullable Object[] args)
 			throws IllegalAccessException, InvocationTargetException, InstantiationException {
 
-		Object[] actualArgs = ApplyMappingVisitor.applyAll(parameterMappings, args);
+		@Nullable Object[] actualArgs = ApplyMappingVisitor.applyAll(parameterMappings, args);
 		return constructor.newInstance(actualArgs);
 	}
 

@@ -16,13 +16,15 @@
 
 package net.sandius.rembulan.load;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An exception thrown when loading Lua chunks to indicate that the input cannot be parsed,
  * compiled or loaded as a function.
  */
 public class LoaderException extends Exception {
 
-	private final String sourceFileName;
+	private final @Nullable String sourceFileName;
 	private final int sourceLine;
 	private final boolean partialInput;
 
@@ -42,7 +44,7 @@ public class LoaderException extends Exception {
 	 *
 	 * @throws NullPointerException  if {@code cause} is {@code null}
 	 */
-	public LoaderException(Throwable cause, String sourceFileName, int sourceLine, boolean partialInput) {
+	public LoaderException(Throwable cause, @Nullable String sourceFileName, int sourceLine, boolean partialInput) {
 		super(cause);
 		this.sourceFileName = sourceFileName;  // may be null
 		this.sourceLine = sourceLine;
@@ -59,7 +61,7 @@ public class LoaderException extends Exception {
 	 *
 	 * @throws NullPointerException  if {@code cause} is {@code null}
 	 */
-	public LoaderException(Throwable cause, String sourceFileName) {
+	public LoaderException(Throwable cause, @Nullable String sourceFileName) {
 		this(cause, sourceFileName, 0, false);
 	}
 
@@ -80,7 +82,7 @@ public class LoaderException extends Exception {
 	 * @return  file name of the program, or {@code null} when this information
 	 *          is not available
 	 */
-	public String getSourceFileName() {
+	public @Nullable String getSourceFileName() {
 		return sourceFileName;
 	}
 

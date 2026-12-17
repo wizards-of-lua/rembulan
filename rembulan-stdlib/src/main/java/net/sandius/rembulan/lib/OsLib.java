@@ -55,6 +55,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;
@@ -106,7 +107,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.clock">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.clock</code></a>
 	 */
-	public static LuaFunction clock(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction clock(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Clock(runtimeEnvironment);
 	}
 
@@ -155,7 +156,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.date">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.date</code></a>
 	 */
-	public static LuaFunction date(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction date(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Date(runtimeEnvironment);
 	}
 
@@ -215,7 +216,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.execute">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.execute</code></a>
 	 */
-	public static LuaFunction execute(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction execute(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Execute(runtimeEnvironment);
 	}
 
@@ -247,7 +248,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.exit">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.exit</code></a>
 	 */
-	public static LuaFunction exit(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction exit(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Exit(runtimeEnvironment);
 	}
 
@@ -273,7 +274,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.getenv">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.getenv</code></a>
 	 */
-	public static LuaFunction getenv(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction getenv(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new GetEnv(runtimeEnvironment);
 	}
 
@@ -301,7 +302,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.remove">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.remove</code></a>
 	 */
-	public static LuaFunction remove(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction remove(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Remove(runtimeEnvironment);
 	}
 
@@ -329,7 +330,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.rename">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.rename</code></a>
 	 */
-	public static LuaFunction rename(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction rename(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Rename(runtimeEnvironment);
 	}
 
@@ -409,7 +410,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.time">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.time</code></a>
 	 */
-	public static LuaFunction time(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction time(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new Time(runtimeEnvironment);
 	}
 
@@ -443,7 +444,7 @@ public final class OsLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-os.tmpname">
 	 *     the Lua 5.3 Reference Manual entry for <code>os.tmpname</code></a>
 	 */
-	public static LuaFunction tmpname(RuntimeEnvironment runtimeEnvironment) {
+	public static LuaFunction tmpname(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		return new TmpName(runtimeEnvironment);
 	}
 
@@ -466,7 +467,7 @@ public final class OsLib {
 	 * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
 	 */
 	public static void installInto(StateContext context, Table env,
-			RuntimeEnvironment runtimeEnvironment) {
+			@Nullable RuntimeEnvironment runtimeEnvironment) {
 		Objects.requireNonNull(context);
 		Objects.requireNonNull(env);
 
@@ -498,7 +499,7 @@ public final class OsLib {
 	}
 
 	/** Returns {@code runtimeEnvironment}; raises an error if it is {@code null}. */
-	private static RuntimeEnvironment checkEnvironment(RuntimeEnvironment runtimeEnvironment) {
+	private static RuntimeEnvironment checkEnvironment(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		if (runtimeEnvironment == null) {
 			throw new LuaRuntimeException("no runtime environment");
 		}
@@ -506,7 +507,7 @@ public final class OsLib {
 	}
 
 	/** The file system of {@code runtimeEnvironment}; raises an error if there is none. */
-	private static FileSystem fileSystem(RuntimeEnvironment runtimeEnvironment) {
+	private static FileSystem fileSystem(@Nullable RuntimeEnvironment runtimeEnvironment) {
 		FileSystem fileSystem = checkEnvironment(runtimeEnvironment).fileSystem();
 		if (fileSystem == null) {
 			throw new LuaRuntimeException("no filesystem");
@@ -516,9 +517,9 @@ public final class OsLib {
 
 	static class Clock extends AbstractFunction0 {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Clock(RuntimeEnvironment runtimeEnvironment) {
+		public Clock(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -528,7 +529,7 @@ public final class OsLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
+		public void resume(ExecutionContext context, @Nullable Object suspendedState)
 				throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
@@ -539,9 +540,9 @@ public final class OsLib {
 
 		private static final ByteString DEFAULT_FORMAT = ByteString.constOf("%c");
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Date(RuntimeEnvironment runtimeEnvironment) {
+		public Date(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -642,9 +643,9 @@ public final class OsLib {
 
 	static class Execute extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Execute(RuntimeEnvironment runtimeEnvironment) {
+		public Execute(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -677,9 +678,9 @@ public final class OsLib {
 
 	static class Exit extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Exit(RuntimeEnvironment runtimeEnvironment) {
+		public Exit(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -707,9 +708,9 @@ public final class OsLib {
 
 	static class GetEnv extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public GetEnv(RuntimeEnvironment runtimeEnvironment) {
+		public GetEnv(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -730,9 +731,9 @@ public final class OsLib {
 
 	static class Remove extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Remove(RuntimeEnvironment runtimeEnvironment) {
+		public Remove(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -760,9 +761,9 @@ public final class OsLib {
 
 	static class Rename extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Rename(RuntimeEnvironment runtimeEnvironment) {
+		public Rename(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -814,9 +815,9 @@ public final class OsLib {
 
 	static class Time extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public Time(RuntimeEnvironment runtimeEnvironment) {
+		public Time(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 
@@ -883,9 +884,9 @@ public final class OsLib {
 
 	static class TmpName extends AbstractLibFunction {
 
-		private final RuntimeEnvironment runtimeEnvironment;
+		private final @Nullable RuntimeEnvironment runtimeEnvironment;
 
-		public TmpName(RuntimeEnvironment runtimeEnvironment) {
+		public TmpName(@Nullable RuntimeEnvironment runtimeEnvironment) {
 			this.runtimeEnvironment = runtimeEnvironment;
 		}
 

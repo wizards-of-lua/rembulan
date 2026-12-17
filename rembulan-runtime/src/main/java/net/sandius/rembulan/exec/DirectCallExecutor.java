@@ -25,6 +25,7 @@ import net.sandius.rembulan.runtime.ReturnBufferFactory;
 import net.sandius.rembulan.runtime.RuntimeCallInitialiser;
 import net.sandius.rembulan.runtime.SchedulingContext;
 import net.sandius.rembulan.runtime.SchedulingContextFactory;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -96,12 +97,12 @@ public class DirectCallExecutor {
 		// if wasSet.get() == true, then at most one of the next three fields may be null;
 		// otherwise, all must be null.
 
-		private Continuation cont;
-		private Object[] values;
-		private Throwable error;
+		private @Nullable Continuation cont;
+		private @Nullable Object @Nullable [] values;
+		private @Nullable Throwable error;
 
 		// may only be non-null if wasSet.get() == true and cont != null
-		private AsyncTask task;
+		private @Nullable AsyncTask task;
 
 		Result() {
 			this.wasSet = new AtomicBoolean(false);
@@ -112,7 +113,7 @@ public class DirectCallExecutor {
 		}
 
 		@Override
-		public void returned(Object id, Object[] result) {
+		public void returned(Object id, @Nullable Object[] result) {
 			if (result != null) {
 				if (wasSet.compareAndSet(false, true)) {
 					this.values = result;
@@ -172,7 +173,7 @@ public class DirectCallExecutor {
 			}
 		}
 
-		public Object[] get()
+		public @Nullable Object[] get()
 				throws CallException, CallPausedException {
 
 			if (!wasSet.get()) {
@@ -218,7 +219,7 @@ public class DirectCallExecutor {
 	 *                               for an asynchronous operation to be completed
 	 * @throws NullPointerException  if {@code stateContext} or {@code args} is {@code null}
 	 */
-	public Object[] call(StateContext stateContext, Object fn, Object... args)
+	public @Nullable Object[] call(StateContext stateContext, @Nullable Object fn, @Nullable Object... args)
 			throws CallException, CallPausedException, InterruptedException {
 
 		CallInitialiser initialiser = RuntimeCallInitialiser.forState(
@@ -247,7 +248,7 @@ public class DirectCallExecutor {
 	 * @throws InvalidContinuationException  when {@code continuation} is invalid
 	 * @throws NullPointerException  if {@code continuation} is {@code null}
 	 */
-	public Object[] resume(Continuation continuation)
+	public @Nullable Object[] resume(Continuation continuation)
 			throws CallException, CallPausedException, InterruptedException {
 		return execute(continuation, schedulingContextFactory.newInstance(), performJavaConversions);
 	}
@@ -276,7 +277,7 @@ public class DirectCallExecutor {
 	 * @throws NullPointerException  if {@code continuation} or {@code schedulingContext}
 	 *                               is {@code null}
 	 */
-	public static Object[] execute(
+	public static @Nullable Object[] execute(
 			Continuation continuation,
 			SchedulingContext schedulingContext,
 			boolean convertResultsToJava)
@@ -307,7 +308,7 @@ public class DirectCallExecutor {
 				latch.await();
 			}
 			else {
-				Object[] values = result.get();
+				@Nullable Object[] values = result.get();
 				if (convertResultsToJava) {
 					Conversions.toJavaValues(values);
 				}
@@ -340,7 +341,7 @@ public class DirectCallExecutor {
 	 * @throws NullPointerException  if {@code continuation} or {@code schedulingContext}
 	 *                               is {@code null}
 	 */
-	public static Object[] execute(
+	public static @Nullable Object[] execute(
 			Continuation continuation,
 			SchedulingContext schedulingContext)
 			throws CallException, CallPausedException, InterruptedException {
@@ -370,7 +371,7 @@ public class DirectCallExecutor {
 	 * @throws NullPointerException  if {@code continuation} or {@code schedulingContext}
 	 *                               is {@code null}
 	 */
-	public static Object[] execute(Continuation continuation)
+	public static @Nullable Object[] execute(Continuation continuation)
 			throws CallException, CallPausedException, InterruptedException {
 		return execute(continuation, SchedulingContexts.neverPause());
 	}

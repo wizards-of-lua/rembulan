@@ -28,6 +28,7 @@ import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.Objects;
@@ -44,20 +45,20 @@ final class ObjectWrapper<T> extends JavaWrapper<T> {
 		return new ObjectWrapper<>(instance);
 	}
 
-	public static <T> ObjectWrapper<T> newInstance(Class<T> clazz, Object[] args)
+	public static <T> ObjectWrapper<T> newInstance(Class<T> clazz, @Nullable Object[] args)
 			throws MethodSelectionException, IllegalAccessException, InstantiationException, InvocationTargetException {
 		MappedConstructor<T> invoker = MethodSelector.selectConstructor(clazz, args);
 		T o = invoker.newInstance(args);
 		return new ObjectWrapper<>(o);
 	}
 
-	public static ObjectWrapper<?> newInstance(String className, Object[] args)
+	public static ObjectWrapper<?> newInstance(String className, @Nullable Object[] args)
 			throws MethodSelectionException, ClassNotFoundException, IllegalAccessException, InvocationTargetException, InstantiationException {
 		return newInstance(Class.forName(className), args);
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		ObjectWrapper<?> that = (ObjectWrapper<?>) o;
@@ -114,7 +115,7 @@ final class ObjectWrapper<T> extends JavaWrapper<T> {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			if (args.length < 1) {
 				throw new BadArgumentException(1, methodName, staticTypeName() + " expected, got no value");
 			}
@@ -150,7 +151,7 @@ final class ObjectWrapper<T> extends JavaWrapper<T> {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
 

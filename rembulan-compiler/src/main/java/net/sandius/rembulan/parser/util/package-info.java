@@ -17,4 +17,7 @@
 /**
  * Parsing and syntax utility classes.
  */
+@NullMarked
 package net.sandius.rembulan.parser.util;
+
+import org.jspecify.annotations.NullMarked;

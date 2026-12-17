@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An interface for resuming suspended Lua function calls.
  */
@@ -45,6 +47,6 @@ public interface Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the resumed call initiates a non-local control change
 	 */
-	void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable;
+	void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable;
 
 }

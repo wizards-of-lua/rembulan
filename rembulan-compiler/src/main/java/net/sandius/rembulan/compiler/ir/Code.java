@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.parser.util.Util;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -38,7 +39,7 @@ public class Code {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		Code that = (Code) o;

@@ -26,6 +26,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -55,7 +56,7 @@ public final class Auxiliary {
 	 * @return  a vararg function that calls the result of {@code x()} with the remaining
 	 *          arguments
 	 */
-	public static LuaFunction lift(Object x) {
+	public static LuaFunction lift(@Nullable Object x) {
 		return new Lift(x);
 	}
 
@@ -87,7 +88,7 @@ public final class Auxiliary {
 	 *
 	 * @throws NullPointerException  if {@code ys} is {@code null}
 	 */
-	public static LuaFunction bind(Object x, Object... ys) {
+	public static LuaFunction bind(@Nullable Object x, @Nullable Object... ys) {
 		return new Bind(x, Arrays.copyOf(ys, ys.length));
 	}
 
@@ -109,7 +110,7 @@ public final class Auxiliary {
 	 *
 	 * @throws NullPointerException  if {@code ys} is {@code null}
 	 */
-	public static LuaFunction call(Object x, Object... ys) {
+	public static LuaFunction call(@Nullable Object x, @Nullable Object... ys) {
 		return new Call(bind(x, ys));
 	}
 
@@ -146,7 +147,7 @@ public final class Auxiliary {
 	 * @param k  the key to look up in {@code t}, may be {@code null}
 	 * @return  a function that returns the result of {@code t[k]}
 	 */
-	public static LuaFunction index(Object t, Object k) {
+	public static LuaFunction index(@Nullable Object t, @Nullable Object k) {
 		return call(index(), t, k);
 	}
 
@@ -183,7 +184,7 @@ public final class Auxiliary {
 	 * @param v  the value to assign, may be {@code null}
 	 * @return  a 0-ary function that performs table assignment
 	 */
-	public static LuaFunction setIndex(Object t, Object k, Object v) {
+	public static LuaFunction setIndex(@Nullable Object t, @Nullable Object k, @Nullable Object v) {
 		return call(setIndex(), t, k, v);
 	}
 
@@ -205,21 +206,21 @@ public final class Auxiliary {
 	 * @return  a vararg function that looks up its first argument in {@code env} and calls it
 	 *          with the remaining arguments
 	 */
-	public static LuaFunction callGlobal(Object env, Object name) {
+	public static LuaFunction callGlobal(@Nullable Object env, @Nullable Object name) {
 		return lift(index(env, name));
 	}
 
 
 	static class Lift extends AbstractFunctionAnyArg {
 
-		private final Object x;
+		private final @Nullable Object x;
 
-		public Lift(Object x) {
+		public Lift(@Nullable Object x) {
 			this.x = x;
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 			Lift that = (Lift) o;
@@ -232,7 +233,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			try {
 				Dispatch.call(context, x);
 			}
@@ -244,7 +245,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			Object target = context.getReturnBuffer().get0();
 			context.getReturnBuffer().setToCallWithContentsOf(target, (Object[]) suspendedState);
 		}
@@ -253,16 +254,16 @@ public final class Auxiliary {
 
 	static class Bind extends AbstractFunctionAnyArg {
 
-		private final Object fn;
-		private final Object[] curriedArgs;
+		private final @Nullable Object fn;
+		private final @Nullable Object[] curriedArgs;
 
-		public Bind(Object fn, Object[] args) {
+		public Bind(@Nullable Object fn, @Nullable Object[] args) {
 			this.fn = fn;  // may be null
 			this.curriedArgs = Objects.requireNonNull(args);
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 			Bind that = (Bind) o;
@@ -278,7 +279,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			Object[] callArgs = new Object[curriedArgs.length + args.length];
 			System.arraycopy(curriedArgs, 0, callArgs, 0, curriedArgs.length);
 			System.arraycopy(args, 0, callArgs, curriedArgs.length, args.length);
@@ -286,7 +287,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(getClass());
 		}
 
@@ -294,14 +295,14 @@ public final class Auxiliary {
 
 	static class Call extends AbstractFunction0 {
 
-		private final Object x;
+		private final @Nullable Object x;
 
-		public Call(Object x) {
+		public Call(@Nullable Object x) {
 			this.x = x;
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 			Call that = (Call) o;
@@ -319,7 +320,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
 
@@ -330,7 +331,7 @@ public final class Auxiliary {
 		static final Index INSTANCE = new Index();
 
 		@Override
-		public void invoke(ExecutionContext context, Object t, Object k) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object t, @Nullable Object k) throws ResolvedControlThrowable {
 			try {
 				Dispatch.index(context, t, k);
 			}
@@ -342,7 +343,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			Object result = context.getReturnBuffer().get0();
 			context.getReturnBuffer().setTo(result);
 		}
@@ -354,7 +355,7 @@ public final class Auxiliary {
 		static final SetIndex INSTANCE = new SetIndex();
 
 		@Override
-		public void invoke(ExecutionContext context, Object t, Object k, Object v) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object t, @Nullable Object k, @Nullable Object v) throws ResolvedControlThrowable {
 			try {
 				Dispatch.setindex(context, t, k, v);
 			}
@@ -366,7 +367,7 @@ public final class Auxiliary {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			context.getReturnBuffer().setTo();
 		}
 

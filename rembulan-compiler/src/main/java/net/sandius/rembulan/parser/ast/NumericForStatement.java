@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public class NumericForStatement extends BodyStatement {
@@ -23,10 +25,10 @@ public class NumericForStatement extends BodyStatement {
 	private final Name name;
 	private final Expr init;
 	private final Expr limit;
-	private final Expr step;  // may be null
+	private final @Nullable Expr step;  // may be null
 	private final Block block;
 
-	public NumericForStatement(Attributes attr, Name name, Expr init, Expr limit, Expr step, Block block) {
+	public NumericForStatement(Attributes attr, Name name, Expr init, Expr limit, @Nullable Expr step, Block block) {
 		super(attr);
 		this.name = Objects.requireNonNull(name);
 		this.init = Objects.requireNonNull(init);
@@ -47,7 +49,7 @@ public class NumericForStatement extends BodyStatement {
 		return limit;
 	}
 
-	public Expr step() {
+	public @Nullable Expr step() {
 		return step;
 	}
 
@@ -55,7 +57,7 @@ public class NumericForStatement extends BodyStatement {
 		return block;
 	}
 
-	public NumericForStatement update(Name name, Expr init, Expr limit, Expr step, Block block) {
+	public NumericForStatement update(Name name, Expr init, Expr limit, @Nullable Expr step, Block block) {
 		if (this.name.equals(name) && this.init.equals(init) && this.limit.equals(limit)
 				&& Objects.equals(this.step, step) && this.block.equals(block)) {
 			return this;

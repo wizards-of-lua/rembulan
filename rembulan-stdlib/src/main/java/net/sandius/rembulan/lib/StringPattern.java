@@ -46,6 +46,7 @@ package net.sandius.rembulan.lib;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.WorkMeter;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -276,7 +277,7 @@ public class StringPattern {
 	}
 
 	// returns null to signal no-match
-	public Match match(String s, int fromIndex) {
+	public @Nullable Match match(String s, int fromIndex) {
 		return match(s, fromIndex, (ExecutionContext) null);
 	}
 
@@ -287,12 +288,12 @@ public class StringPattern {
 	 *
 	 * @param context  the context to charge, or {@code null} to charge nothing
 	 */
-	public Match match(String s, int fromIndex, ExecutionContext context) {
+	public @Nullable Match match(String s, int fromIndex, @Nullable ExecutionContext context) {
 		return match(s, fromIndex, WorkMeter.forPatternSteps(context));
 	}
 
 	// returns null to signal no-match
-	Match match(String s, int fromIndex, WorkMeter meter) {
+	@Nullable Match match(String s, int fromIndex, WorkMeter meter) {
 		// iterate one character beyond the last one: empty matches succeed at EOS
 		while (fromIndex >= 0 && fromIndex <= s.length()) {
 			meter.steps(WorkMeter.PATTERN_STEPS_PER_POSITION);
@@ -438,7 +439,7 @@ public class StringPattern {
 			private final String s;
 
 			ClassDesc(String s) {
-				this.s = s;
+				this.s = Objects.requireNonNull(s);
 			}
 
 			@Override
@@ -541,7 +542,7 @@ public class StringPattern {
 		private final String s;
 
 		Repeat(String s) {
-			this.s = s;
+			this.s = Objects.requireNonNull(s);
 		}
 
 		@Override
@@ -565,12 +566,12 @@ public class StringPattern {
 		MatchState(int piIdx, List<PI> pis, String str, int strIdx, int[] capBegin, Object[] cap,
 				WorkMeter meter, int depth) {
 			this.piIdx = piIdx;
-			this.pis = pis;
-			this.str = str;
+			this.pis = Objects.requireNonNull(pis);
+			this.str = Objects.requireNonNull(str);
 			this.strIdx = strIdx;
-			this.capBegin = capBegin;
-			this.cap = cap;
-			this.meter = meter;
+			this.capBegin = Objects.requireNonNull(capBegin);
+			this.cap = Objects.requireNonNull(cap);
+			this.meter = Objects.requireNonNull(meter);
 			this.depth = depth;
 		}
 
@@ -582,7 +583,7 @@ public class StringPattern {
 			return pis.get(piIdx);
 		}
 
-		private MatchState nextState(int strIdx, int depth) {
+		private @Nullable MatchState nextState(int strIdx, int depth) {
 			if (piIdx + 1 < pis.size()) {
 				return new MatchState(piIdx + 1, pis, str, strIdx, capBegin, cap, meter, depth);
 			}
@@ -1254,7 +1255,7 @@ public class StringPattern {
 			return new CC_lit(c);
 		}
 
-		private static CC_spec.ClassDesc maybeClassDesc(int c) {
+		private static CC_spec.@Nullable ClassDesc maybeClassDesc(int c) {
 			switch (c) {
 				case 'a':
 					return CC_spec.ClassDesc.LETTERS;
@@ -1283,7 +1284,7 @@ public class StringPattern {
 			}
 		}
 
-		private CC tryEscapedCC() {
+		private @Nullable CC tryEscapedCC() {
 			if (continuesWith("%")) {
 				int o = charAtOffset(1);
 				int lo = Character.toLowerCase(o);

@@ -16,19 +16,22 @@
 
 package net.sandius.rembulan.impl;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.AbstractCollection;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.Objects;
 
 abstract class AbstractMappedCollectionView<T> extends AbstractCollection<T> {
 
 	private final Collection<?> collection;
 
 	public AbstractMappedCollectionView(Collection<?> collection) {
-		this.collection = collection;
+		this.collection = Objects.requireNonNull(collection);
 	}
 
-	protected abstract T map(Object object);
+	protected abstract @Nullable T map(@Nullable Object object);
 
 	class MappingIterator implements Iterator<T> {
 
@@ -44,7 +47,7 @@ abstract class AbstractMappedCollectionView<T> extends AbstractCollection<T> {
 		}
 
 		@Override
-		public T next() {
+		public @Nullable T next() {
 			Object o = iterator.next();
 			return map(o);
 		}

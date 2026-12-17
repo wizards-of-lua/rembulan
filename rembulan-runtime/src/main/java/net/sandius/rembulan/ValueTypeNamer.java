@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A mapping from values to a string representation of their type.
  */
@@ -27,6 +29,6 @@ public interface ValueTypeNamer {
 	 * @param instance  the object in question, may be {@code null}
 	 * @return  the type name of {@code instance}
 	 */
-	ByteString typeNameOf(Object instance);
+	ByteString typeNameOf(@Nullable Object instance);
 
 }

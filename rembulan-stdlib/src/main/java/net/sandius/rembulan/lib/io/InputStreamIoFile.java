@@ -20,6 +20,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.lib.IoFile;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,7 +31,7 @@ public class InputStreamIoFile extends IoFile {
 	private final InputStreamChannel channel;
 	private final ChannelReader reader;
 
-	public InputStreamIoFile(InputStream in, Table metatable, Object userValue) {
+	public InputStreamIoFile(InputStream in, Table metatable, @Nullable Object userValue) {
 		super(metatable, userValue);
 		this.channel = new InputStreamChannel(Objects.requireNonNull(in));
 		this.reader = new ChannelReader(channel);
@@ -76,27 +77,27 @@ public class InputStreamIoFile extends IoFile {
 	}
 
 	@Override
-	public ByteString readLine(boolean returnEol) throws IOException {
+	public @Nullable ByteString readLine(boolean returnEol) throws IOException {
 		return reader.readLine(returnEol);
 	}
 
 	@Override
-	public Number readNumber() throws IOException {
+	public @Nullable Number readNumber() throws IOException {
 		return reader.readNumber();
 	}
 
 	@Override
-	public ByteString readRestOfFile() throws IOException {
+	public @Nullable ByteString readRestOfFile() throws IOException {
 		return reader.readRestOfFile();
 	}
 
 	@Override
-	protected void setReadMeter(WorkMeter meter) {
+	protected void setReadMeter(@Nullable WorkMeter meter) {
 		reader.setMeter(meter);
 	}
 
 	@Override
-	public ByteString readChunk(long len) throws IOException {
+	public @Nullable ByteString readChunk(long len) throws IOException {
 		return reader.readChunk(len);
 	}
 

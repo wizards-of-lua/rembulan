@@ -18,6 +18,7 @@ package net.sandius.rembulan.compiler.analysis;
 
 import net.sandius.rembulan.compiler.IRFunc;
 import net.sandius.rembulan.compiler.ir.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -28,7 +29,7 @@ public class SlotAllocator {
 	private final Map<AbstractVal, Integer> valSlots;
 	private final Map<Var, Integer> varSlots;
 
-	private IRNode currentNode;
+	private @Nullable IRNode currentNode;
 	/** The line of the code being allocated (0 while not known). */
 	private int currentLine;
 	/** For each slot, the lowest line where something is put into it (0: not known). */

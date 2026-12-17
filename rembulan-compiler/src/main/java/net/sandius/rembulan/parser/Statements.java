@@ -17,11 +17,14 @@
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+@NullMarked
 public abstract class Statements {
 
 	private Statements() {
@@ -64,7 +67,7 @@ public abstract class Statements {
 		return new CallStatement(attr(src), callExpr);
 	}
 
-	public static IfStatement ifStatement(SourceInfo src, ConditionalBlock main, List<ConditionalBlock> elifs, Block elseBlock) {
+	public static IfStatement ifStatement(SourceInfo src, ConditionalBlock main, List<ConditionalBlock> elifs, @Nullable Block elseBlock) {
 		return new IfStatement(attr(src), main, elifs, elseBlock);
 	}
 
@@ -72,7 +75,7 @@ public abstract class Statements {
 		return new GenericForStatement(attr(src), names, exprs, block);
 	}
 
-	public static NumericForStatement numericForStatement(SourceInfo src, Name name, Expr init, Expr limit, Expr step, Block block) {
+	public static NumericForStatement numericForStatement(SourceInfo src, Name name, Expr init, Expr limit, @Nullable Expr step, Block block) {
 		return new NumericForStatement(attr(src), name, init, limit, step, block);
 	}
 

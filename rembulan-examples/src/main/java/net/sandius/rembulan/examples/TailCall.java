@@ -30,6 +30,7 @@ import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 public class TailCall {
 
@@ -38,7 +39,7 @@ public class TailCall {
 	static class ExampleFunction extends AbstractFunction3 {
 
 		@Override
-		public void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) throws ResolvedControlThrowable {
 			try {
 				// b + c
 				Dispatch.add(context, arg2, arg3);
@@ -51,7 +52,7 @@ public class TailCall {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			Object additionResult = context.getReturnBuffer().get0();
 
 			// a(b + c)

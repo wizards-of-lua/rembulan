@@ -17,9 +17,12 @@
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
+@NullMarked
 public abstract class Exprs {
 
 	private Exprs() {
@@ -43,7 +46,7 @@ public abstract class Exprs {
 		return new TableConstructorExpr(attr(src), fields);
 	}
 
-	public static TableConstructorExpr.FieldInitialiser fieldInitialiser(Expr keyExpr, Expr valueExpr) {
+	public static TableConstructorExpr.FieldInitialiser fieldInitialiser(@Nullable Expr keyExpr, Expr valueExpr) {
 		return new TableConstructorExpr.FieldInitialiser(keyExpr, valueExpr);
 	}
 

@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -36,7 +37,7 @@ public class Line extends BodyNode {
 	private final List<Var> inScope;
 	private final boolean hook;
 	private final int column;
-	private final String anchor;
+	private final @Nullable String anchor;
 
 	/**
 	 * @param lineNumber  the line
@@ -48,7 +49,7 @@ public class Line extends BodyNode {
 	 *                is ({@code H<line>.<column>}), where the code can be resumed; or
 	 *                {@code null}
 	 */
-	public Line(int lineNumber, List<Var> inScope, boolean hook, int column, String anchor) {
+	public Line(int lineNumber, List<Var> inScope, boolean hook, int column, @Nullable String anchor) {
 		this.lineNumber = Check.positive(lineNumber);
 		this.inScope = Objects.requireNonNull(inScope);
 		this.hook = hook;
@@ -78,7 +79,7 @@ public class Line extends BodyNode {
 	 * @return  {@code S<line>.<column>} or {@code H<line>.<column>} of the statement's first
 	 *          token, or {@code null}
 	 */
-	public String anchor() {
+	public @Nullable String anchor() {
 		return anchor;
 	}
 

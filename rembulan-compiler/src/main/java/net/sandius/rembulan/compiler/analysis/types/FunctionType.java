@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public class FunctionType extends ConcreteType {
@@ -34,7 +36,7 @@ public class FunctionType extends ConcreteType {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 
@@ -87,7 +89,7 @@ public class FunctionType extends ConcreteType {
 	}
 
 	@Override
-	public Type join(Type that) {
+	public @Nullable Type join(Type that) {
 		Objects.requireNonNull(that);
 
 		if (this.isSubtypeOf(that)) {
@@ -107,7 +109,7 @@ public class FunctionType extends ConcreteType {
 	}
 
 	@Override
-	public Type meet(Type that) {
+	public @Nullable Type meet(Type that) {
 		Objects.requireNonNull(that);
 
 		if (this.isSubtypeOf(that)) {

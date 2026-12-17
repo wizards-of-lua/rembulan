@@ -20,81 +20,82 @@ import net.sandius.rembulan.LuaObject;
 import net.sandius.rembulan.LuaType;
 import net.sandius.rembulan.MetatableAccessor;
 import net.sandius.rembulan.Table;
+import org.jspecify.annotations.Nullable;
 
 class DefaultMetatableAccessor implements MetatableAccessor {
 
 	/**
 	 * The {@code nil} metatable.
 	 */
-	protected Table nilMetatable;
+	protected @Nullable Table nilMetatable;
 
 	/**
 	 * The {@code boolean} metatable.
 	 */
-	protected Table booleanMetatable;
+	protected @Nullable Table booleanMetatable;
 
 	/**
 	 * The {@code number} metatable.
 	 */
-	protected Table numberMetatable;
+	protected @Nullable Table numberMetatable;
 
 	/**
 	 * The {@code string} metatable.
 	 */
-	protected Table stringMetatable;
+	protected @Nullable Table stringMetatable;
 
 	/**
 	 * The {@code function} metatable.
 	 */
-	protected Table functionMetatable;
+	protected @Nullable Table functionMetatable;
 
 	/**
 	 * The {@code thread} metatable.
 	 */
-	protected Table threadMetatable;
+	protected @Nullable Table threadMetatable;
 
 	/**
 	 * The light userdata metatable.
 	 */
-	protected Table lightuserdataMetatable;
+	protected @Nullable Table lightuserdataMetatable;
 
 	@Override
-	public Table getNilMetatable() {
+	public @Nullable Table getNilMetatable() {
 		return nilMetatable;
 	}
 
 	@Override
-	public Table getBooleanMetatable() {
+	public @Nullable Table getBooleanMetatable() {
 		return booleanMetatable;
 	}
 
 	@Override
-	public Table getNumberMetatable() {
+	public @Nullable Table getNumberMetatable() {
 		return numberMetatable;
 	}
 
 	@Override
-	public Table getStringMetatable() {
+	public @Nullable Table getStringMetatable() {
 		return stringMetatable;
 	}
 
 	@Override
-	public Table getFunctionMetatable() {
+	public @Nullable Table getFunctionMetatable() {
 		return functionMetatable;
 	}
 
 	@Override
-	public Table getThreadMetatable() {
+	public @Nullable Table getThreadMetatable() {
 		return threadMetatable;
 	}
 
 	@Override
-	public Table getLightUserdataMetatable() {
+	public @Nullable Table getLightUserdataMetatable() {
 		return lightuserdataMetatable;
 	}
 
 	@Override
-	public Table getMetatable(Object o) {
+	public @Nullable Table getMetatable(@Nullable Object o) {
 		if (o instanceof LuaObject) {
 			return ((LuaObject) o).getMetatable();
 		}
@@ -114,56 +115,56 @@ class DefaultMetatableAccessor implements MetatableAccessor {
 	}
 
 	@Override
-	public Table setNilMetatable(Table table) {
+	public @Nullable Table setNilMetatable(@Nullable Table table) {
 		Table old = nilMetatable;
 		nilMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setBooleanMetatable(Table table) {
+	public @Nullable Table setBooleanMetatable(@Nullable Table table) {
 		Table old = booleanMetatable;
 		booleanMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setNumberMetatable(Table table) {
+	public @Nullable Table setNumberMetatable(@Nullable Table table) {
 		Table old = numberMetatable;
 		numberMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setStringMetatable(Table table) {
+	public @Nullable Table setStringMetatable(@Nullable Table table) {
 		Table old = stringMetatable;
 		stringMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setFunctionMetatable(Table table) {
+	public @Nullable Table setFunctionMetatable(@Nullable Table table) {
 		Table old = functionMetatable;
 		functionMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setThreadMetatable(Table table) {
+	public @Nullable Table setThreadMetatable(@Nullable Table table) {
 		Table old = threadMetatable;
 		threadMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setLightUserdataMetatable(Table table) {
+	public @Nullable Table setLightUserdataMetatable(@Nullable Table table) {
 		Table old = lightuserdataMetatable;
 		lightuserdataMetatable = table;
 		return old;
 	}
 
 	@Override
-	public Table setMetatable(Object o, Table table) {
+	public @Nullable Table setMetatable(@Nullable Object o, @Nullable Table table) {
 		if (o instanceof LuaObject) {
 			return ((LuaObject) o).setMetatable(table);
 		}

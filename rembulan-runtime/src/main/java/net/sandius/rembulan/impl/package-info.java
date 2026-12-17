@@ -17,4 +17,7 @@
 /**
  * Contains the default data structure implementations and support classes.
  */
+@NullMarked
 package net.sandius.rembulan.impl;
+
+import org.jspecify.annotations.NullMarked;

@@ -49,7 +49,7 @@ public class DeadCodePrunerVisitor extends CodeTransformerVisitor {
 	}
 
 	protected void skip(BodyNode node) {
-		skipped.add(node);
+		skipped.add(Objects.requireNonNull(node));
 	}
 
 	@Override

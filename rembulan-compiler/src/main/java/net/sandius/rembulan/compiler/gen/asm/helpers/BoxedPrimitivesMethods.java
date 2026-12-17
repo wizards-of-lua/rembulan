@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler.gen.asm.helpers;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -121,7 +122,7 @@ public class BoxedPrimitivesMethods {
 		}
 	}
 
-	public static InsnList loadBoxedConstant(Object k, Class<?> castTo) {
+	public static InsnList loadBoxedConstant(Object k, @Nullable Class<?> castTo) {
 		InsnList il = new InsnList();
 
 		if (k == null) {

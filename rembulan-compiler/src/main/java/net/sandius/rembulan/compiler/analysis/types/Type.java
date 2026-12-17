@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public abstract class Type implements GradualTypeLike<Type> {
@@ -46,15 +48,15 @@ public abstract class Type implements GradualTypeLike<Type> {
 	// return the most specific type that is more general than both this and that,
 	// or null if such type does not exist
 	@Deprecated
-	public abstract Type join(Type that);
+	public abstract @Nullable Type join(Type that);
 
 	// return the most general type that is more specific than both this and that,
 	// or null if such type does not exist
 	@Deprecated
-	public abstract Type meet(Type that);
+	public abstract @Nullable Type meet(Type that);
 
 	// return a type T such that this.isConsistentSubtypeOf(T) && that.isConsistentSubtypeOf(T)
-	public Type unionWith(Type that) {
+	public @Nullable Type unionWith(Type that) {
 		return this.restrict(that).join(that.restrict(this));
 	}
 

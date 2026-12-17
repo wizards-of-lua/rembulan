@@ -17,6 +17,7 @@
 package net.sandius.rembulan.impl;
 
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -30,7 +31,7 @@ class SimpleReturnBuffer implements ReturnBuffer {
 	private static final Object[] EMPTY_ARRAY = new Object[0];
 
 	private Object[] values;
-	private Object tailCallTarget;
+	private @Nullable Object tailCallTarget;
 	private boolean tailCall;
 
 	public SimpleReturnBuffer() {
@@ -50,7 +51,7 @@ class SimpleReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public Object getCallTarget() {
+	public @Nullable Object getCallTarget() {
 		if (!tailCall) {
 			throw new IllegalStateException("Not a tail call");
 		}
@@ -59,7 +60,7 @@ class SimpleReturnBuffer implements ReturnBuffer {
 		}
 	}
 
-	private void update(Object[] values, boolean tailCall, Object tailCallTarget) {
+	private void update(Object[] values, boolean tailCall, @Nullable Object tailCallTarget) {
 		this.values = values;
 		this.tailCall = tailCall;
 		this.tailCallTarget = tailCallTarget;
@@ -69,7 +70,7 @@ class SimpleReturnBuffer implements ReturnBuffer {
 		update(values, false, null);
 	}
 
-	private void setToTailCall(Object target, Object[] args) {
+	private void setToTailCall(@Nullable Object target, Object[] args) {
 		update(args, true, target);
 	}
 
@@ -79,32 +80,32 @@ class SimpleReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a) {
+	public void setTo(@Nullable Object a) {
 		setReturn(new Object[] {a});
 	}
 
 	@Override
-	public void setTo(Object a, Object b) {
+	public void setTo(@Nullable Object a, @Nullable Object b) {
 		setReturn(new Object[] {a, b});
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c) {
 		setReturn(new Object[] {a, b, c});
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d) {
 		setReturn(new Object[] {a, b, c, d});
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d, Object e) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d, @Nullable Object e) {
 		setReturn(new Object[] {a, b, c, d, e});
 	}
 
 	@Override
-	public void setToContentsOf(Object[] a) {
+	public void setToContentsOf(@Nullable Object[] a) {
 		setReturn(Arrays.copyOf(a, a.length));
 	}
 
@@ -114,77 +115,77 @@ class SimpleReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target) {
+	public void setToCall(@Nullable Object target) {
 		setToTailCall(target, EMPTY_ARRAY);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1) {
 		setToTailCall(target, new Object[] { arg1 });
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2) {
 		setToTailCall(target, new Object[] { arg1, arg2 });
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) {
 		setToTailCall(target, new Object[] { arg1, arg2, arg3 });
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4) {
 		setToTailCall(target, new Object[] { arg1, arg2, arg3, arg4 });
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5) {
 		setToTailCall(target, new Object[] { arg1, arg2, arg3, arg4, arg5 });
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Object[] args) {
+	public void setToCallWithContentsOf(@Nullable Object target, @Nullable Object[] args) {
 		setToTailCall(target, Arrays.copyOf(args, args.length));
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Collection<?> args) {
+	public void setToCallWithContentsOf(@Nullable Object target, Collection<?> args) {
 		setToTailCall(target, args.toArray());
 	}
 
 	@Override
-	public Object[] getAsArray() {
+	public @Nullable Object[] getAsArray() {
 		return Arrays.copyOf(values, values.length);
 	}
 
 	@Override
-	public Object get(int idx) {
+	public @Nullable Object get(int idx) {
 		return idx < values.length ? values[idx] : null;
 	}
 
 	@Override
-	public Object get0() {
+	public @Nullable Object get0() {
 		return get(0);
 	}
 
 	@Override
-	public Object get1() {
+	public @Nullable Object get1() {
 		return get(1);
 	}
 
 	@Override
-	public Object get2() {
+	public @Nullable Object get2() {
 		return get(2);
 	}
 
 	@Override
-	public Object get3() {
+	public @Nullable Object get3() {
 		return get(3);
 	}
 
 	@Override
-	public Object get4() {
+	public @Nullable Object get4() {
 		return get(4);
 	}
 

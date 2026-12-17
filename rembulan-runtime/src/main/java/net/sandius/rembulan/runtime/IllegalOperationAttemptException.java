@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An exception thrown by the runtime when an attempt to perform an illegal operation
@@ -39,7 +40,7 @@ public class IllegalOperationAttemptException extends LuaRuntimeException {
 	 *
 	 * @param cause  the cause of this exception, may be {@code null}
 	 */
-	public IllegalOperationAttemptException(Throwable cause) {
+	public IllegalOperationAttemptException(@Nullable Throwable cause) {
 		super(cause);
 	}
 

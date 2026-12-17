@@ -18,6 +18,7 @@ package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 public class AssertionFailedException extends LuaRuntimeException {
 
@@ -29,7 +30,7 @@ public class AssertionFailedException extends LuaRuntimeException {
 		super(ByteString.of(message));
 	}
 
-	public AssertionFailedException(Object errorObject) {
+	public AssertionFailedException(@Nullable Object errorObject) {
 		super(errorObject);
 	}
 

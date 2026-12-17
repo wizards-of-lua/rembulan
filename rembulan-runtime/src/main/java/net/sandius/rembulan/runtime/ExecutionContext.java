@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.StateContext;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An interface to the execution context of a Lua call.
@@ -116,7 +117,7 @@ public interface ExecutionContext extends StateContext {
 	 * @throws IllegalCoroutineStateException  when {@code coroutine} cannot be resumed
 	 */
 	@SuppressWarnings("unused")
-	void resume(Coroutine coroutine, Object[] args) throws UnresolvedControlThrowable;
+	void resume(Coroutine coroutine, @Nullable Object[] args) throws UnresolvedControlThrowable;
 
 	/**
 	 * Yields control to the coroutine resuming the current coroutine, passing the
@@ -134,7 +135,7 @@ public interface ExecutionContext extends StateContext {
 	 * @throws IllegalCoroutineStateException  when yielding from a non-yieldable coroutine
 	 */
 	@SuppressWarnings("unused")
-	void yield(Object[] args) throws UnresolvedControlThrowable;
+	void yield(@Nullable Object[] args) throws UnresolvedControlThrowable;
 
 	/**
 	 * Resumes the current call after the asynchronous task {@code task} has been completed.

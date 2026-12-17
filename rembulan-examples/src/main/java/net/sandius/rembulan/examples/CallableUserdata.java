@@ -36,6 +36,7 @@ import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -53,33 +54,33 @@ public class CallableUserdata {
 		}
 
 		@Override
-		public Table setMetatable(Table mt) {
+		public Table setMetatable(@Nullable Table mt) {
 			throw new UnsupportedOperationException();
 		}
 
 		@Override
-		public Object getUserValue() {
+		public @Nullable Object getUserValue() {
 			return null;
 		}
 
 		@Override
-		public Object setUserValue(Object value) {
+		public @Nullable Object setUserValue(@Nullable Object value) {
 			throw new UnsupportedOperationException();
 		}
 
-		protected abstract Object[] call(Object[] args);
+		protected abstract @Nullable Object[] call(@Nullable Object[] args);
 
 		private static class Call extends AbstractFunctionAnyArg {
 
 			@Override
-			public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+			public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 				AbstractCallableObject o = (AbstractCallableObject) args[0];
-				Object[] result = o.call(Arrays.copyOfRange(args, 1, args.length));
+				@Nullable Object[] result = o.call(Arrays.copyOfRange(args, 1, args.length));
 				context.getReturnBuffer().setToContentsOf(result);
 			}
 
 			@Override
-			public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+			public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 				throw new NonsuspendableFunctionException();
 			}
 
@@ -90,7 +91,7 @@ public class CallableUserdata {
 	static class ExampleCallableObject extends AbstractCallableObject {
 
 		@Override
-		protected Object[] call(Object[] args) {
+		protected @Nullable Object[] call(@Nullable Object[] args) {
 
 			// reverse args
 
@@ -128,7 +129,7 @@ public class CallableUserdata {
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "example", program);
 
 		// run the main function
-		Object[] result = DirectCallExecutor.newExecutor().call(state, main);
+		@Nullable Object[] result = DirectCallExecutor.newExecutor().call(state, main);
 
 		// prints [null, 2.0, 1, world, hello]
 		System.out.println("Result: " + Arrays.toString(result));

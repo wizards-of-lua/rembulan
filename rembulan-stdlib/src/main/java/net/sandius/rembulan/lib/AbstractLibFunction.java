@@ -20,6 +20,7 @@ import net.sandius.rembulan.impl.NonsuspendableFunctionException;
 import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An abstract function that takes an arbitrary number of arguments passed wrapped
@@ -35,7 +36,7 @@ public abstract class AbstractLibFunction extends AbstractFunctionAnyArg {
 	protected abstract String name();
 
 	@Override
-	public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+	public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 		invoke(context, ArgumentIterator.of(context, name(), args));
 	}
 
@@ -59,7 +60,7 @@ public abstract class AbstractLibFunction extends AbstractFunctionAnyArg {
 	protected abstract void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable;
 
 	@Override
-	public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+	public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 		throw new NonsuspendableFunctionException(this.getClass());
 	}
 

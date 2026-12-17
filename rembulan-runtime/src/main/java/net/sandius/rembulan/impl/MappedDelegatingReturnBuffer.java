@@ -17,25 +17,26 @@
 package net.sandius.rembulan.impl;
 
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 
 class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 
-	private final ReturnBuffers.ReadMapper readMapper;
-	private final ReturnBuffers.WriteMapper writeMapper;
+	private final ReturnBuffers.@Nullable ReadMapper readMapper;
+	private final ReturnBuffers.@Nullable WriteMapper writeMapper;
 
-	public MappedDelegatingReturnBuffer(ReturnBuffer buffer, ReturnBuffers.ReadMapper readMapper, ReturnBuffers.WriteMapper writeMapper) {
+	public MappedDelegatingReturnBuffer(ReturnBuffer buffer, ReturnBuffers.@Nullable ReadMapper readMapper, ReturnBuffers.@Nullable WriteMapper writeMapper) {
 		super(buffer);
 		this.readMapper = readMapper;
 		this.writeMapper = writeMapper;
 	}
 
-	private Object mapWrittenValue(Object object) {
+	private @Nullable Object mapWrittenValue(@Nullable Object object) {
 		return writeMapper != null ? writeMapper.mapWrittenValue(object) : object;
 	}
 
-	private Object[] mapWrittenArray(Object[] array) {
+	private @Nullable Object[] mapWrittenArray(@Nullable Object[] array) {
 		return writeMapper != null ? writeMapper.mapWrittenArray(array) : array;
 	}
 
@@ -43,23 +44,23 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 		return writeMapper != null ? writeMapper.mapWrittenCollection(collection) : collection;
 	}
 
-	private Object mapReadValue(Object object) {
+	private @Nullable Object mapReadValue(@Nullable Object object) {
 		return readMapper != null ? readMapper.mapReadValue(object) : object;
 	}
 
-	private Object[] mapReadArray(Object[] array) {
+	private @Nullable Object[] mapReadArray(@Nullable Object[] array) {
 		return readMapper != null ? readMapper.mapReadArray(array) : array;
 	}
 
 	@Override
-	public void setTo(Object a) {
+	public void setTo(@Nullable Object a) {
 		super.setTo(
 				mapWrittenValue(a)
 		);
 	}
 
 	@Override
-	public void setTo(Object a, Object b) {
+	public void setTo(@Nullable Object a, @Nullable Object b) {
 		super.setTo(
 				mapWrittenValue(a),
 				mapWrittenValue(b)
@@ -67,7 +68,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c) {
 		super.setTo(
 				mapWrittenValue(a),
 				mapWrittenValue(b),
@@ -76,7 +77,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d) {
 		super.setTo(
 				mapWrittenValue(a),
 				mapWrittenValue(b),
@@ -86,7 +87,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d, Object e) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d, @Nullable Object e) {
 		super.setTo(
 				mapWrittenValue(a),
 				mapWrittenValue(b),
@@ -97,7 +98,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToContentsOf(Object[] array) {
+	public void setToContentsOf(@Nullable Object[] array) {
 		super.setToContentsOf(
 				mapWrittenArray(array)
 		);
@@ -111,14 +112,14 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target) {
+	public void setToCall(@Nullable Object target) {
 		super.setToCall(
 				mapWrittenValue(target)
 		);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1) {
 		super.setToCall(
 				mapWrittenValue(target),
 				mapWrittenValue(arg1)
@@ -126,7 +127,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2) {
 		super.setToCall(
 				mapWrittenValue(target),
 				mapWrittenValue(arg1),
@@ -135,7 +136,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) {
 		super.setToCall(
 				mapWrittenValue(target),
 				mapWrittenValue(arg1),
@@ -145,7 +146,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4) {
 		super.setToCall(
 				mapWrittenValue(target),
 				mapWrittenValue(arg1),
@@ -156,7 +157,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5) {
 		super.setToCall(
 				mapWrittenValue(target),
 				mapWrittenValue(arg1),
@@ -168,7 +169,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Object[] args) {
+	public void setToCallWithContentsOf(@Nullable Object target, @Nullable Object[] args) {
 		super.setToCallWithContentsOf(
 				mapWrittenValue(target),
 				mapWrittenArray(args)
@@ -176,7 +177,7 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Collection<?> args) {
+	public void setToCallWithContentsOf(@Nullable Object target, Collection<?> args) {
 		super.setToCallWithContentsOf(
 				mapWrittenValue(target),
 				mapWrittenCollection(args)
@@ -184,42 +185,42 @@ class MappedDelegatingReturnBuffer extends DelegatingReturnBuffer {
 	}
 
 	@Override
-	public Object getCallTarget() {
+	public @Nullable Object getCallTarget() {
 		return mapReadValue(super.getCallTarget());
 	}
 
 	@Override
-	public Object[] getAsArray() {
+	public @Nullable Object[] getAsArray() {
 		return mapReadArray(super.getAsArray());
 	}
 
 	@Override
-	public Object get(int idx) {
+	public @Nullable Object get(int idx) {
 		return mapReadValue(super.get(idx));
 	}
 
 	@Override
-	public Object get0() {
+	public @Nullable Object get0() {
 		return mapReadValue(super.get0());
 	}
 
 	@Override
-	public Object get1() {
+	public @Nullable Object get1() {
 		return mapReadValue(super.get1());
 	}
 
 	@Override
-	public Object get2() {
+	public @Nullable Object get2() {
 		return mapReadValue(super.get2());
 	}
 
 	@Override
-	public Object get3() {
+	public @Nullable Object get3() {
 		return mapReadValue(super.get3());
 	}
 
 	@Override
-	public Object get4() {
+	public @Nullable Object get4() {
 		return mapReadValue(super.get4());
 	}
 

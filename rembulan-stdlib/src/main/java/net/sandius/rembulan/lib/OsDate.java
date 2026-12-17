@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.lib;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -28,6 +30,7 @@ import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneRules;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.TimeZone;
 
 /**
@@ -65,7 +68,7 @@ final class OsDate {
 		final boolean utc;
 
 		Tm(ZonedDateTime dateTime, boolean utc) {
-			this.dateTime = dateTime;
+			this.dateTime = Objects.requireNonNull(dateTime);
 			this.utc = utc;
 		}
 
@@ -360,7 +363,7 @@ final class OsDate {
 	 *                                   message is Lua's)
 	 */
 	static ZonedDateTime mktime(long year, long month, long day, long hour, long min, long sec,
-			Boolean isDst, ZoneId zone) {
+			@Nullable Boolean isDst, ZoneId zone) {
 		try {
 			LocalDateTime local = LocalDate.of(Math.toIntExact(year), 1, 1)
 					.plusMonths(month - 1)

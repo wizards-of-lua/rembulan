@@ -60,6 +60,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -367,23 +368,23 @@ public final class IoLib {
 
 	private final Table fileMetatable;
 
-	private final RuntimeEnvironment runtimeEnvironment;
-	private final FileSystem fileSystem;
-	private final TempFileFactory tempFileFactory;
+	private final @Nullable RuntimeEnvironment runtimeEnvironment;
+	private final @Nullable FileSystem fileSystem;
+	private final @Nullable TempFileFactory tempFileFactory;
 
-	private final IoFile stdIn;
-	private final IoFile stdOut;
-	private final IoFile stdErr;
+	private final @Nullable IoFile stdIn;
+	private final @Nullable IoFile stdOut;
+	private final @Nullable IoFile stdErr;
 
-	private IoFile defaultInput;
-	private IoFile defaultOutput;
+	private @Nullable IoFile defaultInput;
+	private @Nullable IoFile defaultOutput;
 
 	/** The files opened by name or as temporary files, weakly, so that forgotten ones can be GCed. */
 	private final Set<IoFile> openedFiles = Collections.newSetFromMap(new WeakHashMap<>());
 
-	private IoLib(TableFactory tableFactory, RuntimeEnvironment runtimeEnvironment,
-			FileSystem fileSystem, TempFileFactory tempFileFactory, InputStream in, OutputStream out,
-			OutputStream err) {
+	private IoLib(TableFactory tableFactory, @Nullable RuntimeEnvironment runtimeEnvironment,
+			@Nullable FileSystem fileSystem, @Nullable TempFileFactory tempFileFactory, @Nullable InputStream in, @Nullable OutputStream out,
+			@Nullable OutputStream err) {
 
 		Objects.requireNonNull(tableFactory);
 
@@ -447,7 +448,7 @@ public final class IoLib {
 	 * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
 	 */
 	public static IoLib installInto(StateContext context, Table env,
-			RuntimeEnvironment runtimeEnvironment) {
+			@Nullable RuntimeEnvironment runtimeEnvironment) {
 		Objects.requireNonNull(context);
 		Objects.requireNonNull(env);
 
@@ -614,7 +615,7 @@ public final class IoLib {
 		return f;
 	}
 
-	private IoFile getDefaultInputFile() {
+	private @Nullable IoFile getDefaultInputFile() {
 		return defaultInput;
 	}
 
@@ -623,7 +624,7 @@ public final class IoLib {
 		return f;
 	}
 
-	private IoFile getDefaultOutputFile() {
+	private @Nullable IoFile getDefaultOutputFile() {
 		return defaultOutput;
 	}
 
@@ -678,7 +679,7 @@ public final class IoLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
+		public void resume(ExecutionContext context, @Nullable Object suspendedState)
 				throws ResolvedControlThrowable {
 			// results already on stack, this is a no-op
 		}
@@ -911,7 +912,7 @@ public final class IoLib {
 
 		private static final Mode DEFAULT_MODE = Mode.READ;
 
-		private static Mode mode(String modeString) {
+		private static @Nullable Mode mode(String modeString) {
 			switch (modeString) {
 				case "r":
 					return Mode.READ;

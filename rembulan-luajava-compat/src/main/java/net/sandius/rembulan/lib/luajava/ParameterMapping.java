@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.lib.luajava;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 abstract class ParameterMapping {
@@ -31,7 +33,7 @@ abstract class ParameterMapping {
 
 	static final ToBoolean TO_BOOLEAN = new ToBoolean();
 
-	public abstract <T> T accept(ParameterMappingVisitor<T> visitor, Object arg);
+	public abstract <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg);
 
 	static ParameterMapping forClass(Class<?> paramClazz) {
 		// primitive types
@@ -65,7 +67,7 @@ abstract class ParameterMapping {
 		}
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitReferenceParameter(clazz, arg);
 		}
 
@@ -74,7 +76,7 @@ abstract class ParameterMapping {
 	static final class ToLong extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitLongParameter(arg);
 		}
 
@@ -83,7 +85,7 @@ abstract class ParameterMapping {
 	static final class ToInt extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitIntParameter(arg);
 		}
 
@@ -92,7 +94,7 @@ abstract class ParameterMapping {
 	static final class ToShort extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitShortParameter(arg);
 		}
 
@@ -101,7 +103,7 @@ abstract class ParameterMapping {
 	static final class ToByte extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitByteParameter(arg);
 		}
 
@@ -110,7 +112,7 @@ abstract class ParameterMapping {
 	static final class ToChar extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitCharParameter(arg);
 		}
 
@@ -119,7 +121,7 @@ abstract class ParameterMapping {
 	static final class ToDouble extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitDoubleParameter(arg);
 		}
 
@@ -128,7 +130,7 @@ abstract class ParameterMapping {
 	static final class ToFloat extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitFloatParameter(arg);
 		}
 
@@ -137,7 +139,7 @@ abstract class ParameterMapping {
 	static final class ToBoolean extends ParameterMapping {
 
 		@Override
-		public <T> T accept(ParameterMappingVisitor<T> visitor, Object arg) {
+		public <T> @Nullable T accept(ParameterMappingVisitor<T> visitor, @Nullable Object arg) {
 			return visitor.visitBooleanParameter(arg);
 		}
 

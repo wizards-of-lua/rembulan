@@ -17,11 +17,14 @@
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.ByteString;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A lexical error with the message of PUC-Lua's lexer, {@code message near 'text'} or
  * {@code message near <eof>}, and the line where it is.
  */
+@NullMarked
 public class LexicalError extends TokenMgrError {
 
 	private final int line;
@@ -34,7 +37,7 @@ public class LexicalError extends TokenMgrError {
 	 * @param near  the text read, or {@code null} for an error at the end of the input
 	 * @param line  the line of the error
 	 */
-	public LexicalError(String message, ByteString near, int line) {
+	public LexicalError(String message, @Nullable ByteString near, int line) {
 		super(message + " near " + (near != null ? "'" + text(near) + "'" : "<eof>"), LEXICAL_ERROR);
 		this.line = line;
 		this.atEndOfInput = near == null;

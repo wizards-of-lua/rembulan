@@ -17,4 +17,7 @@
 /**
  * Utility classes for building and querying the AST.
  */
+@NullMarked
 package net.sandius.rembulan.parser.ast.util;
+
+import org.jspecify.annotations.NullMarked;

@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.AbstractSet;
 import java.util.Collections;
 import java.util.HashSet;
@@ -85,7 +87,7 @@ final class CompactSets {
 		}
 
 		@Override
-		public boolean contains(Object o) {
+		public boolean contains(@Nullable Object o) {
 			for (Object e : elements) {
 				if (e.equals(o)) {
 					return true;

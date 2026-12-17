@@ -16,15 +16,17 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
 public class VList {
 
 	private final List<Val> addrs;
-	private final MultiVal suffix;  // may be null
+	private final @Nullable MultiVal suffix;  // may be null
 
-	public VList(List<Val> addrs, MultiVal suffix) {
+	public VList(List<Val> addrs, @Nullable MultiVal suffix) {
 		this.addrs = Objects.requireNonNull(addrs);
 		this.suffix = suffix;
 	}
@@ -37,7 +39,7 @@ public class VList {
 		return suffix != null;
 	}
 
-	public MultiVal suffix() {
+	public @Nullable MultiVal suffix() {
 		return suffix;
 	}
 

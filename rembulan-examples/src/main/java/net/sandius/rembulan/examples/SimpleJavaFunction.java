@@ -26,6 +26,7 @@ import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -39,7 +40,7 @@ public class SimpleJavaFunction {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException();
 		}
 
@@ -49,7 +50,7 @@ public class SimpleJavaFunction {
 			throws InterruptedException, CallPausedException, CallException, LoaderException {
 
 		StateContext state = StateContexts.newDefaultInstance();
-		Object[] result = DirectCallExecutor.newExecutor().call(state, new ExampleFunction());
+		@Nullable Object[] result = DirectCallExecutor.newExecutor().call(state, new ExampleFunction());
 
 		System.out.println("Result: " + Arrays.toString(result));
 

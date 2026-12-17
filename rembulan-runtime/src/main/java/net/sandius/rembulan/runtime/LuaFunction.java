@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An abstract function object.
  */
@@ -64,7 +66,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object arg1)
+	public abstract void invoke(ExecutionContext context, @Nullable Object arg1)
 			throws ResolvedControlThrowable;
 
 	/**
@@ -89,7 +91,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object arg1, Object arg2)
+	public abstract void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2)
 			throws ResolvedControlThrowable;
 
 	/**
@@ -116,7 +118,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3)
+	public abstract void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3)
 			throws ResolvedControlThrowable;
 
 	/**
@@ -144,7 +146,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3, Object arg4)
+	public abstract void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4)
 			throws ResolvedControlThrowable;
 
 	/**
@@ -173,7 +175,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5)
+	public abstract void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5)
 			throws ResolvedControlThrowable;
 
 	/**
@@ -204,7 +206,7 @@ public abstract class LuaFunction implements Resumable {
 	 *
 	 * @throws ResolvedControlThrowable  if the call initiates a non-local control change
 	 */
-	public abstract void invoke(ExecutionContext context, Object[] args)
+	public abstract void invoke(ExecutionContext context, @Nullable Object[] args)
 			throws ResolvedControlThrowable;
 
 }

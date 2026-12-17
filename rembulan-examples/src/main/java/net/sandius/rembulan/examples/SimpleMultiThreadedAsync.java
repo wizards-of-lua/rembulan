@@ -30,6 +30,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.RuntimeCallInitialiser;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
@@ -49,14 +50,14 @@ public class SimpleMultiThreadedAsync {
 
 	static class SleepAndSpawn implements AsyncTask {
 
-		private final Object id;
+		private final @Nullable Object id;
 		private final AtomicInteger var;
 		private final StateContext context;
 		private final BlockingQueue<Continuation> workQueue;
 
-		SleepAndSpawn(Object id, AtomicInteger var, StateContext context, BlockingQueue<Continuation> workQueue) {
+		SleepAndSpawn(@Nullable Object id, AtomicInteger var, StateContext context, BlockingQueue<Continuation> workQueue) {
 			this.id = id;
-			this.var = var;
+			this.var = Objects.requireNonNull(var);
 			this.context = Objects.requireNonNull(context);
 			this.workQueue = Objects.requireNonNull(workQueue);
 		}
@@ -88,7 +89,7 @@ public class SimpleMultiThreadedAsync {
 	static class AsyncFunction extends AbstractFunction2 {
 
 		@Override
-		public void invoke(ExecutionContext context, Object id, Object arg2) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object id, @Nullable Object arg2) throws ResolvedControlThrowable {
 
 			@SuppressWarnings("unchecked")
 			final BlockingQueue<Continuation> workQueue = (BlockingQueue<Continuation>) arg2;
@@ -108,7 +109,7 @@ public class SimpleMultiThreadedAsync {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			Object[] a = (Object[]) suspendedState;
 			Object id = a[0];
 			AtomicInteger var = (AtomicInteger) a[1];
@@ -145,7 +146,7 @@ public class SimpleMultiThreadedAsync {
 
 		CallEventHandler handler = new CallEventHandler() {
 			@Override
-			public void returned(Object id, Object[] result) {
+			public void returned(Object id, @Nullable Object[] result) {
 				sum.getAndAdd((Integer) result[0]);
 				numLive.decrementAndGet();
 			}

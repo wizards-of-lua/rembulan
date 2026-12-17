@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public class LiteralType<T> extends Type {
@@ -29,7 +31,7 @@ public class LiteralType<T> extends Type {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 
@@ -70,7 +72,7 @@ public class LiteralType<T> extends Type {
 	}
 
 	@Override
-	public Type join(Type that) {
+	public @Nullable Type join(Type that) {
 		Objects.requireNonNull(that);
 
 		if (that.isSubtypeOf(this)) return this;
@@ -78,7 +80,7 @@ public class LiteralType<T> extends Type {
 	}
 
 	@Override
-	public Type meet(Type that) {
+	public @Nullable Type meet(Type that) {
 		Objects.requireNonNull(that);
 
 		if (this.isSubtypeOf(that)) return this;

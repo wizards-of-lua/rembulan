@@ -18,6 +18,7 @@ package net.sandius.rembulan.compiler.gen.asm;
 
 import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.HotReload;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -68,7 +69,7 @@ public class DebugInfoBuilder {
 		final String statement;
 		final List<String> registers;
 
-		Entry(int line, int column, char kind, String anchor, String statement,
+		Entry(int line, int column, char kind, @Nullable String anchor, String statement,
 				List<String> registers) {
 			this.line = line;
 			this.column = column;
@@ -88,7 +89,7 @@ public class DebugInfoBuilder {
 
 	private String function = "";
 
-	void resumptionPoint(int state, int line, int column, char kind, String anchor,
+	void resumptionPoint(int state, int line, int column, char kind, @Nullable String anchor,
 			String statement, List<String> registers) {
 		entries.put(state, new Entry(line, column, kind, anchor, statement, registers));
 		maxLine = Math.max(maxLine, line);

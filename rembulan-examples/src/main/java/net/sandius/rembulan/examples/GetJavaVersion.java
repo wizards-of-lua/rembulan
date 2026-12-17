@@ -33,6 +33,7 @@ import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -48,7 +49,7 @@ public class GetJavaVersion {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException();
 		}
 
@@ -68,7 +69,7 @@ public class GetJavaVersion {
 		ChunkLoader loader = CompilerChunkLoader.of("call_from_lua");
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "", program);
 
-		Object[] result = DirectCallExecutor.newExecutor().call(state, main);
+		@Nullable Object[] result = DirectCallExecutor.newExecutor().call(state, main);
 
 		System.out.println("Result: " + Arrays.toString(result));
 

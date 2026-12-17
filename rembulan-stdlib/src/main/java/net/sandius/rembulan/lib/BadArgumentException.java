@@ -18,6 +18,7 @@ package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Thrown to indicate that an illegal argument was passed to a library function.
@@ -25,8 +26,8 @@ import net.sandius.rembulan.LuaRuntimeException;
 public class BadArgumentException extends IllegalArgumentException {
 
 	private final int idx;
-	private final String name;
-	private final String message;
+	private final @Nullable String name;
+	private final @Nullable String message;
 
 	/**
 	 * Constructs a new {@code BadArgumentException} indicating that the argument
@@ -44,7 +45,7 @@ public class BadArgumentException extends IllegalArgumentException {
 	 * @param functionName  the name of the function, may be {@code null}
 	 * @param message  the error details, may be {@code null}
 	 */
-	public BadArgumentException(int argumentIndex, String functionName, String message) {
+	public BadArgumentException(int argumentIndex, @Nullable String functionName, @Nullable String message) {
 		this.idx = argumentIndex;
 		this.name = functionName;
 		this.message = message;
@@ -70,7 +71,7 @@ public class BadArgumentException extends IllegalArgumentException {
 	 * @param functionName  the name of the function, may be {@code null}
 	 * @param cause  the cause, may be {@code null}
 	 */
-	public BadArgumentException(int argumentIndex, String functionName, Throwable cause) {
+	public BadArgumentException(int argumentIndex, @Nullable String functionName, @Nullable Throwable cause) {
 		super(cause);
 		this.idx = argumentIndex;
 		this.name = functionName;

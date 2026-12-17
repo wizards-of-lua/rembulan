@@ -28,6 +28,7 @@ import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public abstract class IoFile extends DefaultUserdata {
 
 	private Buffering buffering = Buffering.FULL;
 
-	protected IoFile(Table metatable, Object userValue) {
+	protected IoFile(Table metatable, @Nullable Object userValue) {
 		super(metatable, userValue);
 	}
 
@@ -144,19 +145,19 @@ public abstract class IoFile extends DefaultUserdata {
 		}
 	}
 
-	public abstract ByteString readLine(boolean returnEol) throws IOException;
+	public abstract @Nullable ByteString readLine(boolean returnEol) throws IOException;
 
-	public abstract Number readNumber() throws IOException;
+	public abstract @Nullable Number readNumber() throws IOException;
 
-	public abstract ByteString readRestOfFile() throws IOException;
+	public abstract @Nullable ByteString readRestOfFile() throws IOException;
 
-	public abstract ByteString readChunk(long len) throws IOException;
+	public abstract @Nullable ByteString readChunk(long len) throws IOException;
 
 	/**
 	 * Sets the meter that charges the bytes the following reads take, so that the scheduler can
 	 * stop a read that takes too long; {@code null} for none. The default ignores it.
 	 */
-	protected void setReadMeter(WorkMeter meter) {
+	protected void setReadMeter(@Nullable WorkMeter meter) {
 	}
 
 	public enum Whence {
@@ -170,7 +171,7 @@ public abstract class IoFile extends DefaultUserdata {
 		 * Like Lua 5.3, the leading '*' is optional and only the first letter after it counts,
 		 * so "a", "*a" and "*all" all mean {@link #WHOLE_FILE}.
 		 */
-		public static Format get(Object specifier) {
+		public static Format get(@Nullable Object specifier) {
 			if (specifier instanceof Number) {
 				return Format.NUMBER_OF_CHARACTERS;
 			}
@@ -211,8 +212,8 @@ public abstract class IoFile extends DefaultUserdata {
 		private final Object[] readArgs;
 		private final boolean closeAtEof;
 
-		LinesIterator(IoFile file, Object[] formats, boolean closeAtEof) {
-			this.file = file;
+		LinesIterator(IoFile file, @Nullable Object[] formats, boolean closeAtEof) {
+			this.file = Objects.requireNonNull(file);
 			this.readArgs = new Object[formats.length + 1];
 			this.readArgs[0] = file;
 			System.arraycopy(formats, 0, this.readArgs, 1, formats.length);
@@ -220,7 +221,7 @@ public abstract class IoFile extends DefaultUserdata {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			if (file.isClosed()) {
 				throw new LuaRuntimeException("file is already closed");
 			}
@@ -245,7 +246,7 @@ public abstract class IoFile extends DefaultUserdata {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState)
+		public void resume(ExecutionContext context, @Nullable Object suspendedState)
 				throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
@@ -360,7 +361,7 @@ public abstract class IoFile extends DefaultUserdata {
 		 * format) and so on of the function {@code name}.
 		 */
 		Read(String name, int firstFormatArgument) {
-			this.name = name;
+			this.name = Objects.requireNonNull(name);
 			this.firstFormatArgument = firstFormatArgument;
 		}
 
@@ -462,7 +463,7 @@ public abstract class IoFile extends DefaultUserdata {
 			return "seek";
 		}
 
-		private static Whence stringToWhence(String s) {
+		private static @Nullable Whence stringToWhence(String s) {
 			switch (s) {
 				case "set":
 					return Whence.BEGINNING;

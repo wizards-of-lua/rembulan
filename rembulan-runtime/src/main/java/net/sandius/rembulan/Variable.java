@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A reified variable.
  *
@@ -25,14 +27,14 @@ package net.sandius.rembulan;
  */
 public class Variable {
 
-	private Object value;
+	private @Nullable Object value;
 
 	/**
 	 * Creates a new variable instance with the given initial value.
 	 *
 	 * @param initialValue  the initial value of the variable, may be {@code null}
 	 */
-	public Variable(Object initialValue) {
+	public Variable(@Nullable Object initialValue) {
 		this.value = initialValue;
 	}
 
@@ -41,7 +43,7 @@ public class Variable {
 	 *
 	 * @return  the value of this variable (possibly {@code null})
 	 */
-	public Object get() {
+	public @Nullable Object get() {
 		return value;
 	}
 
@@ -50,7 +52,7 @@ public class Variable {
 	 *
 	 * @param value  the new value of this variable, may be {@code null}
 	 */
-	public void set(Object value) {
+	public void set(@Nullable Object value) {
 		this.value = value;
 	}
 

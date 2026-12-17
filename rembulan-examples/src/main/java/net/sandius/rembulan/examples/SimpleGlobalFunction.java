@@ -33,6 +33,7 @@ import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -47,7 +48,7 @@ public class SimpleGlobalFunction {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException();
 		}
 
@@ -68,7 +69,7 @@ public class SimpleGlobalFunction {
 		LuaFunction main = loader.loadTextChunk(new Variable(env), "example", "return now()");
 
 		// run the main function
-		Object[] result = DirectCallExecutor.newExecutor().call(state, main);
+		@Nullable Object[] result = DirectCallExecutor.newExecutor().call(state, main);
 
 		// prints the number of milliseconds since 1 Jan 1970
 		System.out.println("Result: " + Arrays.toString(result));

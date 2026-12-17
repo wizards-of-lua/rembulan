@@ -20,6 +20,7 @@ import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.env.RuntimeEnvironment;
 import net.sandius.rembulan.load.ChunkLoader;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -35,13 +36,13 @@ public class StandardLibrary {
 
 	private final RuntimeEnvironment environment;
 
-	private final ChunkLoader chunkLoader;
-	private final ClassLoader moduleLoader;
+	private final @Nullable ChunkLoader chunkLoader;
+	private final @Nullable ClassLoader moduleLoader;
 	private final boolean withDebug;
 	private final boolean withCompat52;
 
 	private StandardLibrary(RuntimeEnvironment environment,
-							ChunkLoader chunkLoader, ClassLoader moduleLoader,
+							@Nullable ChunkLoader chunkLoader, @Nullable ClassLoader moduleLoader,
 							boolean withDebug, boolean withCompat52) {
 
 		this.environment = Objects.requireNonNull(environment);
@@ -82,7 +83,7 @@ public class StandardLibrary {
 	 * @param chunkLoader  the chunk loader, may be {@code null}
 	 * @return  a configuration that uses {@code loader} as its chunk loader
 	 */
-	public StandardLibrary withLoader(ChunkLoader chunkLoader) {
+	public StandardLibrary withLoader(@Nullable ChunkLoader chunkLoader) {
 		return this.chunkLoader != chunkLoader
 				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug, withCompat52)
 				: this;
@@ -96,7 +97,7 @@ public class StandardLibrary {
 	 * @param moduleLoader  the chunk loader, may be {@code null}
 	 * @return  a configuration that uses {@code loader} as its chunk loader
 	 */
-	public StandardLibrary withModuleLoader(ClassLoader moduleLoader) {
+	public StandardLibrary withModuleLoader(@Nullable ClassLoader moduleLoader) {
 		return this.moduleLoader != moduleLoader
 				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug, withCompat52)
 				: this;

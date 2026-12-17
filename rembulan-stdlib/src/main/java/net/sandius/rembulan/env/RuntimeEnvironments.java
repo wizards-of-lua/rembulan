@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.env;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.InputStream;
 import java.io.OutputStream;
 
@@ -49,7 +51,7 @@ public final class RuntimeEnvironments {
 	 * @param err  the standard error stream, may be {@code null}
 	 * @return  a system runtime environment that uses the specified streams for its I/O
 	 */
-	public static RuntimeEnvironment system(InputStream in, OutputStream out, OutputStream err) {
+	public static RuntimeEnvironment system(@Nullable InputStream in, @Nullable OutputStream out, @Nullable OutputStream err) {
 		return new SystemRuntimeEnvironment(in, out, err);
 	}
 

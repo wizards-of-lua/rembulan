@@ -17,4 +17,7 @@
 /**
  * Contains general-purpose utility classes.
  */
+@NullMarked
 package net.sandius.rembulan.util;
+
+import org.jspecify.annotations.NullMarked;

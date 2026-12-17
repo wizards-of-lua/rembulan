@@ -17,6 +17,8 @@
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.ByteString;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Parse exceptions for errors that have a line but no parser state: lexical errors, errors found
@@ -26,6 +28,7 @@ import net.sandius.rembulan.ByteString;
  * whether the input may be partial (an unexpected end of input) from that token's {@code next}
  * being {@link ParserConstants#EOF}. The exceptions made here carry just that.</p>
  */
+@NullMarked
 public final class ParseExceptions {
 
 	private ParseExceptions() {
@@ -42,7 +45,7 @@ public final class ParseExceptions {
 	 *                      be partial
 	 * @return  the parse exception
 	 */
-	public static ParseException at(String message, int line, boolean atEndOfInput) {
+	public static ParseException at(@Nullable String message, int line, boolean atEndOfInput) {
 		Token at = new Token();
 		at.beginLine = line;
 		at.endLine = line;

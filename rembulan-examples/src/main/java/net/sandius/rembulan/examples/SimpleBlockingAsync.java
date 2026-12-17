@@ -27,6 +27,7 @@ import net.sandius.rembulan.runtime.AsyncTask;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 public class SimpleBlockingAsync {
 
@@ -54,7 +55,7 @@ public class SimpleBlockingAsync {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			System.out.println("resume");
 			context.getReturnBuffer().setTo();
 		}

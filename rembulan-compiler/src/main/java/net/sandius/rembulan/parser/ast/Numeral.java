@@ -18,6 +18,7 @@ package net.sandius.rembulan.parser.ast;
 
 import net.sandius.rembulan.LuaFormat;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -47,7 +48,7 @@ public abstract class Numeral extends Literal {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 			IntegerNumeral that = (IntegerNumeral) o;
@@ -86,7 +87,7 @@ public abstract class Numeral extends Literal {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 			FloatNumeral that = (FloatNumeral) o;

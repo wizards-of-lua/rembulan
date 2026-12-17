@@ -20,13 +20,14 @@ import net.sandius.rembulan.util.ByteIterator;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Objects;
 
 class ByteStringInputStream extends InputStream {
 
 	private final ByteIterator iterator;
 
 	public ByteStringInputStream(ByteIterator iterator) {
-		this.iterator = iterator;
+		this.iterator = Objects.requireNonNull(iterator);
 	}
 
 	@Override

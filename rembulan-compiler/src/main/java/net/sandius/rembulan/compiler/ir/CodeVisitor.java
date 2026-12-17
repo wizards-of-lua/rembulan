@@ -17,12 +17,13 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.compiler.IRFunc;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Iterator;
 
 public class CodeVisitor extends IRVisitor {
 
-	public CodeVisitor(IRVisitor visitor) {
+	public CodeVisitor(@Nullable IRVisitor visitor) {
 		super(visitor);
 	}
 

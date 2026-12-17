@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler.analysis.types;
 
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -61,7 +62,7 @@ public class TypeSeq implements GradualTypeLike<TypeSeq> {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 
@@ -138,7 +139,7 @@ public class TypeSeq implements GradualTypeLike<TypeSeq> {
 		return this.tailType.isSubtypeOf(that.tailType);
 	}
 
-	public TypeSeq join(TypeSeq that) {
+	public @Nullable TypeSeq join(TypeSeq that) {
 		Objects.requireNonNull(that);
 
 		ArrayList<Type> fix = new ArrayList<>();
@@ -164,7 +165,7 @@ public class TypeSeq implements GradualTypeLike<TypeSeq> {
 	}
 
 	// returns null to indicate that no meet exists
-	public TypeSeq meet(TypeSeq that) {
+	public @Nullable TypeSeq meet(TypeSeq that) {
 		Objects.requireNonNull(that);
 
 		ArrayList<Type> fix = new ArrayList<>();

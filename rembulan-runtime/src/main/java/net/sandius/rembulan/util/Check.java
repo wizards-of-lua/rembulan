@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.util;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Static methods for validating inputs.
  */
@@ -36,7 +38,7 @@ public final class Check {
 	 *
 	 * @throws IllegalArgumentException  if {@code a != b}
 	 */
-	public static <T> T isEq(T a, T b) {
+	public static <T> @Nullable T isEq(@Nullable T a, @Nullable T b) {
 		if (a != b) {
 			throw new IllegalArgumentException("argument " + a + " is not equal to " + b);
 		}

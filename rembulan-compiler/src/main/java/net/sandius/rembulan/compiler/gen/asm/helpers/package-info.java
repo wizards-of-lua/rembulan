@@ -17,4 +17,7 @@
 /**
  * Helper classes for Java bytecode generation using ASM.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.gen.asm.helpers;
+
+import org.jspecify.annotations.NullMarked;

@@ -35,6 +35,7 @@ import net.sandius.rembulan.compiler.ir.*;
 import net.sandius.rembulan.runtime.DebugHooks;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -76,12 +77,12 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	/** The line of the code emitted last, for the debug info of the resumption points. */
 	private int currentLine;
 	/** The IR node being emitted, for the debug info of the resumption points. */
-	private IRNode currentNode;
+	private @Nullable IRNode currentNode;
 	/**
 	 * Code compiled with debug hooks: the anchor of the block being emitted (that of its first
 	 * line with one), for a pause at its start (CPU accounting); or {@code null}.
 	 */
-	private String blockAnchor;
+	private @Nullable String blockAnchor;
 	/**
 	 * Code compiled with debug hooks: the position of the statement being emitted,
 	 * {@code <line>.<column>}, {@code Z} (the end of the function) or empty if unknown.
@@ -316,12 +317,12 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 * @param after  {@code true} if the place is after the current node (the registers live
 	 *               after it, but its result), else before it
 	 */
-	protected ResumptionPoint newResumptionPoint(char kind, int column, String anchor, boolean after) {
+	protected ResumptionPoint newResumptionPoint(char kind, int column, @Nullable String anchor, boolean after) {
 		return newResumptionPoint(kind, currentLine, column, anchor, after);
 	}
 
 	/** Like {@link #newResumptionPoint(char, int, String, boolean)}, in another line. */
-	private ResumptionPoint newResumptionPoint(char kind, int line, int column, String anchor,
+	private ResumptionPoint newResumptionPoint(char kind, int line, int column, @Nullable String anchor,
 			boolean after) {
 		int idx = resumptionPoints.size();
 		ResumptionPoint rp = new ResumptionPoint(idx);
@@ -341,7 +342,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 * debug hooks, a local holds its value to the end of its scope (see {@link Line#inScope()}).
 	 * Empty for a node without liveness info (code added when a large function is split).
 	 */
-	private List<String> registers(IRNode node, boolean after) {
+	private List<String> registers(@Nullable IRNode node, boolean after) {
 		List<String> result = new ArrayList<>();
 		if (node == null || !context.liveness().has(node)) {
 			return result;
@@ -596,7 +597,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	}
 
 	/** The anchor of an operation that may call a metamethod: its result's origin, or null. */
-	private static String operationAnchor(AbstractVal dest) {
+	private static @Nullable String operationAnchor(AbstractVal dest) {
 		return dest.origin() != null ? "E" + dest.origin() : null;
 	}
 
@@ -1095,7 +1096,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		il.add(_next(node.label()));
 	}
 
-	private Label destLabel;
+	private @Nullable Label destLabel;
 
 	@Override
 	public void visit(Branch branch) {

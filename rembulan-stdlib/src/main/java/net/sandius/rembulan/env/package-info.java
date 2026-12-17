@@ -17,4 +17,7 @@
 /**
  * Access to the runtime environment accessed by the standard library.
  */
+@NullMarked
 package net.sandius.rembulan.env;
+
+import org.jspecify.annotations.NullMarked;

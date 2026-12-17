@@ -17,6 +17,7 @@
 package net.sandius.rembulan.exec;
 
 import net.sandius.rembulan.runtime.AsyncTask;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A callback object used to process control-related events during call execution.
@@ -30,7 +31,7 @@ public interface CallEventHandler {
 	 * @param id  the call identifier, must not be {@code null}
 	 * @param result  the return values, must not be {@code null}
 	 */
-	void returned(Object id, Object[] result);
+	void returned(Object id, @Nullable Object[] result);
 
 	/**
 	 * Callback triggered by an abnormal (error) termination of the main function of

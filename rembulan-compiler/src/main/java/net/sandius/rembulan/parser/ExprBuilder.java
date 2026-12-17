@@ -19,11 +19,13 @@ package net.sandius.rembulan.parser;
 import net.sandius.rembulan.parser.ast.Expr;
 import net.sandius.rembulan.parser.ast.Operator;
 import net.sandius.rembulan.parser.ast.SourceInfo;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
 
+@NullMarked
 class ExprBuilder {
 
 	private final Deque<Expr> operandStack;

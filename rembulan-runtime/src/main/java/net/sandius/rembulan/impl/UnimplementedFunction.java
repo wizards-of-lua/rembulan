@@ -19,6 +19,7 @@ package net.sandius.rembulan.impl;
 import net.sandius.rembulan.runtime.AbstractFunction0;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A function that throws an {@link UnsupportedOperationException} when invoked,
@@ -26,7 +27,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
  */
 public class UnimplementedFunction extends AbstractFunction0 {
 
-	private final String name;
+	private final @Nullable String name;
 
 	/**
 	 * Constructs a new instance of {@code UnimplementedFunction} with the given name
@@ -35,7 +36,7 @@ public class UnimplementedFunction extends AbstractFunction0 {
 	 *
 	 * @param name  function name for error reporting, may be {@code null}
 	 */
-	public UnimplementedFunction(String name) {
+	public UnimplementedFunction(@Nullable String name) {
 		this.name = name;
 	}
 
@@ -53,7 +54,7 @@ public class UnimplementedFunction extends AbstractFunction0 {
 	}
 
 	@Override
-	public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+	public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 		throw new NonsuspendableFunctionException(this.getClass());
 	}
 

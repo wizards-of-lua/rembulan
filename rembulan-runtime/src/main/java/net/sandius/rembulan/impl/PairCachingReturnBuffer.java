@@ -17,6 +17,7 @@
 package net.sandius.rembulan.impl;
 
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Iterator;
@@ -38,11 +39,11 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	private final int preferredBufSize;
 
 	private int size;
-	private Object _0;
-	private Object _1;
-	private Object[] _buf;
+	private @Nullable Object _0;
+	private @Nullable Object _1;
+	private @Nullable Object[] _buf;
 
-	private Object tailCallTarget;
+	private @Nullable Object tailCallTarget;
 	private boolean tailCall;
 
 	public PairCachingReturnBuffer(int preferredBufSize) {
@@ -71,7 +72,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public Object getCallTarget() {
+	public @Nullable Object getCallTarget() {
 		if (tailCall) {
 			return tailCallTarget;
 		}
@@ -85,7 +86,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 		tailCallTarget = null;
 	}
 
-	protected void _setTailCall(Object target) {
+	protected void _setTailCall(@Nullable Object target) {
 		tailCall = true;
 		tailCallTarget = target;
 	}
@@ -111,14 +112,14 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 		}
 	}
 
-	private void _set(Object a, Object b, int bufSize, int size) {
+	private void _set(@Nullable Object a, @Nullable Object b, int bufSize, int size) {
 		_0 = a;
 		_1 = b;
 		ensureBufSizeAtLeast(bufSize);
 		this.size = size;
 	}
 
-	private void _setArray(Object[] a) {
+	private void _setArray(@Nullable Object[] a) {
 		int sz = a.length;
 
 		int asz = sz - 2;
@@ -171,26 +172,26 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a) {
+	public void setTo(@Nullable Object a) {
 		unsetTailCall();
 		_set(a, null, 0, 1);
 	}
 
 	@Override
-	public void setTo(Object a, Object b) {
+	public void setTo(@Nullable Object a, @Nullable Object b) {
 		unsetTailCall();
 		_set(a, b, 0, 2);
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c) {
 		unsetTailCall();
 		_set(a, b, 1, 3);
 		_buf[0] = c;
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d) {
 		unsetTailCall();
 		_set(a, b, 2, 4);
 		_buf[0] = c;
@@ -198,7 +199,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d, Object e) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d, @Nullable Object e) {
 		unsetTailCall();
 		_set(a, b, 3, 5);
 		_buf[0] = c;
@@ -207,7 +208,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToContentsOf(Object[] a) {
+	public void setToContentsOf(@Nullable Object[] a) {
 		unsetTailCall();
 		_setArray(a);
 	}
@@ -219,32 +220,32 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target) {
+	public void setToCall(@Nullable Object target) {
 		_setTailCall(target);
 		_set(null, null, 0, 0);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1) {
 		_setTailCall(target);
 		_set(arg1, null, 0, 1);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2) {
 		_setTailCall(target);
 		_set(arg1, arg2, 0, 2);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) {
 		_setTailCall(target);
 		_set(arg1, arg2, 1, 3);
 		_buf[0] = arg3;
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4) {
 		_setTailCall(target);
 		_set(arg1, arg2, 2, 4);
 		_buf[0] = arg3;
@@ -252,7 +253,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5) {
 		_setTailCall(target);
 		_set(arg1, arg2, 3, 5);
 		_buf[0] = arg3;
@@ -261,25 +262,25 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Object[] args) {
+	public void setToCallWithContentsOf(@Nullable Object target, @Nullable Object[] args) {
 		_setTailCall(target);
 		_setArray(args);
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Collection<?> args) {
+	public void setToCallWithContentsOf(@Nullable Object target, Collection<?> args) {
 		_setTailCall(target);
 		_setCollection(args);
 	}
 
 	@Override
-	public Object[] getAsArray() {
+	public @Nullable Object[] getAsArray() {
 		switch (size) {
 			case 0: return EMPTY_ARRAY;
 			case 1: return new Object[] { _0 };
 			case 2: return new Object[] { _0, _1 };
 			default:
-				Object[] result = new Object[size];
+				@Nullable Object[] result = new Object[size];
 				result[0] = _0;
 				result[1] = _1;
 				System.arraycopy(_buf, 0, result, 2, size - 2);
@@ -288,7 +289,7 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public Object get(int idx) {
+	public @Nullable Object get(int idx) {
 		if (idx < 0) {
 			return null;
 		}
@@ -302,29 +303,29 @@ class PairCachingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public Object get0() {
+	public @Nullable Object get0() {
 		return _0;
 	}
 
 	@Override
-	public Object get1() {
+	public @Nullable Object get1() {
 		return _1;
 	}
 
 	@Override
-	public Object get2() {
+	public @Nullable Object get2() {
 		// assuming buf is always big enough
 		return _buf[0];
 	}
 
 	@Override
-	public Object get3() {
+	public @Nullable Object get3() {
 		// assuming buf is always big enough
 		return _buf[1];
 	}
 
 	@Override
-	public Object get4() {
+	public @Nullable Object get4() {
 		// assuming buf is always big enough
 		return _buf[2];
 	}

@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -29,7 +30,7 @@ public class CPUWithdraw extends BodyNode {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		CPUWithdraw that = (CPUWithdraw) o;

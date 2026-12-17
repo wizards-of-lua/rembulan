@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -32,7 +34,7 @@ public class BasicBlock {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		BasicBlock that = (BasicBlock) o;

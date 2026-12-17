@@ -17,4 +17,7 @@
 /**
  * Contains the base classes and interfaces for Lua types and conversions between them.
  */
+@NullMarked
 package net.sandius.rembulan;
+
+import org.jspecify.annotations.NullMarked;

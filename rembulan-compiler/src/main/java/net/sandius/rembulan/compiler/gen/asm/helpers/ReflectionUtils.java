@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler.gen.asm.helpers;
 
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.MethodInsnNode;
 
@@ -39,7 +40,7 @@ public class ReflectionUtils {
 
 		public Method(Class<?> owner, String name, boolean isStatic, Class<?> returnType, Class<?>[] args) {
 			this.owner = Objects.requireNonNull(owner);
-			this.name = name;
+			this.name = Objects.requireNonNull(name);
 			this.isStatic = isStatic;
 			this.returnType = Objects.requireNonNull(returnType);
 			this.args = args != null ? args : new Class[0];
@@ -76,7 +77,7 @@ public class ReflectionUtils {
 
 	}
 
-	private static Method argListMethodFromKind(boolean isStatic, Class<?> owner, String name, Class<?>[] prefix, int kind) {
+	private static Method argListMethodFromKind(boolean isStatic, Class<?> owner, String name, Class<?> @Nullable [] prefix, int kind) {
 		ArrayList<Class<?>> args = new ArrayList<>();
 		if (prefix != null) {
 			Collections.addAll(args, prefix);
@@ -97,7 +98,7 @@ public class ReflectionUtils {
 		return argListMethodFromKind(true, owner, name, prefix, kind);
 	}
 
-	public static Method virtualArgListMethodFromKind(Class<?> owner, String name, Class<?>[] prefix, int kind) {
+	public static Method virtualArgListMethodFromKind(Class<?> owner, String name, Class<?> @Nullable [] prefix, int kind) {
 		return argListMethodFromKind(false, owner, name, prefix, kind);
 	}
 

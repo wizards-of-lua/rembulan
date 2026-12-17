@@ -19,6 +19,7 @@ package net.sandius.rembulan.parser.ast;
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.ByteStringBuilder;
 import net.sandius.rembulan.LuaFormat;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -91,7 +92,7 @@ public class StringLiteral extends Literal {
 	 */
 	public static class InvalidLiteralException extends IllegalArgumentException {
 
-		private final ByteString near;
+		private final @Nullable ByteString near;
 		private final int lines;
 
 		/**
@@ -101,7 +102,7 @@ public class StringLiteral extends Literal {
 		 * @param near  the text read up to the error, or {@code null} at the end of the literal
 		 * @param lines  the number of line breaks before the error
 		 */
-		public InvalidLiteralException(String message, ByteString near, int lines) {
+		public InvalidLiteralException(String message, @Nullable ByteString near, int lines) {
 			super(message);
 			this.near = near;
 			this.lines = lines;
@@ -115,7 +116,7 @@ public class StringLiteral extends Literal {
 		 *
 		 * @return  the text read up to the error, or {@code null} at the end of the literal
 		 */
-		public ByteString near() {
+		public @Nullable ByteString near() {
 			return near;
 		}
 

@@ -17,4 +17,7 @@
 /**
  * Provides the core runtime functionality.
  */
+@NullMarked
 package net.sandius.rembulan.runtime;
+
+import org.jspecify.annotations.NullMarked;

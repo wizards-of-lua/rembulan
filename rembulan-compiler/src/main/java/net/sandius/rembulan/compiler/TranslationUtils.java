@@ -29,6 +29,7 @@ import net.sandius.rembulan.parser.ast.Operator;
 import net.sandius.rembulan.parser.ast.SyntaxElement;
 import net.sandius.rembulan.parser.ast.VarExpr;
 import net.sandius.rembulan.parser.ast.util.AttributeUtils;
+import org.jspecify.annotations.Nullable;
 
 abstract class TranslationUtils {
 
@@ -36,7 +37,7 @@ abstract class TranslationUtils {
 		// not to be instantiated
 	}
 
-	public static BinOp.Op bop(Operator.Binary bop) {
+	public static BinOp.@Nullable Op bop(Operator.Binary bop) {
 		switch (bop) {
 			case ADD:  return BinOp.Op.ADD;
 			case SUB:  return BinOp.Op.SUB;
@@ -63,7 +64,7 @@ abstract class TranslationUtils {
 		}
 	}
 
-	public static UnOp.Op uop(Operator.Unary uop) {
+	public static UnOp.@Nullable Op uop(Operator.Unary uop) {
 		switch (uop) {
 			case UNM:  return UnOp.Op.UNM;
 			case BNOT: return UnOp.Op.BNOT;

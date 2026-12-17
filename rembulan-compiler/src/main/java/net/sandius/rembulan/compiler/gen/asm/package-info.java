@@ -17,4 +17,7 @@
 /**
  * Java bytecode generation using the ASM library.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.gen.asm;
+
+import org.jspecify.annotations.NullMarked;

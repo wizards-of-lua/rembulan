@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public abstract class ReturnType {
@@ -33,7 +35,7 @@ public abstract class ReturnType {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 
@@ -65,7 +67,7 @@ public abstract class ReturnType {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 

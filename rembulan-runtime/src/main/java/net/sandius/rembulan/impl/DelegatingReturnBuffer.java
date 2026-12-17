@@ -17,6 +17,7 @@
 package net.sandius.rembulan.impl;
 
 import net.sandius.rembulan.runtime.ReturnBuffer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Objects;
@@ -40,7 +41,7 @@ class DelegatingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public Object getCallTarget() {
+	public @Nullable Object getCallTarget() {
 		return buffer.getCallTarget();
 	}
 
@@ -50,32 +51,32 @@ class DelegatingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setTo(Object a) {
+	public void setTo(@Nullable Object a) {
 		buffer.setTo(a);
 	}
 
 	@Override
-	public void setTo(Object a, Object b) {
+	public void setTo(@Nullable Object a, @Nullable Object b) {
 		buffer.setTo(a, b);
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c) {
 		buffer.setTo(a, b, c);
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d) {
 		buffer.setTo(a, b, c, d);
 	}
 
 	@Override
-	public void setTo(Object a, Object b, Object c, Object d, Object e) {
+	public void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d, @Nullable Object e) {
 		buffer.setTo(a, b, c, d, e);
 	}
 
 	@Override
-	public void setToContentsOf(Object[] array) {
+	public void setToContentsOf(@Nullable Object[] array) {
 		buffer.setToContentsOf(array);
 	}
 
@@ -85,77 +86,77 @@ class DelegatingReturnBuffer implements ReturnBuffer {
 	}
 
 	@Override
-	public void setToCall(Object target) {
+	public void setToCall(@Nullable Object target) {
 		buffer.setToCall(target);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1) {
 		buffer.setToCall(target, arg1);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2) {
 		buffer.setToCall(target, arg1, arg2);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3) {
 		buffer.setToCall(target, arg1, arg2, arg3);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4) {
 		buffer.setToCall(target, arg1, arg2, arg3, arg4);
 	}
 
 	@Override
-	public void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5) {
+	public void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5) {
 		buffer.setToCall(target, arg1, arg2, arg3, arg4, arg5);
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Object[] args) {
+	public void setToCallWithContentsOf(@Nullable Object target, @Nullable Object[] args) {
 		buffer.setToCallWithContentsOf(target, args);
 	}
 
 	@Override
-	public void setToCallWithContentsOf(Object target, Collection<?> args) {
+	public void setToCallWithContentsOf(@Nullable Object target, Collection<?> args) {
 		buffer.setToCallWithContentsOf(target, args);
 	}
 
 	@Override
-	public Object[] getAsArray() {
+	public @Nullable Object[] getAsArray() {
 		return buffer.getAsArray();
 	}
 
 	@Override
-	public Object get(int idx) {
+	public @Nullable Object get(int idx) {
 		return buffer.get(idx);
 	}
 
 	@Override
-	public Object get0() {
+	public @Nullable Object get0() {
 		return buffer.get0();
 	}
 
 	@Override
-	public Object get1() {
+	public @Nullable Object get1() {
 		return buffer.get1();
 	}
 
 	@Override
-	public Object get2() {
+	public @Nullable Object get2() {
 		return buffer.get2();
 	}
 
 	@Override
-	public Object get3() {
+	public @Nullable Object get3() {
 		return buffer.get3();
 	}
 
 	@Override
-	public Object get4() {
+	public @Nullable Object get4() {
 		return buffer.get4();
 	}
 

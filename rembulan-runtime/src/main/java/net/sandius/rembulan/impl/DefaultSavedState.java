@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.impl;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 
 /**
@@ -38,7 +40,7 @@ import java.util.Arrays;
 public class DefaultSavedState {
 
 	private final int resumptionPoint;
-	private final Object[] registers;
+	private final Object @Nullable [] registers;
 
 	/**
 	 * Constructs a new instance of {@code DefaultSavedState} with the specified
@@ -48,7 +50,7 @@ public class DefaultSavedState {
 	 * @param registers  the registers, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	public DefaultSavedState(int resumptionPoint, Object[] registers) {
+	public DefaultSavedState(int resumptionPoint, @Nullable Object @Nullable [] registers) {
 		this.resumptionPoint = resumptionPoint;
 		this.registers = registers != null ? Arrays.copyOf(registers, registers.length) : null;
 	}
@@ -70,7 +72,7 @@ public class DefaultSavedState {
 	 * @return  the registers stored in this saved state, possibly {@code null}
 	 */
 	@SuppressWarnings("unused")
-	public Object[] registers() {
+	public @Nullable Object @Nullable [] registers() {
 		return registers != null
 				? Arrays.copyOf(registers, registers.length)
 				: null;

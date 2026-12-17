@@ -17,4 +17,7 @@
 /**
  * Core classes for Java bytecode generation.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.gen;
+
+import org.jspecify.annotations.NullMarked;

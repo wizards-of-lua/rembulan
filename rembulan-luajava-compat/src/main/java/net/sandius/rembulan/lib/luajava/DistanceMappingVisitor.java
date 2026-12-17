@@ -19,6 +19,7 @@ package net.sandius.rembulan.lib.luajava;
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaMathOperators;
+import org.jspecify.annotations.Nullable;
 
 class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 
@@ -42,7 +43,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 
 	private static final int STRING_TO_NUMBER = 7;
 
-	private static Integer add(Integer a, Integer b) {
+	private static @Nullable Integer add(Integer a, @Nullable Integer b) {
 		if (a != null && b != null) {
 			return a + b;
 		}
@@ -52,18 +53,18 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitReferenceParameter(Class<?> clazz, Object arg) {
+	public @Nullable Integer visitReferenceParameter(Class<?> clazz, @Nullable Object arg) {
 		return arg instanceof JavaWrapper
 				? referenceParam(clazz, ((JavaWrapper) arg).get())
 				: referenceParam(clazz, arg);
 	}
 
-	private static Integer referenceParam(Class<?> clazz, Object arg) {
+	private static @Nullable Integer referenceParam(Class<?> clazz, @Nullable Object arg) {
 		return clazz.isAssignableFrom(arg.getClass()) ? Integer.valueOf(0) : null;
 	}
 
 	@Override
-	public Integer visitLongParameter(Object arg) {
+	public @Nullable Integer visitLongParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -79,7 +80,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitIntParameter(Object arg) {
+	public @Nullable Integer visitIntParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -95,7 +96,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitShortParameter(Object arg) {
+	public @Nullable Integer visitShortParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -111,7 +112,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitByteParameter(Object arg) {
+	public @Nullable Integer visitByteParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -127,7 +128,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitCharParameter(Object arg) {
+	public @Nullable Integer visitCharParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -143,7 +144,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitDoubleParameter(Object arg) {
+	public @Nullable Integer visitDoubleParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -159,7 +160,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitFloatParameter(Object arg) {
+	public @Nullable Integer visitFloatParameter(@Nullable Object arg) {
 		arg = Conversions.canonicalRepresentationOf(arg);
 
 		if (arg instanceof Number) {
@@ -174,7 +175,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 		}
 	}
 
-	private static Integer integralParam(Number n, long min, long max, int integerDistance, int floatDistance) {
+	private static @Nullable Integer integralParam(Number n, long min, long max, int integerDistance, int floatDistance) {
 		if (n instanceof Long) {
 			long l = (Long) n;
 			return l >= min && l <= max ? integerDistance : null;
@@ -189,23 +190,23 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 		}
 	}
 
-	private static Integer longParam(Number n) {
+	private static @Nullable Integer longParam(Number n) {
 		return integralParam(n, Long.MIN_VALUE, Long.MAX_VALUE, INTEGER_TO_LONG, FLOAT_TO_LONG);
 	}
 
-	private static Integer intParam(Number n) {
+	private static @Nullable Integer intParam(Number n) {
 		return integralParam(n, Integer.MIN_VALUE, Integer.MAX_VALUE, INTEGER_TO_INT, FLOAT_TO_INT);
 	}
 
-	private static Integer shortParam(Number n) {
+	private static @Nullable Integer shortParam(Number n) {
 		return integralParam(n, Short.MIN_VALUE, Short.MAX_VALUE, INTEGER_TO_SHORT, FLOAT_TO_SHORT);
 	}
 
-	private static Integer byteParam(Number n) {
+	private static @Nullable Integer byteParam(Number n) {
 		return integralParam(n, Byte.MIN_VALUE, Byte.MAX_VALUE, INTEGER_TO_BYTE, FLOAT_TO_BYTE);
 	}
 
-	private static Integer charParam(Number n) {
+	private static @Nullable Integer charParam(Number n) {
 		return integralParam(n, Character.MIN_CODE_POINT, Character.MAX_CODE_POINT, INTEGER_TO_CHAR, FLOAT_TO_CHAR);
 	}
 
@@ -218,7 +219,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	@Override
-	public Integer visitBooleanParameter(Object arg) {
+	public @Nullable Integer visitBooleanParameter(@Nullable Object arg) {
 		return arg instanceof Boolean ? Integer.valueOf(0) : null;
 	}
 

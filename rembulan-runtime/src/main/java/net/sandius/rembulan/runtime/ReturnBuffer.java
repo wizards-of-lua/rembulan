@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collection;
 
 /**
@@ -83,7 +85,7 @@ public interface ReturnBuffer {
 	 * @throws IllegalStateException  when this buffer does not contain a tail call
 	 */
 	@SuppressWarnings("unused")
-	Object getCallTarget();
+	@Nullable Object getCallTarget();
 
 	/**
 	 * Sets the result value in this buffer to the empty sequence.
@@ -130,7 +132,7 @@ public interface ReturnBuffer {
 	 * @param a  the result value, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setTo(Object a);
+	void setTo(@Nullable Object a);
 
 	/**
 	 * Sets the result value in this buffer to two values.
@@ -153,7 +155,7 @@ public interface ReturnBuffer {
 	 * @param b  the second value, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setTo(Object a, Object b);
+	void setTo(@Nullable Object a, @Nullable Object b);
 
 	/**
 	 * Sets the result value in this buffer to three values.
@@ -177,7 +179,7 @@ public interface ReturnBuffer {
 	 * @param c  the third value, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setTo(Object a, Object b, Object c);
+	void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c);
 
 	/**
 	 * Sets the result value in this buffer to four values.
@@ -202,7 +204,7 @@ public interface ReturnBuffer {
 	 * @param d  the fourth value, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setTo(Object a, Object b, Object c, Object d);
+	void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d);
 
 	/**
 	 * Sets the result value in this buffer to five values.
@@ -228,7 +230,7 @@ public interface ReturnBuffer {
 	 * @param e  the fifth value, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setTo(Object a, Object b, Object c, Object d, Object e);
+	void setTo(@Nullable Object a, @Nullable Object b, @Nullable Object c, @Nullable Object d, @Nullable Object e);
 
 	/**
 	 * Sets the result value in this buffer to the contents of {@code array}.
@@ -254,7 +256,7 @@ public interface ReturnBuffer {
 	 * @throws NullPointerException  if {@code array} is {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToContentsOf(Object[] array);
+	void setToContentsOf(@Nullable Object[] array);
 
 	/**
 	 * Sets the result value in this buffer to the contents of {@code collection},
@@ -315,7 +317,7 @@ public interface ReturnBuffer {
 	 * @param target  tail call target, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target);
+	void setToCall(@Nullable Object target);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with a single
@@ -346,7 +348,7 @@ public interface ReturnBuffer {
 	 * @param arg1  the first call argument, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target, Object arg1);
+	void setToCall(@Nullable Object target, @Nullable Object arg1);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the arguments
@@ -373,7 +375,7 @@ public interface ReturnBuffer {
 	 * @param arg2  the second call argument, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target, Object arg1, Object arg2);
+	void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the arguments
@@ -401,7 +403,7 @@ public interface ReturnBuffer {
 	 * @param arg3  the third call argument, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target, Object arg1, Object arg2, Object arg3);
+	void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the arguments
@@ -430,7 +432,7 @@ public interface ReturnBuffer {
 	 * @param arg4  the fourth call argument, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4);
+	void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the arguments
@@ -460,7 +462,7 @@ public interface ReturnBuffer {
 	 * @param arg5  the fifth call argument, may be {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCall(Object target, Object arg1, Object arg2, Object arg3, Object arg4, Object arg5);
+	void setToCall(@Nullable Object target, @Nullable Object arg1, @Nullable Object arg2, @Nullable Object arg3, @Nullable Object arg4, @Nullable Object arg5);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the contents
@@ -490,7 +492,7 @@ public interface ReturnBuffer {
 	 *
 	 * @throws NullPointerException  if {@code args} is {@code null}
 	 */
-	void setToCallWithContentsOf(Object target, Object[] args);
+	void setToCallWithContentsOf(@Nullable Object target, @Nullable Object[] args);
 
 	/**
 	 * Sets the result in this buffer to a tail call of {@code target} with the contents
@@ -528,7 +530,7 @@ public interface ReturnBuffer {
 	 * @throws NullPointerException  if {@code args} is {@code null}
 	 */
 	@SuppressWarnings("unused")
-	void setToCallWithContentsOf(Object target, Collection<?> args);
+	void setToCallWithContentsOf(@Nullable Object target, Collection<?> args);
 
 	/**
 	 * Returns the values stored in this buffer as an array.
@@ -554,7 +556,7 @@ public interface ReturnBuffer {
 	 *
 	 * @return  values stored in this buffer as an array, guaranteed to be non-{@code null}
 	 */
-	Object[] getAsArray();
+	@Nullable Object[] getAsArray();
 
 	/**
 	 * Returns the {@code idx}-th value stored in this buffer, or {@code null} if there is
@@ -577,7 +579,7 @@ public interface ReturnBuffer {
 	 * @return  the {@code idx}-th value stored in the buffer (may be {@code null}),
 	 *          or {@code null} if there is no value with index {@code idx}
 	 */
-	Object get(int idx);
+	@Nullable Object get(int idx);
 
 	/**
 	 * Returns the first value stored in this buffer.
@@ -592,7 +594,7 @@ public interface ReturnBuffer {
 	 * @return  the value of the first value stored in this buffer (may be {@code null}),
 	 *          or {@code null} if this buffer is empty
 	 */
-	Object get0();
+	@Nullable Object get0();
 
 	/**
 	 * Returns the second value stored in this buffer.
@@ -607,7 +609,7 @@ public interface ReturnBuffer {
 	 * @return  the value of the second value stored in this buffer (may be {@code null}),
 	 *          or {@code null} if this buffer's size is empty
 	 */
-	Object get1();
+	@Nullable Object get1();
 
 	/**
 	 * Returns the third value stored in this buffer.
@@ -622,7 +624,7 @@ public interface ReturnBuffer {
 	 * @return  the value of the third value stored in this buffer (may be {@code null}),
 	 *          or {@code null} if this buffer's size is empty
 	 */
-	Object get2();
+	@Nullable Object get2();
 
 	/**
 	 * Returns the fourth value stored in this buffer.
@@ -637,7 +639,7 @@ public interface ReturnBuffer {
 	 * @return  the value of the fourth value stored in this buffer (may be {@code null}),
 	 *          or {@code null} if this buffer's size is empty
 	 */
-	Object get3();
+	@Nullable Object get3();
 
 	/**
 	 * Returns the fifth value stored in this buffer.
@@ -652,6 +654,6 @@ public interface ReturnBuffer {
 	 * @return  the value of the fifth value stored in this buffer (may be {@code null}),
 	 *          or {@code null} if this buffer's size is empty
 	 */
-	Object get4();
+	@Nullable Object get4();
 
 }

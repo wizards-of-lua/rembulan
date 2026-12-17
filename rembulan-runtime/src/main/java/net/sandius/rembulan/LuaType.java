@@ -18,6 +18,7 @@ package net.sandius.rembulan;
 
 import net.sandius.rembulan.runtime.Coroutine;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An enum representing a Lua type.
@@ -117,7 +118,7 @@ public enum LuaType {
 	 * @param o  the object to determine the type of, may be {@code null}
 	 * @return  the Lua type of {@code o}
 	 */
-	public static LuaType typeOf(Object o) {
+	public static LuaType typeOf(@Nullable Object o) {
 		if (o == null) return LuaType.NIL;
 		else if (o instanceof Boolean) return LuaType.BOOLEAN;
 		else if (o instanceof Number) return LuaType.NUMBER;
@@ -136,7 +137,7 @@ public enum LuaType {
 	 * @param o  the object to test for being <b>nil</b>, may be {@code null}
 	 * @return  {@code true} iff {@code o} is <b>nil</b>
 	 */
-	public static boolean isNil(Object o) {
+	public static boolean isNil(@Nullable Object o) {
 		return o == null;
 	}
 
@@ -149,7 +150,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a boolean, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua boolean
 	 */
-	public static boolean isBoolean(Object o) {
+	public static boolean isBoolean(@Nullable Object o) {
 		return o instanceof Boolean;
 	}
 
@@ -162,7 +163,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a number, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua number
 	 */
-	public static boolean isNumber(Object o) {
+	public static boolean isNumber(@Nullable Object o) {
 		return o instanceof Number;
 	}
 
@@ -175,7 +176,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a float, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua float
 	 */
-	public static boolean isFloat(Object o) {
+	public static boolean isFloat(@Nullable Object o) {
 		return o instanceof Double || o instanceof Float;
 	}
 
@@ -188,7 +189,7 @@ public enum LuaType {
 	 * @param o  the object to test for being an integer, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua integer
 	 */
-	public static boolean isInteger(Object o) {
+	public static boolean isInteger(@Nullable Object o) {
 		return isNumber(o) && !isFloat(o);
 	}
 
@@ -201,7 +202,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a string, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua string
 	 */
-	public static boolean isString(Object o) {
+	public static boolean isString(@Nullable Object o) {
 		return o instanceof ByteString || o instanceof String;
 	}
 
@@ -214,7 +215,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a function, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua function
 	 */
-	public static boolean isFunction(Object o) {
+	public static boolean isFunction(@Nullable Object o) {
 		return o instanceof LuaFunction;
 	}
 
@@ -227,7 +228,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a userdata, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua userdata
 	 */
-	public static boolean isUserdata(Object o) {
+	public static boolean isUserdata(@Nullable Object o) {
 		return typeOf(o) == USERDATA;
 	}
 
@@ -240,7 +241,7 @@ public enum LuaType {
 	 * @param o  the object to test for being full userdata, may be {@code null}
 	 * @return  {@code true} iff {@code o} is full userdata
 	 */
-	public static boolean isFullUserdata(Object o) {
+	public static boolean isFullUserdata(@Nullable Object o) {
 		return o instanceof Userdata;
 	}
 
@@ -254,7 +255,7 @@ public enum LuaType {
 	 * @param o  the object to test for being light userdata, may be {@code null}
 	 * @return  {@code true} iff {@code o} is light userdata
 	 */
-	public static boolean isLightUserdata(Object o) {
+	public static boolean isLightUserdata(@Nullable Object o) {
 		return !isFullUserdata(o) && isUserdata(o);
 	}
 
@@ -266,7 +267,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a Lua thread, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua thread
 	 */
-	public static boolean isThread(Object o) {
+	public static boolean isThread(@Nullable Object o) {
 		return o instanceof Coroutine;
 	}
 
@@ -278,7 +279,7 @@ public enum LuaType {
 	 * @param o  the object to test for being a Lua table, may be {@code null}
 	 * @return  {@code true} iff {@code o} is a Lua table
 	 */
-	public static boolean isTable(Object o) {
+	public static boolean isTable(@Nullable Object o) {
 		return o instanceof Table;
 	}
 

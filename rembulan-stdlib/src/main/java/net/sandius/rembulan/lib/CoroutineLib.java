@@ -57,6 +57,7 @@ import net.sandius.rembulan.runtime.ProtectedResumable;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -313,7 +314,7 @@ public final class CoroutineLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			Coroutine coroutine = nextCoroutine(args, name());
-			Object[] resumeArgs = args.copyRemaining();
+			@Nullable Object[] resumeArgs = args.copyRemaining();
 
 			context.getReturnBuffer().setTo();
 
@@ -326,7 +327,7 @@ public final class CoroutineLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			ReturnBuffer rbuf = context.getReturnBuffer();
 			ArrayList<Object> result = new ArrayList<>();
 			result.add(Boolean.TRUE);
@@ -335,7 +336,7 @@ public final class CoroutineLib {
 		}
 
 		@Override
-		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
 			context.getReturnBuffer().setTo(Boolean.FALSE, error);
 		}
 
@@ -359,7 +360,7 @@ public final class CoroutineLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// no-op, the resume arguments are on the stack already
 		}
 
@@ -451,7 +452,7 @@ public final class CoroutineLib {
 		}
 
 		@Override
-		public void invoke(ExecutionContext context, Object[] args) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
 			context.getReturnBuffer().setTo();
 			try {
 				context.resume(coroutine, args);
@@ -462,24 +463,24 @@ public final class CoroutineLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// no-op
 		}
 
 		@Override
-		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
 			throw LuaRuntimeException.ofErrorObject(withPosition(context, error));
 		}
 
 		@Override
-		public void resumeException(ExecutionContext context, Object suspendedState, Throwable exception) throws ResolvedControlThrowable {
+		public void resumeException(ExecutionContext context, @Nullable Object suspendedState, Throwable exception) throws ResolvedControlThrowable {
 			// raised again, keeping the stack trace of the coroutine's error
 			Object error = withPosition(context, Conversions.toErrorObject(exception));
 			throw LuaRuntimeException.ofErrorObject(error, exception);
 		}
 
 		/** A string error object with the position of the caller in front of it, as in Lua. */
-		private static Object withPosition(ExecutionContext context, Object error) {
+		private static @Nullable Object withPosition(ExecutionContext context, @Nullable Object error) {
 			if (error instanceof ByteString || error instanceof String) {
 				List<CallFrame> callers = CallFrame.callers(context);
 				CallFrame caller = callers.isEmpty() ? null : callers.get(0);

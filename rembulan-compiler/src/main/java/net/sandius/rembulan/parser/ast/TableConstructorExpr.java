@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -30,15 +32,15 @@ public class TableConstructorExpr extends Expr {
 
 	public static class FieldInitialiser {
 
-		private final Expr keyExpr;  // may be null
+		private final @Nullable Expr keyExpr;  // may be null
 		private final Expr valueExpr;
 
-		public FieldInitialiser(Expr keyExpr, Expr valueExpr) {
+		public FieldInitialiser(@Nullable Expr keyExpr, Expr valueExpr) {
 			this.keyExpr = keyExpr;
 			this.valueExpr = Objects.requireNonNull(valueExpr);
 		}
 
-		public Expr key() {
+		public @Nullable Expr key() {
 			return keyExpr;
 		}
 
@@ -46,7 +48,7 @@ public class TableConstructorExpr extends Expr {
 			return valueExpr;
 		}
 
-		public FieldInitialiser update(Expr keyExpr, Expr valueExpr) {
+		public FieldInitialiser update(@Nullable Expr keyExpr, Expr valueExpr) {
 			if (Objects.equals(this.keyExpr, keyExpr) && this.valueExpr.equals(valueExpr)) {
 				return this;
 			}

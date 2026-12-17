@@ -16,19 +16,21 @@
 
 package net.sandius.rembulan.lib.luajava;
 
+import org.jspecify.annotations.Nullable;
+
 interface ParameterMappingVisitor<T> {
 
-	T visitReferenceParameter(Class<?> clazz, Object arg);
+	@Nullable T visitReferenceParameter(Class<?> clazz, @Nullable Object arg);
 
-	T visitLongParameter(Object arg);
-	T visitIntParameter(Object arg);
-	T visitShortParameter(Object arg);
-	T visitByteParameter(Object arg);
-	T visitCharParameter(Object arg);
+	@Nullable T visitLongParameter(@Nullable Object arg);
+	@Nullable T visitIntParameter(@Nullable Object arg);
+	@Nullable T visitShortParameter(@Nullable Object arg);
+	@Nullable T visitByteParameter(@Nullable Object arg);
+	@Nullable T visitCharParameter(@Nullable Object arg);
 
-	T visitDoubleParameter(Object arg);
-	T visitFloatParameter(Object arg);
+	@Nullable T visitDoubleParameter(@Nullable Object arg);
+	@Nullable T visitFloatParameter(@Nullable Object arg);
 
-	T visitBooleanParameter(Object arg);
+	@Nullable T visitBooleanParameter(@Nullable Object arg);
 
 }

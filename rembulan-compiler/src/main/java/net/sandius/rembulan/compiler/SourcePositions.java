@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler;
 
 import net.sandius.rembulan.parser.ast.SourceInfo;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -71,7 +72,7 @@ public final class SourcePositions {
 	 * @param owner  the source info of the statement or function
 	 * @return  the positions, in the order of the names; empty if unknown
 	 */
-	public List<SourceInfo> names(SourceInfo owner) {
+	public List<SourceInfo> names(@Nullable SourceInfo owner) {
 		List<SourceInfo> result = owner != null ? namePositions.get(owner) : null;
 		return result != null ? result : Collections.<SourceInfo>emptyList();
 	}
@@ -82,7 +83,7 @@ public final class SourcePositions {
 	 * @param call  the source info of the call
 	 * @return  the position, or {@code null} if unknown
 	 */
-	public SourceInfo callStart(SourceInfo call) {
+	public @Nullable SourceInfo callStart(@Nullable SourceInfo call) {
 		return call != null ? callStarts.get(call) : null;
 	}
 
@@ -93,7 +94,7 @@ public final class SourcePositions {
 	 * @param call  the source info of the call
 	 * @return  the position after its arguments, or {@code null} if unknown
 	 */
-	public SourceInfo callEnd(SourceInfo call) {
+	public @Nullable SourceInfo callEnd(@Nullable SourceInfo call) {
 		return call != null ? callEnds.get(call) : null;
 	}
 

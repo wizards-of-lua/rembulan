@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 /**
@@ -183,7 +185,7 @@ public final class Metatables {
 	 *
 	 * @throws NullPointerException  if {@code o} or {@code event} is {@code null}
 	 */
-	public static Object getMetamethod(ByteString event, LuaObject o) {
+	public static @Nullable Object getMetamethod(ByteString event, LuaObject o) {
 		Objects.requireNonNull(event);
 		Objects.requireNonNull(o);
 
@@ -211,7 +213,7 @@ public final class Metatables {
 	 *
 	 * @throws NullPointerException  if {@code metatableProvider} or {@code event} is {@code null}
 	 */
-	public static Object getMetamethod(MetatableProvider metatableProvider, ByteString event, Object o) {
+	public static @Nullable Object getMetamethod(MetatableProvider metatableProvider, ByteString event, @Nullable Object o) {
 		Objects.requireNonNull(event);
 		// o can be null
 
@@ -242,7 +244,7 @@ public final class Metatables {
 	 *
 	 * @throws NullPointerException  if {@code metatableProvider} or {@code event} is {@code null}
 	 */
-	public static Object binaryHandlerFor(MetatableProvider metatableProvider, ByteString event, Object a, Object b) {
+	public static @Nullable Object binaryHandlerFor(MetatableProvider metatableProvider, ByteString event, @Nullable Object a, @Nullable Object b) {
 		Objects.requireNonNull(metatableProvider);
 		Objects.requireNonNull(event);
 		Object ma = Metatables.getMetamethod(metatableProvider, event, a);

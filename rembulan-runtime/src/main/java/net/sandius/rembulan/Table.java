@@ -18,6 +18,7 @@ package net.sandius.rembulan;
 
 import net.sandius.rembulan.runtime.Dispatch;
 import net.sandius.rembulan.runtime.ExecutionContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.Set;
@@ -50,7 +51,7 @@ public abstract class Table extends LuaObject {
 	 * @return  the value associated with {@code key}, or {@code null} when there is no
 	 *          value associated with {@code key} in this table
 	 */
-	public abstract Object rawget(Object key);
+	public abstract @Nullable Object rawget(@Nullable Object key);
 
 	/**
 	 * Retrieves the value associated with the given integer {@code idx}, returning
@@ -68,7 +69,7 @@ public abstract class Table extends LuaObject {
 	 * @return  the value associated with {@code idx}, or {@code null} when there is no
 	 *          value associated with {@code idx} in this table
 	 */
-	public Object rawget(long idx) {
+	public @Nullable Object rawget(long idx) {
 		return rawget(Long.valueOf(idx));
 	}
 
@@ -98,7 +99,7 @@ public abstract class Table extends LuaObject {
 	 *
 	 * @throws IllegalArgumentException  when {@code key} is {@code null} or a <i>NaN</i>
 	 */
-	public abstract void rawset(Object key, Object value);
+	public abstract void rawset(@Nullable Object key, @Nullable Object value);
 
 	/**
 	 * Sets the value associated with the integer key {@code idx} to {@code value}.
@@ -115,7 +116,7 @@ public abstract class Table extends LuaObject {
 	 * @param idx  the integer key
 	 * @param value  the value to associate with {@code idx}, may be {@code null}
 	 */
-	public void rawset(long idx, Object value) {
+	public void rawset(long idx, @Nullable Object value) {
 		rawset(Long.valueOf(idx), value);
 	}
 
@@ -204,7 +205,7 @@ public abstract class Table extends LuaObject {
 	 *
 	 * @return  an initial key for iteration through all keys in this table
 	 */
-	public abstract Object initialKey();
+	public abstract @Nullable Object initialKey();
 
 	/**
 	 * Returns the next key for iterating through the set of keys in this table.
@@ -225,12 +226,12 @@ public abstract class Table extends LuaObject {
 	 * @throws IllegalArgumentException  when no value is associated with {@code key}
 	 *                                   in this table, or {@code key} is {@code null}
 	 */
-	public abstract Object successorKeyOf(Object key);
+	public abstract @Nullable Object successorKeyOf(Object key);
 
 	/**
 	 * The metatable of this table, may be {@code null}.
 	 */
-	private Table metatable;
+	private @Nullable Table metatable;
 
 	/**
 	 * A weak set containing the references to tables this table is a metatable of.
@@ -259,7 +260,7 @@ public abstract class Table extends LuaObject {
 	 * @return  previous metatable associated with this object
 	 */
 	@Override
-	public Table setMetatable(Table mt) {
+	public @Nullable Table setMetatable(@Nullable Table mt) {
 
 		// not thread-safe!
 
@@ -290,7 +291,7 @@ public abstract class Table extends LuaObject {
 	}
 
 	@Override
-	public Table getMetatable() {
+	public @Nullable Table getMetatable() {
 		// not thread-safe!
 		return metatable;
 	}
@@ -311,7 +312,7 @@ public abstract class Table extends LuaObject {
 	 * @param key  the key, may be {@code null}
 	 * @param value  the value, may be {@code null}
 	 */
-	protected void updateBasetableModes(Object key, Object value) {
+	protected void updateBasetableModes(@Nullable Object key, @Nullable Object value) {
 		// not thread-safe!
 		if (Metatables.MT_MODE.equals(key)) {
 			boolean wk = false;

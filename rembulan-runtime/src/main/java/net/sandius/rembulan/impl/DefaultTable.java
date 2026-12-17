@@ -21,6 +21,7 @@ import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.TableFactory;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -52,10 +53,10 @@ public class DefaultTable extends Table {
 	private static final Object[] DUMMY_VALUES = new Object[1];
 	private static final int[] DUMMY_NEXT = new int[1];
 
-	private Object[] array;
+	private @Nullable Object[] array;
 
 	private Object[] keys;
-	private Object[] values;
+	private @Nullable Object[] values;
 	private int[] next;  // the offset of the next node in the chain, 0 at its end
 
 	// the nodes from lastFree on are taken; -1 for the dummy node part
@@ -216,9 +217,9 @@ public class DefaultTable extends Table {
 	}
 
 	private void resize(int arraySize, int nodeCount) {
-		Object[] oldArray = array;
+		@Nullable Object[] oldArray = array;
 		Object[] oldKeys = keys;
-		Object[] oldValues = values;
+		@Nullable Object[] oldValues = values;
 		int oldNodeCount = nodeCount();
 
 		if (arraySize > oldArray.length) {
@@ -308,7 +309,7 @@ public class DefaultTable extends Table {
 	}
 
 	// key must not be in the table
-	private void insert(Object key, Object value) {
+	private void insert(Object key, @Nullable Object value) {
 		int mp = mainPosition(key);
 		if (values[mp] != null || lastFree < 0) {
 			// the main position is taken
@@ -347,7 +348,7 @@ public class DefaultTable extends Table {
 		values[mp] = value;
 	}
 
-	private void set(long key, Object value) {
+	private void set(long key, @Nullable Object value) {
 		if (key > 0 && key <= array.length) {
 			array[(int) key - 1] = value;
 		}
@@ -362,7 +363,7 @@ public class DefaultTable extends Table {
 		}
 	}
 
-	private void set(Object key, Object value) {
+	private void set(Object key, @Nullable Object value) {
 		if (key instanceof Long) {
 			set(((Long) key).longValue(), value);
 		}
@@ -378,7 +379,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public Object rawget(Object key) {
+	public @Nullable Object rawget(@Nullable Object key) {
 		key = Conversions.normaliseKey(key);
 		if (key instanceof Long) {
 			return rawget(((Long) key).longValue());
@@ -393,7 +394,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public Object rawget(long idx) {
+	public @Nullable Object rawget(long idx) {
 		if (idx > 0 && idx <= array.length) {
 			return array[(int) idx - 1];
 		}
@@ -404,7 +405,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public void rawset(Object key, Object value) {
+	public void rawset(@Nullable Object key, @Nullable Object value) {
 		key = Conversions.normaliseKey(key);
 
 		if (key == null) {
@@ -421,7 +422,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public void rawset(long idx, Object value) {
+	public void rawset(long idx, @Nullable Object value) {
 		set(idx, Conversions.canonicalRepresentationOf(value));
 	}
 
@@ -499,7 +500,7 @@ public class DefaultTable extends Table {
 	}
 
 	// the first key from the index on: the array part first, then the node part
-	private Object keyFrom(int index) {
+	private @Nullable Object keyFrom(int index) {
 		int i = index;
 		for (; i < array.length; i++) {
 			if (array[i] != null) {
@@ -515,7 +516,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public Object initialKey() {
+	public @Nullable Object initialKey() {
 		return keyFrom(0);
 	}
 
@@ -542,7 +543,7 @@ public class DefaultTable extends Table {
 	}
 
 	@Override
-	public Object successorKeyOf(Object key) {
+	public @Nullable Object successorKeyOf(Object key) {
 		key = Conversions.canonicalRepresentationOf(key);
 
 		if (key instanceof Long) {

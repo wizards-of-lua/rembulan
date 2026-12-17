@@ -17,4 +17,7 @@
 /**
  * The default implementation of the I/O library.
  */
+@NullMarked
 package net.sandius.rembulan.lib.io;
+
+import org.jspecify.annotations.NullMarked;

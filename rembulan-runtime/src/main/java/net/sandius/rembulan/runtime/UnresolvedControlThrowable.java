@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -46,9 +47,9 @@ import java.util.Objects;
 public final class UnresolvedControlThrowable extends Throwable {
 
 	private final ControlThrowablePayload payload;
-	private final Cons<ResumeInfo> resumeStack;
+	private final @Nullable Cons<ResumeInfo> resumeStack;
 
-	UnresolvedControlThrowable(ControlThrowablePayload payload, Cons<ResumeInfo> resumeStack) {
+	UnresolvedControlThrowable(ControlThrowablePayload payload, @Nullable Cons<ResumeInfo> resumeStack) {
 		super(null, null, true, false);
 		this.payload = Objects.requireNonNull(payload);
 		this.resumeStack = resumeStack;
@@ -74,7 +75,7 @@ public final class UnresolvedControlThrowable extends Throwable {
 	 *
 	 * @throws NullPointerException  if {@code resumable} is {@code null}
 	 */
-	public ResolvedControlThrowable resolve(Resumable resumable, Object suspendedState) {
+	public ResolvedControlThrowable resolve(Resumable resumable, @Nullable Object suspendedState) {
 		return new ResolvedControlThrowable(payload,
 				new Cons<>(new ResumeInfo(resumable, suspendedState), resumeStack));
 	}

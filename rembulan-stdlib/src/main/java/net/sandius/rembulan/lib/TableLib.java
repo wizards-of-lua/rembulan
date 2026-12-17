@@ -59,6 +59,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Objects;
@@ -319,7 +320,7 @@ public final class TableLib {
 
 	// the next argument if it is a table, or if its metatable has the fields given by what;
 	// else a BadArgumentException (table expected)
-	private static Object nextTableLike(ExecutionContext context, ArgumentIterator args, int what) {
+	private static @Nullable Object nextTableLike(ExecutionContext context, ArgumentIterator args, int what) {
 		// no value counts as nil
 		Object o = args.hasNext() ? args.peek() : null;
 		if (o instanceof Table || (context.getMetatable(o) != null
@@ -346,15 +347,15 @@ public final class TableLib {
 
 			public final int state;
 
-			public final Object t;
-			public final ArgumentIterator args;
-			public final ByteString sep;
+			public final @Nullable Object t;
+			public final @Nullable ArgumentIterator args;
+			public final @Nullable ByteString sep;
 			public final long i;
 			public final long j;
 			public final long k;
 			public final ByteStringBuilder bld;
 
-			public SuspendedState(int state, Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld) {
+			public SuspendedState(int state, @Nullable Object t, @Nullable ArgumentIterator args, @Nullable ByteString sep, long i, long j, long k, ByteStringBuilder bld) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -379,7 +380,7 @@ public final class TableLib {
 			}
 		}
 
-		private static void appendToBuilder(ByteStringBuilder bld, long index, Object o, WorkMeter bytes) {
+		private static void appendToBuilder(ByteStringBuilder bld, long index, @Nullable Object o, WorkMeter bytes) {
 			ByteString s = Conversions.stringValueOf(o);
 			if (s != null) {
 				bytes.addAppend(s.length());
@@ -414,7 +415,7 @@ public final class TableLib {
 		private static final int STATE_BEFORE_LOOP = 2;
 		private static final int STATE_LOOP = 3;
 
-		private void run(ExecutionContext context, int state, Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld)
+		private void run(ExecutionContext context, int state, @Nullable Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -532,7 +533,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			run(context, ss.state, ss.t, ss.args, ss.sep, ss.i, ss.j, ss.k, ss.bld);
 		}
@@ -549,13 +550,13 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Object t;
-			public final ArgumentIterator args;
+			public final @Nullable Object t;
+			public final @Nullable ArgumentIterator args;
 			public final long pos;
 			public final long len;
-			public final Object value;
+			public final @Nullable Object value;
 
-			private SuspendedState(int state, Object t, ArgumentIterator args, long pos, long len, Object value) {
+			private SuspendedState(int state, @Nullable Object t, @Nullable ArgumentIterator args, long pos, long len, @Nullable Object value) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -588,7 +589,7 @@ public final class TableLib {
 		}
 
 		// the meter charges the work, so that the scheduler can stop a call that takes too long
-		private static void rawInsert(Table t, long pos, long len, Object value, WorkMeter meter) {
+		private static void rawInsert(Table t, long pos, long len, @Nullable Object value, WorkMeter meter) {
 			for (long k = len + 1; k > pos; k--) {
 				meter.step();
 				t.rawset(k, t.rawget(k - 1));
@@ -609,7 +610,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			switch (ss.state >> PHASE_SHIFT) {
 				case _LEN:  _len(context, ss.state, ss.t, ss.args); break;
@@ -619,7 +620,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _len(ExecutionContext context, int state, Object t, ArgumentIterator args)
+		private void _len(ExecutionContext context, int state, @Nullable Object t, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 
 			// __len is defined, must go through Dispatch
@@ -649,7 +650,7 @@ public final class TableLib {
 			run_args(context, t, args, len);
 		}
 
-		private void run_args(ExecutionContext context, Object t, ArgumentIterator args, long len)
+		private void run_args(ExecutionContext context, @Nullable Object t, ArgumentIterator args, long len)
 				throws ResolvedControlThrowable {
 
 			final long pos;
@@ -674,7 +675,7 @@ public final class TableLib {
 			start_loop(context, t, pos, len, value);
 		}
 
-		private void start_loop(ExecutionContext context, Object t, long pos, long len, Object value)
+		private void start_loop(ExecutionContext context, @Nullable Object t, long pos, long len, @Nullable Object value)
 				throws ResolvedControlThrowable {
 
 			// check whether we can use raw accesses instead of having to go through
@@ -692,7 +693,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _loop(ExecutionContext context, int state, Object t, long pos, long k, Object value)
+		private void _loop(ExecutionContext context, int state, @Nullable Object t, long pos, long k, @Nullable Object value)
 				throws ResolvedControlThrowable {
 
 			// came from start_loop in the invoke path
@@ -735,7 +736,7 @@ public final class TableLib {
 			_end(context, state, t, pos, value);
 		}
 
-		private void _end(ExecutionContext context, int state, Object t, long pos, Object value)
+		private void _end(ExecutionContext context, int state, @Nullable Object t, long pos, @Nullable Object value)
 				throws ResolvedControlThrowable {
 			try {
 				switch (state) {
@@ -771,15 +772,15 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Object a1;
-			public final Object a2;
+			public final @Nullable Object a1;
+			public final @Nullable Object a2;
 			public final long f;
 			public final long t;
 			public final long idx;
 			public final long num;
 			public final boolean asc;
 
-			private SuspendedState(int state, Object a1, Object a2, long f, long t, long idx, long num, boolean asc) {
+			private SuspendedState(int state, @Nullable Object a1, @Nullable Object a2, long f, long t, long idx, long num, boolean asc) {
 				this.state = state;
 				this.a1 = a1;
 				this.a2 = a2;
@@ -856,7 +857,7 @@ public final class TableLib {
 			}
 		}
 
-		private void start(ExecutionContext context, Object a1, Object a2, long f, long t, long num, boolean overlap)
+		private void start(ExecutionContext context, @Nullable Object a1, @Nullable Object a2, long f, long t, long num, boolean overlap)
 				throws ResolvedControlThrowable {
 
 			if (a1 instanceof Table && a2 instanceof Table
@@ -890,7 +891,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _run(ExecutionContext context, int state, Object a1, Object a2, long f, long t, long idx, long num, boolean asc)
+		private void _run(ExecutionContext context, int state, @Nullable Object a1, @Nullable Object a2, long f, long t, long idx, long num, boolean asc)
 				throws ResolvedControlThrowable {
 
 			// charges the work, so that the scheduler can stop a call that takes too long
@@ -928,7 +929,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			if (ss.state == STATE_EQ) {
 				start(context, ss.a1, ss.a2, ss.f, ss.t, ss.num, Conversions.booleanValueOf(context.getReturnBuffer().get0()));
@@ -976,13 +977,13 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Object t;
-			public final ArgumentIterator args;
+			public final @Nullable Object t;
+			public final @Nullable ArgumentIterator args;
 			public final long pos;
 			public final long len;
-			public final Object result;
+			public final @Nullable Object result;
 
-			private SuspendedState(int state, Object t, ArgumentIterator args, long pos, long len, Object result) {
+			private SuspendedState(int state, @Nullable Object t, @Nullable ArgumentIterator args, long pos, long len, @Nullable Object result) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -1020,7 +1021,7 @@ public final class TableLib {
 		}
 
 		// the meter charges the work, so that the scheduler can stop a call that takes too long
-		private static Object rawRemove(Table t, long pos, long len, WorkMeter meter) {
+		private static @Nullable Object rawRemove(Table t, long pos, long len, WorkMeter meter) {
 			Object result = t.rawget(pos);
 
 			if (pos == 0 || pos == len || pos == len + 1) {
@@ -1052,7 +1053,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			switch (ss.state >> PHASE_SHIFT) {
 				case _LEN:   _len(context, ss.state, ss.t, ss.args); break;
@@ -1063,7 +1064,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _len(ExecutionContext context, int state, Object t, ArgumentIterator args)
+		private void _len(ExecutionContext context, int state, @Nullable Object t, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 
 			// __len is defined, must go through Dispatch
@@ -1093,7 +1094,7 @@ public final class TableLib {
 			run_args(context, t, args, len);
 		}
 
-		private void run_args(ExecutionContext context, Object t, ArgumentIterator args, long len)
+		private void run_args(ExecutionContext context, @Nullable Object t, ArgumentIterator args, long len)
 				throws ResolvedControlThrowable {
 
 			final long pos;
@@ -1112,7 +1113,7 @@ public final class TableLib {
 			start_loop(context, t, pos, len);
 		}
 
-		private void start_loop(ExecutionContext context, Object t, long pos, long len)
+		private void start_loop(ExecutionContext context, @Nullable Object t, long pos, long len)
 				throws ResolvedControlThrowable {
 
 			// check whether we can use raw accesses instead of having to go through
@@ -1130,7 +1131,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _get_result(ExecutionContext context, int state, Object t, long pos, long len)
+		private void _get_result(ExecutionContext context, int state, @Nullable Object t, long pos, long len)
 				throws ResolvedControlThrowable {
 
 			final Object result;
@@ -1163,7 +1164,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _loop(ExecutionContext context, int state, Object t, long k, long len, Object result)
+		private void _loop(ExecutionContext context, int state, @Nullable Object t, long k, long len, @Nullable Object result)
 				throws ResolvedControlThrowable {
 
 			// came from start_loop in the invoke path
@@ -1205,7 +1206,7 @@ public final class TableLib {
 			_erase(context, _ERASE_PREPARE, t, len, result);
 		}
 
-		private void _erase(ExecutionContext context, int state, Object t, long idx, Object result)
+		private void _erase(ExecutionContext context, int state, @Nullable Object t, long idx, @Nullable Object result)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1273,9 +1274,9 @@ public final class TableLib {
 
 			public final int state;
 
-			public final ArgumentIterator args;
-			public final Object t;
-			public final LuaFunction comp;
+			public final @Nullable ArgumentIterator args;
+			public final @Nullable Object t;
+			public final @Nullable LuaFunction comp;
 
 			// the interval being sorted, the pivot's index, the partition's indices
 			public final long lo;
@@ -1286,15 +1287,15 @@ public final class TableLib {
 			public final long j;
 
 			// the pivot and the values being compared or swapped
-			public final Object pivot;
-			public final Object x;
-			public final Object y;
+			public final @Nullable Object pivot;
+			public final @Nullable Object x;
+			public final @Nullable Object y;
 
-			public final Pending pending;
+			public final @Nullable Pending pending;
 
-			private SuspendedState(int state, ArgumentIterator args, Object t, LuaFunction comp,
+			private SuspendedState(int state, @Nullable ArgumentIterator args, @Nullable Object t, @Nullable LuaFunction comp,
 								   long lo, long up, int rnd, long p, long i, long j,
-								   Object pivot, Object x, Object y, Pending pending) {
+								   @Nullable Object pivot, @Nullable Object x, @Nullable Object y, @Nullable Pending pending) {
 				this.state = state;
 				this.args = args;
 				this.t = t;
@@ -1321,9 +1322,9 @@ public final class TableLib {
 			public final long up;
 			public final int rnd;
 			public final long n;
-			public final Pending next;
+			public final @Nullable Pending next;
 
-			private Pending(long lo, long up, int rnd, long n, Pending next) {
+			private Pending(long lo, long up, int rnd, long n, @Nullable Pending next) {
 				this.lo = lo;
 				this.up = up;
 				this.rnd = rnd;
@@ -1347,7 +1348,7 @@ public final class TableLib {
 
 		}
 
-		private void fetchLen(ExecutionContext context, int state, ArgumentIterator args, Object t)
+		private void fetchLen(ExecutionContext context, int state, ArgumentIterator args, @Nullable Object t)
 				throws ResolvedControlThrowable {
 
 			long len = 0;
@@ -1370,7 +1371,7 @@ public final class TableLib {
 			prepareLoop(context, args, t, len);
 		}
 
-		private void prepareLoop(ExecutionContext context, ArgumentIterator args, Object t, long len)
+		private void prepareLoop(ExecutionContext context, ArgumentIterator args, @Nullable Object t, long len)
 			throws ResolvedControlThrowable {
 
 			if (len >= Integer.MAX_VALUE) {
@@ -1405,9 +1406,9 @@ public final class TableLib {
 		}
 
 		// PUC-Lua's auxsort, with its recursive calls turned into the pending intervals
-		private void sort(ExecutionContext context, int state, Object t, LuaFunction comp,
+		private void sort(ExecutionContext context, int state, @Nullable Object t, @Nullable LuaFunction comp,
 						  long lo, long up, int rnd, long p, long i, long j,
-						  Object pivot, Object x, Object y, Pending pending)
+						  @Nullable Object pivot, @Nullable Object x, @Nullable Object y, @Nullable Pending pending)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1626,7 +1627,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _lt(ExecutionContext context, LuaFunction comp, Object a, Object b)
+		private void _lt(ExecutionContext context, @Nullable LuaFunction comp, @Nullable Object a, @Nullable Object b)
 				throws UnresolvedControlThrowable {
 
 			if (comp != null) {
@@ -1734,7 +1735,7 @@ public final class TableLib {
 			}
 		}
 
-		private static void swap(Table t, long a, long b, Object va, Object vb) {
+		private static void swap(Table t, long a, long b, @Nullable Object va, @Nullable Object vb) {
 			t.rawset(a, vb);
 			t.rawset(b, va);
 		}
@@ -1749,7 +1750,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			if (ss.state < STATE_LOOP) {
 				fetchLen(context, ss.state, ss.args, ss.t);
@@ -1772,13 +1773,13 @@ public final class TableLib {
 
 			public final int state;
 
-			public final Object obj;
+			public final @Nullable Object obj;
 			public final long i;
 			public final long j;
 			public final long k;
 			public final ArrayList<Object> result;
 
-			public SuspendedState(int state, Object obj, long i, long j, long k, ArrayList<Object> result) {
+			public SuspendedState(int state, @Nullable Object obj, long i, long j, long k, ArrayList<Object> result) {
 				this.state = state;
 				this.obj = obj;
 				this.i = i;
@@ -1818,7 +1819,7 @@ public final class TableLib {
 		private static final int STATE_BEFORE_LOOP = 2;
 		private static final int STATE_LOOP = 3;
 
-		private void run(ExecutionContext context, int state, Object obj, long i, long j, long k, ArrayList<Object> result)
+		private void run(ExecutionContext context, int state, @Nullable Object obj, long i, long j, long k, ArrayList<Object> result)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1925,7 +1926,7 @@ public final class TableLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			run(context, ss.state, ss.obj, ss.i, ss.j, ss.k, ss.result);
 		}

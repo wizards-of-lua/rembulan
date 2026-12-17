@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.util;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -37,7 +39,7 @@ public class Cons<T> {
 	/**
 	 * The tail of the list.
 	 */
-	public final Cons<T> cdr;
+	public final @Nullable Cons<T> cdr;
 
 	/**
 	 * The length of the list (so that {@link #length(Cons)} takes constant time).
@@ -52,7 +54,7 @@ public class Cons<T> {
 	 *
 	 * @throws NullPointerException  if {@code car} is {@code null}
 	 */
-	public Cons(T car, Cons<T> cdr) {
+	public Cons(T car, @Nullable Cons<T> cdr) {
 		this.car = Objects.requireNonNull(car);
 		this.cdr = cdr;
 		this.length = cdr != null ? cdr.length + 1 : 1;
@@ -77,7 +79,7 @@ public class Cons<T> {
 	 * @throws NullPointerException  if {@code elems} is {@code null}, or any element
 	 *                               in {@code elems} is {@code null}
 	 */
-	public static <T> Cons<T> fromArray(T[] elems) {
+	public static <T> @Nullable Cons<T> fromArray(T[] elems) {
 		Cons<T> car = null;
 		for (int i = elems.length - 1; i >= 0; i--) {
 			car = new Cons<>(elems[i], car);
@@ -96,7 +98,7 @@ public class Cons<T> {
 	 *                               in {@code elems} is {@code null}
 	 */
 	@SafeVarargs
-	public static <T> Cons<T> fromArgs(T... elems) {
+	public static <T> @Nullable Cons<T> fromArgs(T... elems) {
 		return fromArray(elems);
 	}
 
@@ -110,11 +112,11 @@ public class Cons<T> {
 	 * @throws NullPointerException  if {@code list} is {@code null}, or any element
 	 *                               in {@code list} is {@code null}
 	 */
-	public static <T> Cons<T> fromList(List<T> list) {
+	public static <T> @Nullable Cons<T> fromList(List<T> list) {
 		return fromIterator(list.iterator());
 	}
 
-	private static <T> Cons<T> fromIterator(Iterator<T> iterator) {
+	private static <T> @Nullable Cons<T> fromIterator(Iterator<T> iterator) {
 		if (iterator.hasNext()) {
 			return new Cons<>(iterator.next(), fromIterator(iterator));
 		}
@@ -134,7 +136,7 @@ public class Cons<T> {
 	 *
 	 * @throws NullPointerException  if {@code separator} is {@code null}
 	 */
-	public static String toString(Cons<?> cons, String separator) {
+	public static String toString(@Nullable Cons<?> cons, String separator) {
 		Objects.requireNonNull(separator);
 
 		StringBuilder bld = new StringBuilder();
@@ -162,7 +164,7 @@ public class Cons<T> {
 	 *          cons list
 	 */
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 
@@ -195,7 +197,7 @@ public class Cons<T> {
 	 * @param prefix  cons list to prepend to this cons list, may be {@code null} (i.e., empty)
 	 * @return  this list with the contents of {@code prefix} prepended
 	 */
-	public Cons<T> prepend(Cons<T> prefix) {
+	public Cons<T> prepend(@Nullable Cons<T> prefix) {
 		if (prefix == null) {
 			return this;
 		}
@@ -215,7 +217,7 @@ public class Cons<T> {
 	 * @param cons  cons list to get the length of, may be {@code null} (i.e., empty)
 	 * @return  the length of {@code cons}
 	 */
-	public static int length(Cons<?> cons) {
+	public static int length(@Nullable Cons<?> cons) {
 		return cons != null ? cons.length : 0;
 	}
 
@@ -231,7 +233,7 @@ public class Cons<T> {
 	 * @return  the {@code idx}-th element of {@code cons}, or {@code null} if no such
 	 *          element exists
 	 */
-	public static <T> T get(Cons<T> cons, int idx) {
+	public static <T> @Nullable T get(@Nullable Cons<T> cons, int idx) {
 		if (idx < 0) {
 			return null;
 		}
@@ -255,7 +257,7 @@ public class Cons<T> {
 	 *
 	 * @throws IllegalArgumentException  if {@code num} is negative
 	 */
-	public static <T> Cons<T> drop(Cons<T> cons, int num) {
+	public static <T> @Nullable Cons<T> drop(@Nullable Cons<T> cons, int num) {
 		if (num < 0) {
 			throw new IllegalArgumentException("num must be non-negative");
 		}
@@ -279,7 +281,7 @@ public class Cons<T> {
 	 * @param <T>  element type
 	 * @return  a list consisting of all elements of {@code left} followed by {@code right}
 	 */
-	public static <T> Cons<T> concatenate(Cons<T> left, Cons<T> right) {
+	public static <T> @Nullable Cons<T> concatenate(@Nullable Cons<T> left, @Nullable Cons<T> right) {
 		if (left == null) return right;
 		if (right == null) return left;
 		return right.prepend(left);
@@ -292,7 +294,7 @@ public class Cons<T> {
 	 * @param <T>  element type
 	 * @return  an iterator on {@code cons}
 	 */
-	public static <T> Iterator<T> newIterator(Cons<T> cons) {
+	public static <T> Iterator<T> newIterator(@Nullable Cons<T> cons) {
 		return new ConsIterator<T>(cons);
 	}
 
@@ -303,7 +305,7 @@ public class Cons<T> {
 	 * @param <T>  element type
 	 * @return  a cons list obtained by flattening {@code original}
 	 */
-	public static <T> Cons<T> flatten(Cons<Cons<T>> original) {
+	public static <T> @Nullable Cons<T> flatten(@Nullable Cons<Cons<T>> original) {
 		List<T> tmp = new ArrayList<T>();
 		Cons<Cons<T>> p = original;
 		while (p != null) {
@@ -325,14 +327,14 @@ public class Cons<T> {
 	 */
 	static class ConsIterator<T> implements Iterator<T> {
 
-		private Cons<T> p;
+		private @Nullable Cons<T> p;
 
 		/**
 		 * Constructs a new iterator with the starting position at {@code p}.
 		 *
 		 * @param p  the starting position, may be {@code null}
 		 */
-		public ConsIterator(Cons<T> p) {
+		public ConsIterator(@Nullable Cons<T> p) {
 			this.p = p;
 		}
 

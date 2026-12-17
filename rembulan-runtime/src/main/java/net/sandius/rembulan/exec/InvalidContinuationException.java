@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.exec;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * An exception thrown to indicate that an attempt to resume a continuation has failed
  * because the continuation object is invalid.
@@ -28,7 +30,7 @@ public class InvalidContinuationException extends RuntimeException {
 	 *
 	 * @param message  the message, may be {@code null}
 	 */
-	public InvalidContinuationException(String message) {
+	public InvalidContinuationException(@Nullable String message) {
 		super(message);
 	}
 

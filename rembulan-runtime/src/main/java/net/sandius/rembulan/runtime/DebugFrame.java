@@ -21,6 +21,7 @@ import net.sandius.rembulan.exec.Continuation;
 import net.sandius.rembulan.exec.InvalidContinuationException;
 import net.sandius.rembulan.impl.DefaultSavedState;
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -30,6 +31,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -52,7 +54,7 @@ public final class DebugFrame {
 	/** The function of this frame. */
 	public final Object function;
 	/** The chunk the function is in, or {@code null} if it has no debug info. */
-	public final String chunkName;
+	public final @Nullable String chunkName;
 	/** The line the frame stopped at, or 0 if unknown. */
 	public final int line;
 	/**
@@ -115,7 +117,7 @@ public final class DebugFrame {
 	private ResumeInfo resumeInfo;
 	private final Info info;
 
-	private DebugFrame(Object function, String chunkName, int line, int column, Place place,
+	private DebugFrame(Object function, @Nullable String chunkName, int line, int column, Place place,
 			Map<String, Object> locals, Coroutine coroutine, ResumeInfo resumeInfo, Info info) {
 		this.function = function;
 		this.chunkName = chunkName;
@@ -141,7 +143,7 @@ public final class DebugFrame {
 	 * @param name  the name of the local
 	 * @return  its value, or {@code null} if the frame has no such local
 	 */
-	public Object getLocal(String name) {
+	public @Nullable Object getLocal(String name) {
 		Variable v = sharedLocal(name);
 		return v != null ? v.get() : localValues.get(name);
 	}
@@ -153,13 +155,13 @@ public final class DebugFrame {
 	 * @param name  the name of the upvalue
 	 * @return  its value, or {@code null} if the function has no such upvalue
 	 */
-	public Object getUpvalue(String name) {
+	public @Nullable Object getUpvalue(String name) {
 		Variable v = upvalueVariable(name);
 		return v != null ? v.get() : null;
 	}
 
 	/** The register of the local that {@link #locals} shows under this name, or {@code null}. */
-	private Integer register(DefaultSavedState state, String name) {
+	private @Nullable Integer register(DefaultSavedState state, String name) {
 		Point p = info.points.get(state.resumptionPoint());
 		Integer register = null;
 		if (p != null) {
@@ -173,20 +175,20 @@ public final class DebugFrame {
 	}
 
 	/** The local of this name if closures share it (its {@link Variable}), else {@code null}. */
-	private Variable sharedLocal(String name) {
+	private @Nullable Variable sharedLocal(String name) {
 		if (info == null || !(resumeInfo.savedState instanceof DefaultSavedState)) {
 			return null;
 		}
 		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
 		Integer register = register(state, name);
-		Object[] regs = state.registers();
+		@Nullable Object[] regs = state.registers();
 		if (register == null || regs == null || register >= regs.length) {
 			return null;
 		}
 		return regs[register] instanceof Variable ? (Variable) regs[register] : null;
 	}
 
-	private Variable upvalueVariable(String name) {
+	private @Nullable Variable upvalueVariable(String name) {
 		for (Field f : UPVALUE_FIELDS.get(function.getClass())) {
 			if (f.getName().equals(name)) {
 				try {
@@ -210,14 +212,14 @@ public final class DebugFrame {
 	 * @param value  its new value
 	 * @return  {@code false} if the frame has no such local
 	 */
-	public boolean setLocal(String name, Object value) {
+	public boolean setLocal(String name, @Nullable Object value) {
 		if (info == null || coroutine == null
 				|| !(resumeInfo.savedState instanceof DefaultSavedState)) {
 			return false;
 		}
 		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
 		Integer register = register(state, name);
-		Object[] regs = state.registers(); // a copy
+		@Nullable Object[] regs = state.registers(); // a copy
 		if (register == null || regs == null || register >= regs.length) {
 			return false;
 		}
@@ -234,7 +236,7 @@ public final class DebugFrame {
 			}
 			resumeInfo = replacement;
 		}
-		localValues.put(name, value);
+		localValues.put(Objects.requireNonNull(name), value);
 		return true;
 	}
 
@@ -245,13 +247,13 @@ public final class DebugFrame {
 	 * @param value  its new value
 	 * @return  {@code false} if the function has no such upvalue
 	 */
-	public boolean setUpvalue(String name, Object value) {
+	public boolean setUpvalue(String name, @Nullable Object value) {
 		Variable v = upvalueVariable(name);
 		if (v == null) {
 			return false;
 		}
 		v.set(value);
-		upvalueValues.put(name, value);
+		upvalueValues.put(Objects.requireNonNull(name), value);
 		return true;
 	}
 
@@ -334,7 +336,7 @@ public final class DebugFrame {
 		Point p = info.points.get(state.resumptionPoint());
 		Map<String, Object> locals = new LinkedHashMap<>();
 		if (p != null) {
-			Object[] regs = state.registers();
+			@Nullable Object[] regs = state.registers();
 			for (Map.Entry<String, Integer> e : p.locals) {
 				Object value = e.getValue() < regs.length ? regs[e.getValue()] : null;
 				if (value instanceof Variable) {
@@ -398,7 +400,7 @@ public final class DebugFrame {
 		final Map<Integer, Point> points = new TreeMap<>();
 
 		Info(String chunkName, String encoded) {
-			this.chunkName = chunkName;
+			this.chunkName = Objects.requireNonNull(chunkName);
 			if (encoded.isEmpty()) {
 				return;
 			}
@@ -416,7 +418,7 @@ public final class DebugFrame {
 
 	private static final ClassValue<Info> INFO = new ClassValue<Info>() {
 		@Override
-		protected Info computeValue(Class<?> type) {
+		protected @Nullable Info computeValue(Class<?> type) {
 			try {
 				Field debug = type.getField(DEBUG_FIELD_NAME);
 				Field chunk = type.getField(CHUNK_FIELD_NAME);

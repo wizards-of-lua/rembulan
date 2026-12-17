@@ -17,4 +17,7 @@
 /**
  * IR transformations.
  */
+@NullMarked
 package net.sandius.rembulan.compiler.tf;
+
+import org.jspecify.annotations.NullMarked;

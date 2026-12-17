@@ -17,6 +17,7 @@
 package net.sandius.rembulan.parser.ast;
 
 import net.sandius.rembulan.LuaFormat;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -33,7 +34,7 @@ public final class Name {
 	}
 
 	@Override
-	public boolean equals(Object o) {
+	public boolean equals(@Nullable Object o) {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		Name name = (Name) o;

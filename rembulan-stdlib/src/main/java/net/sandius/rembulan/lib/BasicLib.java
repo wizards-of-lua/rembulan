@@ -56,6 +56,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -241,7 +242,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-dofile">
 	 *     the Lua 5.3 Reference Manual entry for <code>dofile</code></a>
 	 */
-	public static LuaFunction dofile(Object env, ChunkLoader loader, FileSystem fileSystem) {
+	public static LuaFunction dofile(@Nullable Object env, ChunkLoader loader, FileSystem fileSystem) {
 		return dofile(env, loader, fileSystem, null);
 	}
 
@@ -263,7 +264,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-dofile">
 	 *     the Lua 5.3 Reference Manual entry for <code>dofile</code></a>
 	 */
-	public static LuaFunction dofile(Object env, ChunkLoader loader, FileSystem fileSystem, InputStream in) {
+	public static LuaFunction dofile(@Nullable Object env, ChunkLoader loader, FileSystem fileSystem, @Nullable InputStream in) {
 		return new DoFile(fileSystem, loader, env, in);
 	}
 
@@ -393,7 +394,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-load">
 	 *     the Lua 5.3 Reference Manual entry for <code>load</code></a>
 	 */
-	public static LuaFunction load(Object env, ChunkLoader loader) {
+	public static LuaFunction load(@Nullable Object env, ChunkLoader loader) {
 		return new Load(loader, env);
 	}
 
@@ -424,7 +425,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-loadfile">
 	 *     the Lua 5.3 Reference Manual entry for <code>loadfile</code></a>
 	 */
-	public static LuaFunction loadfile(Object env, ChunkLoader loader, FileSystem fileSystem) {
+	public static LuaFunction loadfile(@Nullable Object env, ChunkLoader loader, FileSystem fileSystem) {
 		return loadfile(env, loader, fileSystem, null);
 	}
 
@@ -446,7 +447,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-loadfile">
 	 *     the Lua 5.3 Reference Manual entry for <code>loadfile</code></a>
 	 */
-	public static LuaFunction loadfile(Object env, ChunkLoader loader, FileSystem fileSystem, InputStream in) {
+	public static LuaFunction loadfile(@Nullable Object env, ChunkLoader loader, FileSystem fileSystem, @Nullable InputStream in) {
 		return new LoadFile(fileSystem, loader, env, in);
 	}
 
@@ -571,7 +572,7 @@ public final class BasicLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-print">
 	 *     the Lua 5.3 Reference Manual entry for <code>print</code></a>
 	 */
-	public static LuaFunction print(OutputStream out, Object env) {
+	public static LuaFunction print(OutputStream out, @Nullable Object env) {
 		return new Print(out, env);
 	}
 
@@ -863,7 +864,7 @@ public final class BasicLib {
 	 *
 	 * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
 	 */
-	public static void installInto(StateContext context, Table env, RuntimeEnvironment runtimeEnvironment, ChunkLoader loader) {
+	public static void installInto(StateContext context, Table env, @Nullable RuntimeEnvironment runtimeEnvironment, @Nullable ChunkLoader loader) {
 		Objects.requireNonNull(context);  // not needed, but included for consistency
 		Objects.requireNonNull(env);
 
@@ -904,14 +905,14 @@ public final class BasicLib {
 		static class SuspendedState {
 
 			private final int state;
-			private final Object tostring;
-			private final Object[] args;
+			private final @Nullable Object tostring;
+			private final @Nullable Object[] args;
 			private final int index;
 
-			SuspendedState(int state, Object tostring, Object[] args, int index) {
+			SuspendedState(int state, @Nullable Object tostring, @Nullable Object[] args, int index) {
 				this.state = state;
 				this.tostring = tostring;
-				this.args = args;
+				this.args = Objects.requireNonNull(args);
 				this.index = index;
 			}
 
@@ -935,7 +936,7 @@ public final class BasicLib {
 		 * {@code args[index]} returned after a pause: its result is in the return buffer and must
 		 * be written before the next argument.
 		 */
-		private void run(ExecutionContext context, int state, Object tostring, Object[] args, int index) throws ResolvedControlThrowable {
+		private void run(ExecutionContext context, int state, @Nullable Object tostring, @Nullable Object[] args, int index) throws ResolvedControlThrowable {
 
 			switch (state) {
 
@@ -962,7 +963,7 @@ public final class BasicLib {
 
 		}
 
-		private void printFrom(ExecutionContext context, Object tostring, Object[] args, int first) throws ResolvedControlThrowable {
+		private void printFrom(ExecutionContext context, @Nullable Object tostring, @Nullable Object[] args, int first) throws ResolvedControlThrowable {
 			for (int i = first; i < args.length; i++) {
 				try {
 					Dispatch.call(context, tostring, args[i]);
@@ -1011,7 +1012,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
 			run(context, ss.state, ss.tostring, ss.args, ss.index);
 		}
@@ -1103,13 +1104,13 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			long index = (Long) suspendedState;
 			Object result = context.getReturnBuffer().get0();
 			processResult(context, index, result);
 		}
 
-		private static void processResult(ExecutionContext context, long index, Object o) throws ResolvedControlThrowable {
+		private static void processResult(ExecutionContext context, long index, @Nullable Object o) throws ResolvedControlThrowable {
 			if (o != null) {
 				context.getReturnBuffer().setTo(index, o);
 			}
@@ -1150,7 +1151,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			ReturnBuffer rbuf = context.getReturnBuffer();
 			rbuf.setTo(rbuf.get0(), rbuf.get1(), rbuf.get2());
 		}
@@ -1205,13 +1206,13 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// trim to single value
 			context.getReturnBuffer().setTo(resultOfToString(context.getReturnBuffer().get0()));
 		}
 
 		/** The result of {@code "__tostring"} as a string, as in Lua: a number is converted. */
-		static ByteString resultOfToString(Object result) {
+		static ByteString resultOfToString(@Nullable Object result) {
 			ByteString s = result instanceof ByteString || result instanceof String || result instanceof Number
 					? Conversions.stringValueOf(result)
 					: null;
@@ -1226,7 +1227,7 @@ public final class BasicLib {
 		 * {@link Conversions#toHumanReadableString(Object)}, with the {@code "__name"} of the
 		 * value's metatable as its type if that is a string.
 		 */
-		static ByteString toStringWithName(MetatableProvider metatableProvider, Object o) {
+		static ByteString toStringWithName(MetatableProvider metatableProvider, @Nullable Object o) {
 			Object name = Metatables.getMetamethod(metatableProvider, MT_NAME, o);
 			switch (LuaType.typeOf(o)) {
 				case TABLE:
@@ -1248,7 +1249,7 @@ public final class BasicLib {
 
 		// as b_str2int in PUC-Lua's lbaselib.c: ASCII digits and letters only, spaces as C's
 		// isspace around them; the value wraps around as unsigned integer arithmetic does
-		public static Long toNumber(ByteString s, int base) {
+		public static @Nullable Long toNumber(ByteString s, int base) {
 			int len = s.length();
 			int i = 0;
 
@@ -1371,7 +1372,7 @@ public final class BasicLib {
 			return "setmetatable";
 		}
 
-		private Table nilOrTable(ArgumentIterator args) {
+		private @Nullable Table nilOrTable(ArgumentIterator args) {
 			if (args.hasNext()) {
 				Object o = args.peek();
 				if (o instanceof Table) return (Table) o;
@@ -1405,11 +1406,11 @@ public final class BasicLib {
 
 		/** A string error at level 2 or higher, while the calls are unwound. */
 		private static class Pending {
-			final Object message;
+			final @Nullable Object message;
 			final long level;
 			final boolean tailCall;
 
-			Pending(Object message, long level, boolean tailCall) {
+			Pending(@Nullable Object message, long level, boolean tailCall) {
 				this.message = message;
 				this.level = level;
 				this.tailCall = tailCall;
@@ -1444,7 +1445,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			raise(context, (Pending) suspendedState);
 		}
 
@@ -1504,7 +1505,7 @@ public final class BasicLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			Object callTarget = args.nextAny();
-			Object[] callArgs = args.copyRemaining();
+			@Nullable Object[] callArgs = args.copyRemaining();
 
 			try {
 				Dispatch.call(context, callTarget, callArgs);
@@ -1521,7 +1522,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// success: prepend true
 			ReturnBuffer rbuf = context.getReturnBuffer();
 			ArrayList<Object> result = new ArrayList<>();
@@ -1531,7 +1532,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
 			context.getReturnBuffer().setTo(Boolean.FALSE, error);  // failure
 		}
 
@@ -1551,9 +1552,9 @@ public final class BasicLib {
 			public final LuaFunction handler;
 			public final int depth;
 			/** While the handler runs: the exception of the error it handles; else {@code null}. */
-			final Throwable exception;
+			final @Nullable Throwable exception;
 
-			private SavedState(LuaFunction handler, int depth, Throwable exception) {
+			private SavedState(LuaFunction handler, int depth, @Nullable Throwable exception) {
 				this.handler = handler;
 				this.depth = depth;
 				this.exception = exception;
@@ -1574,8 +1575,8 @@ public final class BasicLib {
 			rbuf.setTo(Boolean.FALSE, errorObject);
 		}
 
-		private void handleError(ExecutionContext context, LuaFunction handler, int depth, Object errorObject,
-				Throwable exception) throws ResolvedControlThrowable {
+		private void handleError(ExecutionContext context, LuaFunction handler, int depth, @Nullable Object errorObject,
+				@Nullable Throwable exception) throws ResolvedControlThrowable {
 			// we want to be able to handle nil error objects, so we need a separate flag
 			boolean isError = true;
 
@@ -1610,7 +1611,7 @@ public final class BasicLib {
 			Object callTarget = args.hasNext() ? args.peek() : null;
 			args.skip();
 			LuaFunction handler = args.nextFunction();
-			Object[] callArgs = args.copyRemaining();
+			@Nullable Object[] callArgs = args.copyRemaining();
 
 			Object errorObject = null;
 			Throwable exception = null;
@@ -1637,7 +1638,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			SavedState ss = (SavedState) suspendedState;
 			if (ss.depth == 0) {
 				prependTrue(context);
@@ -1648,13 +1649,13 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
 			SavedState ss = (SavedState) suspendedState;
 			handleError(context, ss.handler, ss.depth, error, null);
 		}
 
 		@Override
-		public void resumeException(ExecutionContext context, Object suspendedState, Throwable exception)
+		public void resumeException(ExecutionContext context, @Nullable Object suspendedState, Throwable exception)
 				throws ResolvedControlThrowable {
 			SavedState ss = (SavedState) suspendedState;
 			handleError(context, ss.handler, ss.depth, Conversions.toErrorObject(exception), exception);
@@ -1761,7 +1762,7 @@ public final class BasicLib {
 			return "select";
 		}
 
-		private static boolean isHash(Object o) {
+		private static boolean isHash(@Nullable Object o) {
 			if (o instanceof ByteString) return ((ByteString) o).startsWith((byte) '#');
 			else if (o instanceof String) return ((String) o).startsWith("#");
 			else return false;
@@ -1789,7 +1790,7 @@ public final class BasicLib {
 
 				// the arguments are copied twice, and once more into the return buffer
 				WorkMeter.charge(context, 3L * args.size() * WorkMeter.ARGUMENT);
-				Object[] r = args.copyAll();
+				@Nullable Object[] r = args.copyAll();
 				final Object[] result;
 				result = from > r.length ? new Object[0] : Arrays.copyOfRange(r, (int) from, r.length);
 				context.getReturnBuffer().setToContentsOf(result);
@@ -1820,9 +1821,9 @@ public final class BasicLib {
 		static final ByteString DEFAULT_CHUNK_NAME = ByteString.constOf("=(load)");
 
 		private final ChunkLoader loader;
-		private final Object defaultEnv;
+		private final @Nullable Object defaultEnv;
 
-		public Load(ChunkLoader loader, Object env) {
+		public Load(ChunkLoader loader, @Nullable Object env) {
 			this.loader = Objects.requireNonNull(loader);
 			this.defaultEnv = env;
 		}
@@ -1870,7 +1871,7 @@ public final class BasicLib {
 		 * {@code checkmode} gives it, or {@code null} if the mode allows the kind of the chunk
 		 * (a binary chunk starts with the escape character).
 		 */
-		static ByteString modeError(ByteString chunkText, ByteString modeString) {
+		static @Nullable ByteString modeError(ByteString chunkText, ByteString modeString) {
 			boolean binary = chunkText.startsWith((byte) 0x1b);
 			if (modeString.contains((byte) (binary ? 'b' : 't'))) {
 				return null;
@@ -1920,7 +1921,7 @@ public final class BasicLib {
 			return prefix + source.substring(0, Math.min(newline, room)) + ellipsis + suffix;
 		}
 
-		private void loadFromString(ExecutionContext context, String chunkName, ByteString modeString, Object env,
+		private void loadFromString(ExecutionContext context, String chunkName, ByteString modeString, @Nullable Object env,
 				ByteString chunkText) {
 
 			ByteString modeError = modeError(chunkText, modeString);
@@ -1954,11 +1955,11 @@ public final class BasicLib {
 
 			public final String chunkName;
 			public final ByteString modeString;
-			public final Object env;
+			public final @Nullable Object env;
 			public final ByteStringBuilder bld;
 			public final LuaFunction fn;
 
-			private State(String chunkName, ByteString modeString, Object env, ByteStringBuilder bld, LuaFunction fn) {
+			private State(String chunkName, ByteString modeString, @Nullable Object env, ByteStringBuilder bld, LuaFunction fn) {
 				this.chunkName = chunkName;
 				this.modeString = modeString;
 				this.env = env;
@@ -1969,7 +1970,7 @@ public final class BasicLib {
 		}
 
 		private void loadFromFunction(ExecutionContext context, boolean resuming, String chunkName, ByteString modeString,
-				Object env, ByteStringBuilder bld, LuaFunction fn) throws ResolvedControlThrowable {
+				@Nullable Object env, ByteStringBuilder bld, LuaFunction fn) throws ResolvedControlThrowable {
 
 			ByteString chunkText = null;
 
@@ -2022,13 +2023,13 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			State state = (State) suspendedState;
 			loadFromFunction(context, true, state.chunkName, state.modeString, state.env, state.bld, state.fn);
 		}
 
 		@Override
-		public void resumeError(ExecutionContext context, Object suspendedState, Object error) throws ResolvedControlThrowable {
+		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
 			context.getReturnBuffer().setTo(null, error);
 		}
 
@@ -2038,10 +2039,10 @@ public final class BasicLib {
 
 		private final FileSystem fileSystem;
 		private final ChunkLoader loader;
-		private final Object defaultEnv;
-		private final InputStream in;
+		private final @Nullable Object defaultEnv;
+		private final @Nullable InputStream in;
 
-		public LoadFile(FileSystem fileSystem, ChunkLoader loader, Object defaultEnv, InputStream in) {
+		public LoadFile(FileSystem fileSystem, ChunkLoader loader, @Nullable Object defaultEnv, @Nullable InputStream in) {
 			this.fileSystem = Objects.requireNonNull(fileSystem);
 			this.loader = Objects.requireNonNull(loader);
 			this.defaultEnv = defaultEnv;
@@ -2096,7 +2097,7 @@ public final class BasicLib {
 	// loadfile, dofile and require's path searcher: the chunk is named "@file", as in Lua;
 	// compiling is charged as in load
 	static LuaFunction loadTextChunkFromFile(ExecutionContext context, FileSystem fileSystem, ChunkLoader loader,
-			String fileName, ByteString modeString, Object env) throws LoaderException {
+			String fileName, ByteString modeString, @Nullable Object env) throws LoaderException {
 
 		// FIXME: this is extremely wasteful!
 		byte[] bytes = readChunkFile(fileSystem, fileName);
@@ -2108,7 +2109,7 @@ public final class BasicLib {
 	// loadfile and dofile without a file name: as in Lua, the chunk is the rest of the standard
 	// input, which stays open
 	private static LuaFunction loadTextChunkFromStdin(ExecutionContext context, InputStream in, ChunkLoader loader,
-			ByteString modeString, Object env) throws LoaderException {
+			ByteString modeString, @Nullable Object env) throws LoaderException {
 
 		final byte[] bytes;
 		try {
@@ -2121,7 +2122,7 @@ public final class BasicLib {
 	}
 
 	private static LuaFunction loadTextChunk(ExecutionContext context, ChunkLoader loader, ByteString source,
-			byte[] bytes, ByteString modeString, Object env) throws LoaderException {
+			byte[] bytes, ByteString modeString, @Nullable Object env) throws LoaderException {
 
 		ByteString chunkText = fileChunkText(bytes);
 
@@ -2201,10 +2202,10 @@ public final class BasicLib {
 
 		private final FileSystem fileSystem;
 		private final ChunkLoader loader;
-		private final Object env;
-		private final InputStream in;
+		private final @Nullable Object env;
+		private final @Nullable InputStream in;
 
-		public DoFile(FileSystem fileSystem, ChunkLoader loader, Object env, InputStream in) {
+		public DoFile(FileSystem fileSystem, ChunkLoader loader, @Nullable Object env, @Nullable InputStream in) {
 			this.fileSystem = Objects.requireNonNull(fileSystem);
 			this.loader = Objects.requireNonNull(loader);
 			this.env = env;
@@ -2246,7 +2247,7 @@ public final class BasicLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// no-op: results are already in the result buffer
 		}
 

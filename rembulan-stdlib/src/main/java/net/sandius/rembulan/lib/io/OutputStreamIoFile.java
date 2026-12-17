@@ -19,6 +19,7 @@ package net.sandius.rembulan.lib.io;
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.lib.IoFile;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -28,7 +29,7 @@ public class OutputStreamIoFile extends IoFile {
 
 	private final SeekableOutputStream out;
 
-	public OutputStreamIoFile(OutputStream out, Table metatable, Object userValue) {
+	public OutputStreamIoFile(OutputStream out, Table metatable, @Nullable Object userValue) {
 		super(metatable, userValue);
 		this.out = new SeekableOutputStream(Objects.requireNonNull(out));
 	}

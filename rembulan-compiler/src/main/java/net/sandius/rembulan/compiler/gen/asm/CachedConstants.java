@@ -20,6 +20,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
 import net.sandius.rembulan.compiler.gen.asm.helpers.BoxedPrimitivesMethods;
 import net.sandius.rembulan.impl.PackedConstants;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -129,7 +130,7 @@ class CachedConstants {
 		}
 		else {
 			idx = packed.size();
-			packed.add(value);
+			packed.add(Objects.requireNonNull(value));
 			packedIndices.put(key, idx);
 			return packedAccessInsns(value, idx);
 		}
@@ -152,7 +153,7 @@ class CachedConstants {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			return o instanceof FloatKey && ((FloatKey) o).bits == bits;
 		}
 

@@ -22,6 +22,7 @@ import net.sandius.rembulan.MetatableProvider;
 import net.sandius.rembulan.Metatables;
 import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.ValueTypeNamer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -62,7 +63,7 @@ public class NameMetamethodValueTypeNamer implements ValueTypeNamer {
 	 *
 	 * @throws NullPointerException  if {@code metatableProvider} is {@code null}
 	 */
-	public static ByteString typeNameOf(Object instance, MetatableProvider metatableProvider) {
+	public static ByteString typeNameOf(@Nullable Object instance, MetatableProvider metatableProvider) {
 		Object nameField = Metatables.getMetamethod(metatableProvider, BasicLib.MT_NAME, instance);
 		if (nameField instanceof ByteString) {
 			return (ByteString) nameField;
@@ -81,7 +82,7 @@ public class NameMetamethodValueTypeNamer implements ValueTypeNamer {
 	}
 
 	@Override
-	public ByteString typeNameOf(Object instance) {
+	public ByteString typeNameOf(@Nullable Object instance) {
 		return typeNameOf(instance, metatableProvider);
 	}
 

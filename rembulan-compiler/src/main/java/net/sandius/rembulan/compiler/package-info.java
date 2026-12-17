@@ -17,4 +17,7 @@
 /**
  * Core compiler classes.
  */
+@NullMarked
 package net.sandius.rembulan.compiler;
+
+import org.jspecify.annotations.NullMarked;

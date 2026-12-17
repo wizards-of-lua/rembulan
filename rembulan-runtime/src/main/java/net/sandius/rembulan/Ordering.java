@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Comparator;
 
 /**
@@ -140,7 +142,7 @@ public abstract class Ordering<T> implements Comparator<T> {
 	 * @param b  another object, may be {@code null}
 	 * @return  {@code true} iff {@code a} is raw-equal to {@code b}
 	 */
-	public static boolean isRawEqual(Object a, Object b) {
+	public static boolean isRawEqual(@Nullable Object a, @Nullable Object b) {
 		if (a == null && b == null) {
 			// two nils
 			return true;
@@ -393,7 +395,7 @@ public abstract class Ordering<T> implements Comparator<T> {
 
 	}
 
-	private static ByteString toByteString(Object o) throws ClassCastException {
+	private static ByteString toByteString(@Nullable Object o) throws ClassCastException {
 		if (o instanceof ByteString) return (ByteString) o;
 		else return ByteString.of((String) o);  // may throw a ClassCastException
 	}
@@ -446,7 +448,7 @@ public abstract class Ordering<T> implements Comparator<T> {
 	 *          an ordering based on {@link #STRING} if both {@code a} and {@code b} are strings;
 	 *          {@code null} otherwise
 	 */
-	public static Ordering<Object> of(Object a, Object b) {
+	public static @Nullable Ordering<Object> of(@Nullable Object a, @Nullable Object b) {
 		if (a instanceof Number && b instanceof Number) {
 			return NUMERIC_OBJECT;
 		}

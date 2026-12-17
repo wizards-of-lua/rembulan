@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.util;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.AbstractCollection;
 import java.util.AbstractSet;
 import java.util.Collection;
@@ -41,8 +43,8 @@ import java.util.Set;
 public class TraversableHashMap<K, V> implements Map<K, V> {
 
 	private final HashMap<K, Entry<K, V>> entries;
-	private K firstKey;
-	private K lastKey;
+	private @Nullable K firstKey;
+	private @Nullable K lastKey;
 
 	private final Set<K> keySet;
 	private final Collection<V> values;
@@ -64,10 +66,10 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	static class Entry<K, V> {
 
 		private V value;  // must not be null
-		private K prevKey;  // may be null
-		private K nextKey;  // may be null
+		private @Nullable K prevKey;  // may be null
+		private @Nullable K nextKey;  // may be null
 
-		public Entry(V value, K prevKey, K nextKey) {
+		public Entry(V value, @Nullable K prevKey, @Nullable K nextKey) {
 			this.value = Objects.requireNonNull(value);
 			this.prevKey = prevKey;
 			this.nextKey = nextKey;
@@ -83,19 +85,19 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 			return oldValue;
 		}
 
-		public K getPreviousKey() {
+		public @Nullable K getPreviousKey() {
 			return prevKey;
 		}
 
-		public void setPreviousKey(K key) {
+		public void setPreviousKey(@Nullable K key) {
 			this.prevKey = key;
 		}
 
-		public K getNextKey() {
+		public @Nullable K getNextKey() {
 			return nextKey;
 		}
 
-		public void setNextKey(K key) {
+		public void setNextKey(@Nullable K key) {
 			this.nextKey = key;
 		}
 
@@ -112,12 +114,12 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	}
 
 	@Override
-	public boolean containsKey(Object key) {
+	public boolean containsKey(@Nullable Object key) {
 		return entries.containsKey(key);
 	}
 
 	@Override
-	public boolean containsValue(Object value) {
+	public boolean containsValue(@Nullable Object value) {
 		if (value == null) {
 			return false;
 		}
@@ -130,13 +132,13 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	}
 
 	@Override
-	public V get(Object key) {
+	public @Nullable V get(Object key) {
 		Entry<K, V> e = entries.get(key);
 		return e != null ? e.getValue() : null;
 	}
 
 	@Override
-	public V put(K key, V value) {
+	public @Nullable V put(K key, V value) {
 		Objects.requireNonNull(key, "key is null");
 		Objects.requireNonNull(value, "value is null");
 
@@ -166,7 +168,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	}
 
 	@Override
-	public V remove(Object key) {
+	public @Nullable V remove(Object key) {
 		Objects.requireNonNull(key, "key is null");
 
 		// remove key
@@ -219,7 +221,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	 *
 	 * @return  the first key, or {@code null} if the map is empty
 	 */
-	public K getFirstKey() {
+	public @Nullable K getFirstKey() {
 		return firstKey;
 	}
 
@@ -228,7 +230,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	 *
 	 * @return  the last key, or {@code null} if the map is empty
 	 */
-	public K getLastKey() {
+	public @Nullable K getLastKey() {
 		return lastKey;
 	}
 
@@ -242,7 +244,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	 * @throws NullPointerException  if {@code key} is {@code null}
 	 * @throws NoSuchElementException  if the map does not associate any value to {@code key}
 	 */
-	public K getSuccessorOf(K key) {
+	public @Nullable K getSuccessorOf(K key) {
 		Objects.requireNonNull(key);
 		Entry<K, V> e = entries.get(key);
 		if (e == null) {
@@ -261,7 +263,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	 * @throws NullPointerException  if {@code key} is {@code null}
 	 * @throws NoSuchElementException  if the map does not associate any value to {@code key}
 	 */
-	public K getPredecessorOf(K key) {
+	public @Nullable K getPredecessorOf(K key) {
 		Objects.requireNonNull(key);
 		Entry<K, V> e = entries.get(key);
 		if (e == null) {
@@ -272,7 +274,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 
 	private abstract class AbstractEntryIterator<T> implements Iterator<T> {
 
-		private K key;
+		private @Nullable K key;
 		private boolean nextCalled;
 
 		AbstractEntryIterator() {
@@ -402,7 +404,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (!(o instanceof Map.Entry)) {
 				return false;
 			}

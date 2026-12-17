@@ -16,16 +16,18 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
 public class Block {
 
 	private final List<BodyStatement> statements;
-	private final ReturnStatement ret;  // may be null
-	private final SourceInfo end;  // may be null
+	private final @Nullable ReturnStatement ret;  // may be null
+	private final @Nullable SourceInfo end;  // may be null
 
-	public Block(List<BodyStatement> statements, ReturnStatement ret) {
+	public Block(List<BodyStatement> statements, @Nullable ReturnStatement ret) {
 		this(statements, ret, null);
 	}
 
@@ -37,7 +39,7 @@ public class Block {
 	 * @param end  the position of the token that ends the block ({@code end}, {@code else},
 	 *             {@code elseif}, {@code until} or the end of the chunk), may be {@code null}
 	 */
-	public Block(List<BodyStatement> statements, ReturnStatement ret, SourceInfo end) {
+	public Block(List<BodyStatement> statements, @Nullable ReturnStatement ret, @Nullable SourceInfo end) {
 		this.statements = Objects.requireNonNull(statements);
 		this.ret = ret;
 		this.end = end;
@@ -47,7 +49,7 @@ public class Block {
 		return statements;
 	}
 
-	public ReturnStatement returnStatement() {
+	public @Nullable ReturnStatement returnStatement() {
 		return ret;
 	}
 
@@ -56,11 +58,11 @@ public class Block {
 	 *
 	 * @return  the position, or {@code null}
 	 */
-	public SourceInfo end() {
+	public @Nullable SourceInfo end() {
 		return end;
 	}
 
-	public Block update(List<BodyStatement> statements, ReturnStatement ret) {
+	public Block update(List<BodyStatement> statements, @Nullable ReturnStatement ret) {
 		if (this.statements.equals(statements) && Objects.equals(this.ret, ret)) {
 			return this;
 		}

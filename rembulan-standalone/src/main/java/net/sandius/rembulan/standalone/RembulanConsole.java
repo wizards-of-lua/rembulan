@@ -33,6 +33,7 @@ import net.sandius.rembulan.impl.StateContexts;
 import net.sandius.rembulan.lib.StandardLibrary;
 import net.sandius.rembulan.load.LoaderException;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -116,7 +117,7 @@ public class RembulanConsole {
 
 	}
 
-	private static URLClassLoader newModuleClassLoader() {
+	private static @Nullable URLClassLoader newModuleClassLoader() {
 		String cp = System.getenv(Constants.ENV_MODULE_CLASSPATH);
 		if (cp != null) {
 			List<URL> urls = new ArrayList<>();
@@ -166,7 +167,7 @@ public class RembulanConsole {
 		out.println("  -        stop handling options and execute stdin");
 	}
 
-	private Object[] callFunction(LuaFunction fn, Object... args)
+	private @Nullable Object[] callFunction(LuaFunction fn, @Nullable Object... args)
 			throws CallException {
 
 		try {
@@ -234,7 +235,7 @@ public class RembulanConsole {
 	}
 
 	private void execute(LuaFunction fn) throws CallException {
-		Object[] results = callFunction(fn);
+		@Nullable Object[] results = callFunction(fn);
 		if (results.length > 0) {
 			callFunction(printFunction, results);
 		}
@@ -309,7 +310,7 @@ public class RembulanConsole {
 	}
 
 	private String getGlobalString(String name, String defaultValue) throws CallException {
-		final Object[] result;
+		final @Nullable Object[] result;
 		result = callFunction(Auxiliary.index(env, name));
 
 		if (result.length > 0) {
@@ -385,7 +386,7 @@ public class RembulanConsole {
 				// reset back to initial state
 				codeBuffer.setLength(0);
 
-				Object[] results = null;
+				@Nullable Object[] results = null;
 				try {
 					results = callFunction(fn);
 				}

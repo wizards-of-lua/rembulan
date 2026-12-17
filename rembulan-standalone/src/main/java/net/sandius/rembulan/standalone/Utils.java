@@ -17,6 +17,7 @@
 package net.sandius.rembulan.standalone;
 
 import net.sandius.rembulan.ByteString;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -98,7 +99,7 @@ final class Utils {
 		return System.getenv(Constants.ENV_VERBOSE) != null;
 	}
 
-	public static void logClassPath(ClassLoader cl, String name) {
+	public static void logClassPath(@Nullable ClassLoader cl, String name) {
 		if (isVerbose()) {
 			System.err.println(name + ":");
 			if (cl instanceof URLClassLoader) {

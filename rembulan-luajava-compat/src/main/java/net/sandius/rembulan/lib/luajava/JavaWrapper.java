@@ -27,6 +27,7 @@ import net.sandius.rembulan.runtime.AbstractFunction2;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 abstract class JavaWrapper<T> extends Userdata {
 
@@ -40,17 +41,17 @@ abstract class JavaWrapper<T> extends Userdata {
 	public abstract T get();
 
 	@Override
-	public Object getUserValue() {
+	public @Nullable Object getUserValue() {
 		return null;
 	}
 
 	@Override
-	public Object setUserValue(Object value) {
+	public @Nullable Object setUserValue(@Nullable Object value) {
 		throw new UnsupportedOperationException("user value not supported");
 	}
 
 	@Override
-	public Table setMetatable(Table mt) {
+	public Table setMetatable(@Nullable Table mt) {
 		throw new UnsupportedOperationException("cannot wrapper metatable");
 	}
 
@@ -59,7 +60,7 @@ abstract class JavaWrapper<T> extends Userdata {
 		public static final ToString INSTANCE = new ToString();
 
 		@Override
-		public void invoke(ExecutionContext context, Object arg1) throws ResolvedControlThrowable {
+		public void invoke(ExecutionContext context, @Nullable Object arg1) throws ResolvedControlThrowable {
 			if (arg1 instanceof JavaWrapper) {
 				JavaWrapper wrapper = (JavaWrapper) arg1;
 				context.getReturnBuffer().setTo(wrapper.typeName() + " (" + wrapper.get().toString() + ")");
@@ -71,7 +72,7 @@ abstract class JavaWrapper<T> extends Userdata {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
 
@@ -82,7 +83,7 @@ abstract class JavaWrapper<T> extends Userdata {
 		protected abstract LuaFunction methodAccessorForName(String methodName);
 
 		@Override
-		public void invoke(ExecutionContext context, Object arg1, Object arg2)
+		public void invoke(ExecutionContext context, @Nullable Object arg1, @Nullable Object arg2)
 				throws ResolvedControlThrowable {
 
 			// arg1 is ignored
@@ -103,7 +104,7 @@ abstract class JavaWrapper<T> extends Userdata {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			throw new NonsuspendableFunctionException(this.getClass());
 		}
 

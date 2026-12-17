@@ -24,6 +24,7 @@ import net.sandius.rembulan.exec.InvalidContinuationException;
 import net.sandius.rembulan.impl.DefaultSavedState;
 import net.sandius.rembulan.impl.DefaultTable;
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -151,7 +152,7 @@ public final class HotReload {
 	/** The frame a paused call of a deleted function becomes: it returns nothing. */
 	private static final Resumable RETURN_NOTHING = new Resumable() {
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) {
 			context.getReturnBuffer().setTo();
 		}
 	};
@@ -165,7 +166,7 @@ public final class HotReload {
 	}
 
 	/** The innermost frame of a paused call stack that is not {@link #returnsNothing}. */
-	private static ResumeInfo innermost(Coroutine co) {
+	private static @Nullable ResumeInfo innermost(Coroutine co) {
 		Cons<ResumeInfo> fs = co.pausedCallStack();
 		if (fs != null && returnsNothing(fs.car)) {
 			fs = fs.cdr;
@@ -332,7 +333,7 @@ public final class HotReload {
 	 * @param args  the arguments
 	 * @throws ResolvedControlThrowable  if the call is paused
 	 */
-	public static void redirect(Object self, ExecutionContext context, Object[] args)
+	public static void redirect(Object self, ExecutionContext context, @Nullable Object[] args)
 			throws ResolvedControlThrowable {
 		Object next = latest(self);
 		if (next == null || DELETED.containsKey(next.getClass())) {
@@ -390,7 +391,7 @@ public final class HotReload {
 	 * @param limit  the limit
 	 * @return  the limit
 	 */
-	public static Number loopLimit(Object limit) {
+	public static Number loopLimit(@Nullable Object limit) {
 		if (limit instanceof Number) {
 			return (Number) limit;
 		}
@@ -423,7 +424,7 @@ public final class HotReload {
 	 *
 	 * @return  the new stack, or {@code stack} if nothing changed
 	 */
-	static Cons<ResumeInfo> rebuild(Coroutine coroutine, Cons<ResumeInfo> stack) {
+	static @Nullable Cons<ResumeInfo> rebuild(Coroutine coroutine, Cons<ResumeInfo> stack) {
 		List<ResumeInfo> frames = new ArrayList<>();
 		boolean any = false;
 		for (Cons<ResumeInfo> c = stack; c != null; c = c.cdr) {
@@ -494,10 +495,10 @@ public final class HotReload {
 
 	/** A frame moved to a new version: {@code frame == null}: its function is gone. */
 	private static final class Moved {
-		final ResumeInfo frame;
+		final @Nullable ResumeInfo frame;
 		final boolean keepAbove;
 
-		Moved(ResumeInfo frame, boolean keepAbove) {
+		Moved(@Nullable ResumeInfo frame, boolean keepAbove) {
 			this.frame = frame;
 			this.keepAbove = keepAbove;
 		}
@@ -506,7 +507,7 @@ public final class HotReload {
 	private static final Moved GONE = new Moved(null, false);
 
 	/** Moves a frame to the newest version of its function; {@code null}: no newer version. */
-	private static Moved moveToNewest(ResumeInfo f) {
+	private static @Nullable Moved moveToNewest(ResumeInfo f) {
 		Class<?> type = f.resumable.getClass();
 		if (DELETED.containsKey(type)) {
 			return GONE;
@@ -540,7 +541,7 @@ public final class HotReload {
 	 * {@code A}, where the results of the call wait in the return buffer), in the newest version
 	 * of its function; {@code null}: it doesn't wait in a call, or its function is gone.
 	 */
-	private static ResumeInfo moveAfterCall(ResumeInfo f) {
+	private static @Nullable ResumeInfo moveAfterCall(ResumeInfo f) {
 		Class<?> type = f.resumable.getClass();
 		DebugFrame.Info info = DebugFrame.info(type);
 		if (info == null || !(f.savedState instanceof DefaultSavedState)) {
@@ -583,10 +584,10 @@ public final class HotReload {
 	/** Where a frame goes in a version: the place, its registers, an exact match? */
 	private static final class Target {
 		final DebugFrame.Point point;
-		final Object[] registers;
+		final @Nullable Object[] registers;
 		final boolean exact;
 
-		Target(DebugFrame.Point point, Object[] registers, boolean exact) {
+		Target(DebugFrame.Point point, @Nullable Object[] registers, boolean exact) {
 			this.point = point;
 			this.registers = registers;
 			this.exact = exact;
@@ -599,7 +600,7 @@ public final class HotReload {
 	 * @param byPosition  whether a place whose anchor isn't there may be found by its mapped
 	 *                    position: the place right after a call whose callee changed its shape
 	 */
-	private static Target target(ResumeInfo f, Positions positions, Class<?> to,
+	private static @Nullable Target target(ResumeInfo f, Positions positions, Class<?> to,
 			boolean byPosition) {
 		Class<?> from = f.resumable.getClass();
 		DebugFrame.Info oldInfo = DebugFrame.info(from);
@@ -633,7 +634,7 @@ public final class HotReload {
 	 * isn't there, the one whose statement starts where text was inserted in front of the old
 	 * statement start (the statement {@code f(x)} became {@code local r = f(x)}).
 	 */
-	private static DebugFrame.Point samePlace(DebugFrame.Point p, Positions positions,
+	private static DebugFrame.@Nullable Point samePlace(DebugFrame.Point p, Positions positions,
 			DebugFrame.Info info) {
 		DebugFrame.Point q = withAnchor(p, mapPositions(p.anchor, positions), info);
 		if (q == null) {
@@ -646,7 +647,7 @@ public final class HotReload {
 	}
 
 	/** The place of {@code p}'s kind at its mapped line and column, or {@code null}. */
-	private static DebugFrame.Point atPosition(DebugFrame.Point p, Positions positions,
+	private static DebugFrame.@Nullable Point atPosition(DebugFrame.Point p, Positions positions,
 			DebugFrame.Info info) {
 		if (p.line <= 0 || p.column <= 0) {
 			return null;
@@ -661,7 +662,7 @@ public final class HotReload {
 	}
 
 	/** The place of {@code p}'s kind with an anchor (mapped already), or {@code null}. */
-	private static DebugFrame.Point withAnchor(DebugFrame.Point p, String anchor,
+	private static DebugFrame.@Nullable Point withAnchor(DebugFrame.Point p, String anchor,
 			DebugFrame.Info info) {
 		if (p.kind == 'Z') {
 			for (DebugFrame.Point q : info.points.values()) {
@@ -686,7 +687,7 @@ public final class HotReload {
 	 * An anchor that starts with the position of a statement ({@code S}, {@code H}, {@code W},
 	 * a call), mapped with that position before text inserted there; else {@code null}.
 	 */
-	static String mapStatementBefore(String anchor, Positions positions) {
+	static @Nullable String mapStatementBefore(String anchor, Positions positions) {
 		if (anchor.isEmpty() || positions == IDENTITY) {
 			return null;
 		}
@@ -713,7 +714,7 @@ public final class HotReload {
 	 * position, else one that starts where text was inserted in front of it, else the first
 	 * statement or block end after it, else the end of the function.
 	 */
-	private static DebugFrame.Point statementStart(DebugFrame.Point p, Positions positions,
+	private static DebugFrame.@Nullable Point statementStart(DebugFrame.Point p, Positions positions,
 			DebugFrame.Info info) {
 		long at;
 		long atBefore = Long.MIN_VALUE;
@@ -764,13 +765,13 @@ public final class HotReload {
 	}
 
 	/** The registers of a frame moved from place {@code p} to {@code np}. */
-	private static Object[] registers(DebugFrame.Point p, Object[] old, Fn oldFn,
+	private static @Nullable Object[] registers(DebugFrame.Point p, @Nullable Object @Nullable [] old, Fn oldFn,
 			DebugFrame.Point np, Fn newFn, Positions positions) {
 		int size = newFn != null ? newFn.registers : 0;
 		for (Integer r : np.registers.keySet()) {
 			size = Math.max(size, r + 1);
 		}
-		Object[] regs = new Object[size];
+		@Nullable Object[] regs = new Object[size];
 		if (old == null) {
 			old = new Object[0];
 		}
@@ -956,7 +957,7 @@ public final class HotReload {
 			return false;
 		}
 		Fn fn = FN.get(f.resumable.getClass());
-		Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY);
+		@Nullable Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY);
 		// (a frame above, of a deleted function, is dropped: the call is over)
 		return co.replacePausedFrame(f, new ResumeInfo(f.resumable,
 				new DefaultSavedState(to.state, regs)), true);
@@ -1085,7 +1086,7 @@ public final class HotReload {
 
 	private static final ClassValue<Fn> FN = new ClassValue<Fn>() {
 		@Override
-		protected Fn computeValue(Class<?> type) {
+		protected @Nullable Fn computeValue(Class<?> type) {
 			try {
 				Field f = type.getField(FUNCTION_FIELD_NAME);
 				Object v = f.get(null);
@@ -1099,7 +1100,7 @@ public final class HotReload {
 
 	private static final ClassValue<Field> SWAP_FIELD = new ClassValue<Field>() {
 		@Override
-		protected Field computeValue(Class<?> type) {
+		protected @Nullable Field computeValue(Class<?> type) {
 			try {
 				Field f = type.getField(SWAP_FIELD_NAME);
 				return Modifier.isStatic(f.getModifiers()) ? f : null;
@@ -1112,7 +1113,7 @@ public final class HotReload {
 
 	private static final ClassValue<Field> NEXT_FIELD = new ClassValue<Field>() {
 		@Override
-		protected Field computeValue(Class<?> type) {
+		protected @Nullable Field computeValue(Class<?> type) {
 			try {
 				return type.getField(NEXT_FIELD_NAME);
 			}
@@ -1122,7 +1123,7 @@ public final class HotReload {
 		}
 	};
 
-	private static Swap swapOf(Class<?> type) {
+	private static @Nullable Swap swapOf(Class<?> type) {
 		Field f = SWAP_FIELD.get(type);
 		if (f == null) {
 			return null;
@@ -1154,13 +1155,13 @@ public final class HotReload {
 		final Class<?> next;
 		final Positions positions;
 		/** Per upvalue of the new version: the old version's field that holds it, or null. */
-		private final Field[] from;
-		private final Constructor<?> constructor;
-		private final Field instance;
+		private final @Nullable Field[] from;
+		private final @Nullable Constructor<?> constructor;
+		private final @Nullable Field instance;
 
 		Swap(Class<?> old, Class<?> next, Positions positions) {
-			this.next = next;
-			this.positions = positions;
+			this.next = Objects.requireNonNull(next);
+			this.positions = Objects.requireNonNull(positions);
 			Fn oldFn = FN.get(old);
 			Fn newFn = FN.get(next);
 			from = new Field[newFn.upvalues.size()];
@@ -1214,7 +1215,7 @@ public final class HotReload {
 			this.instance = inst;
 		}
 
-		private static Field field(Class<?> type, String name) {
+		private static @Nullable Field field(Class<?> type, String name) {
 			try {
 				Field f = type.getDeclaredField(name);
 				f.setAccessible(true);

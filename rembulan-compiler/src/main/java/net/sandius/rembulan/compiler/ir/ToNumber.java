@@ -29,7 +29,7 @@ public class ToNumber extends BodyNode {
 	public ToNumber(Val dest, Val src, String desc, boolean floatOfString) {
 		this.dest = Objects.requireNonNull(dest);
 		this.src = Objects.requireNonNull(src);
-		this.desc = desc;
+		this.desc = Objects.requireNonNull(desc);
 		this.floatOfString = floatOfString;
 	}
 

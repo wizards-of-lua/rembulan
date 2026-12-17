@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.parser.ast;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -23,9 +25,9 @@ public class IfStatement extends BodyStatement {
 
 	private final ConditionalBlock main;
 	private final List<ConditionalBlock> elifs;
-	private final Block elseBlock;  // may be null
+	private final @Nullable Block elseBlock;  // may be null
 
-	public IfStatement(Attributes attr, ConditionalBlock main, List<ConditionalBlock> elifs, Block elseBlock) {
+	public IfStatement(Attributes attr, ConditionalBlock main, List<ConditionalBlock> elifs, @Nullable Block elseBlock) {
 		super(attr);
 		this.main = Objects.requireNonNull(main);
 		this.elifs = Objects.requireNonNull(elifs);
@@ -40,11 +42,11 @@ public class IfStatement extends BodyStatement {
 		return elifs;
 	}
 
-	public Block elseBlock() {
+	public @Nullable Block elseBlock() {
 		return elseBlock;
 	}
 
-	public IfStatement update(ConditionalBlock main, List<ConditionalBlock> elifs, Block elseBlock) {
+	public IfStatement update(ConditionalBlock main, List<ConditionalBlock> elifs, @Nullable Block elseBlock) {
 		if (this.main.equals(main) && this.elifs.equals(elifs) && Objects.equals(this.elseBlock, elseBlock)) {
 			return this;
 		}

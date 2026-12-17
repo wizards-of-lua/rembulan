@@ -17,6 +17,7 @@
 package net.sandius.rembulan.parser.analysis;
 
 import net.sandius.rembulan.parser.ast.*;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,9 +25,9 @@ import java.util.List;
 
 class NameResolutionTransformer extends Transformer {
 
-	private FunctionVarInfoBuilder fnScope;
+	private @Nullable FunctionVarInfoBuilder fnScope;
 
-	public NameResolutionTransformer(FunctionVarInfoBuilder fnScope) {
+	public NameResolutionTransformer(@Nullable FunctionVarInfoBuilder fnScope) {
 		this.fnScope = fnScope;
 	}
 

@@ -18,8 +18,10 @@ package net.sandius.rembulan.lib;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteOrder;
+import java.util.Objects;
 
 /**
  * The format string of {@code string.pack}, {@code string.unpack} and {@code string.packsize},
@@ -73,13 +75,13 @@ final class PackFormat {
 	private boolean little = NATIVE_LITTLE;
 	private int maxAlign = 1;
 
-	private Kind kind;
+	private @Nullable Kind kind;
 	private int size;
 	private int toAlign;
 
 	PackFormat(ByteString format, String functionName) {
-		this.format = format;
-		this.functionName = functionName;
+		this.format = Objects.requireNonNull(format);
+		this.functionName = Objects.requireNonNull(functionName);
 	}
 
 	boolean hasNext() {
@@ -117,7 +119,7 @@ final class PackFormat {
 	}
 
 	/** The kind of the current option. */
-	Kind kind() {
+	@Nullable Kind kind() {
 		return kind;
 	}
 

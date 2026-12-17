@@ -17,6 +17,7 @@
 package net.sandius.rembulan.compiler;
 
 import net.sandius.rembulan.parser.ast.Chunk;
+import org.jspecify.annotations.Nullable;
 
 public class IRTranslator {
 
@@ -35,7 +36,7 @@ public class IRTranslator {
 	 *                   {@code null}
 	 * @return  the module
 	 */
-	public static Module translate(Chunk chunk, SourcePositions positions) {
+	public static Module translate(Chunk chunk, @Nullable SourcePositions positions) {
 		return translate(chunk, positions, positions != null);
 	}
 
@@ -51,7 +52,7 @@ public class IRTranslator {
 	 * @param debugHooks  whether the code is compiled with debug hooks
 	 * @return  the module
 	 */
-	public static Module translate(Chunk chunk, SourcePositions positions, boolean debugHooks) {
+	public static Module translate(Chunk chunk, @Nullable SourcePositions positions, boolean debugHooks) {
 		ModuleBuilder moduleBuilder = new ModuleBuilder();
 		IRTranslatorTransformer translator = new IRTranslatorTransformer(moduleBuilder, positions,
 				debugHooks);

@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.lib.luajava;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -25,7 +27,7 @@ import java.util.List;
 
 class MethodSelector {
 
-	private static Integer distance(List<ParameterMapping> parameterMappings, Object[] arguments) {
+	private static @Nullable Integer distance(List<ParameterMapping> parameterMappings, @Nullable Object[] arguments) {
 		if (parameterMappings.size() != arguments.length) {
 			return null;
 		}
@@ -45,7 +47,7 @@ class MethodSelector {
 		return result;
 	}
 
-	public static <T> MappedConstructor<T> selectConstructor(Class<T> clazz, Object[] arguments)
+	public static <T> MappedConstructor<T> selectConstructor(Class<T> clazz, @Nullable Object[] arguments)
 				throws MethodSelectionException {
 
 		// filter out non-matching methods
@@ -91,7 +93,7 @@ class MethodSelector {
 
 	}
 
-	public static MappedMethod select(Class<?> clazz, String methodName, boolean isStatic, Object[] arguments)
+	public static MappedMethod select(Class<?> clazz, String methodName, boolean isStatic, @Nullable Object[] arguments)
 			throws MethodSelectionException {
 
 		int distance = Integer.MAX_VALUE;

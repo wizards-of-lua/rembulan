@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -528,7 +530,7 @@ public final class LuaFormat {
 	 *
 	 * @throws NullPointerException  if {@code s} is {@code null}
 	 */
-	public static Long tryParseInteger(String s) {
+	public static @Nullable Long tryParseInteger(String s) {
 		try {
 			return parseInteger(s);
 		}
@@ -551,7 +553,7 @@ public final class LuaFormat {
 	 *
 	 * @throws NullPointerException  if {@code s} is {@code null}
 	 */
-	public static Double tryParseFloat(String s) {
+	public static @Nullable Double tryParseFloat(String s) {
 		try {
 			return parseFloat(s);
 		}
@@ -574,7 +576,7 @@ public final class LuaFormat {
 	 * @return  the numeric value represented by {@code s}, or {@code null} if {@code s}
 	 *          is not a numeral
 	 */
-	public static Number tryParseNumeral(String s) {
+	public static @Nullable Number tryParseNumeral(String s) {
 		Long l = tryParseInteger(s);
 		return l != null ? l : (Number) tryParseFloat(s);
 	}
@@ -701,7 +703,7 @@ public final class LuaFormat {
 	 * @param s  the string to be examined, may be {@code null}
 	 * @return  {@code true} if {@code s} is a Lua keyword; {@code false} otherwise
 	 */
-	public static boolean isKeyword(String s) {
+	public static boolean isKeyword(@Nullable String s) {
 		return s != null && keywords.contains(s);
 	}
 
@@ -722,7 +724,7 @@ public final class LuaFormat {
 	 * @param s  the string to be checked for being a valid name, may be {@code null}
 	 * @return  {@code true} if {@code s} is a valid name in Lua; {@code false} otherwise
 	 */
-	public static boolean isValidName(String s) {
+	public static boolean isValidName(@Nullable String s) {
 		if (s == null || s.isEmpty() || isKeyword(s)) {
 			return false;
 		}

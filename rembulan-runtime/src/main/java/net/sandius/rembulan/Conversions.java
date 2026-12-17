@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 
 /**
@@ -44,7 +46,7 @@ public final class Conversions {
 	 * @return  a number representing the numerical value of {@code s} (in the canonical
 	 *          representation), or {@code null} if {@code s} does not have a numerical value
 	 */
-	public static Number numericalValueOf(ByteString s) {
+	public static @Nullable Number numericalValueOf(@Nullable ByteString s) {
 		// the parsers skip the white space Lua skips (Java's trim takes all control characters)
 		String string = s.toString();
 		try {
@@ -81,7 +83,7 @@ public final class Conversions {
 	 *
 	 * @see #arithmeticValueOf(Object)
 	 */
-	public static Number numericalValueOf(Object o) {
+	public static @Nullable Number numericalValueOf(@Nullable Object o) {
 		if (o instanceof Number) return (Number) o;
 		else if (o instanceof ByteString) return numericalValueOf((ByteString) o);
 		else if (o instanceof String) return numericalValueOf(ByteString.of((String) o));
@@ -108,7 +110,7 @@ public final class Conversions {
 	 *
 	 * @see #numericalValueOf(Object)
 	 */
-	public static Number toNumericalValue(Object o, String name) {
+	public static Number toNumericalValue(@Nullable Object o, @Nullable String name) {
 		Number n = numericalValueOf(o);
 		if (n == null) {
 			throw new ConversionException((name != null ? name : "value") + " must be a number");
@@ -132,7 +134,7 @@ public final class Conversions {
 	 * @throws ConversionException if {@code o} is not a number or string convertible
 	 *                             to number.
 	 */
-	public static Number toForLoopNumericalValue(Object o, String name) {
+	public static Number toForLoopNumericalValue(@Nullable Object o, @Nullable String name) {
 		Number n = toNumericalValue(o, name);
 		return o instanceof ByteString || o instanceof String
 				? (Number) Double.valueOf(n.doubleValue())
@@ -180,7 +182,7 @@ public final class Conversions {
 	 * @param o  value to convert to canonical representation, may be {@code null}
 	 * @return  {@code o} converted to canonical representation
 	 */
-	public static Object canonicalRepresentationOf(Object o) {
+	public static @Nullable Object canonicalRepresentationOf(@Nullable Object o) {
 		if (o instanceof Number) return toCanonicalNumber((Number) o);
 		else if (o instanceof String) return ByteString.of((String) o);
 		else return o;
@@ -200,7 +202,7 @@ public final class Conversions {
 	 * @return  {@code o} converted to a {@code java.lang.String} if {@code o} is
 	 *          a byte string, {@code o} otherwise
 	 */
-	public static Object javaRepresentationOf(Object o) {
+	public static @Nullable Object javaRepresentationOf(@Nullable Object o) {
 		if (o instanceof ByteString) return o.toString();
 		else return o;
 	}
@@ -215,7 +217,7 @@ public final class Conversions {
 	 *
 	 * @see #canonicalRepresentationOf(Object)
 	 */
-	public static void toCanonicalValues(Object[] values) {
+	public static void toCanonicalValues(@Nullable Object[] values) {
 		for (int i = 0; i < values.length; i++) {
 			Object v = values[i];
 			values[i] = canonicalRepresentationOf(v);
@@ -236,7 +238,7 @@ public final class Conversions {
 	 *
 	 * @see #javaRepresentationOf(Object)
 	 */
-	public static void toJavaValues(Object[] values) {
+	public static void toJavaValues(@Nullable Object[] values) {
 		for (int i = 0; i < values.length; i++) {
 			Object v = values[i];
 			values[i] = javaRepresentationOf(v);
@@ -252,7 +254,7 @@ public final class Conversions {
 	 *
 	 * @see #canonicalRepresentationOf(Object)
 	 */
-	public static Object[] copyAsCanonicalValues(Object[] values) {
+	public static @Nullable Object[] copyAsCanonicalValues(@Nullable Object[] values) {
 		values = Arrays.copyOf(values, values.length);
 		toCanonicalValues(values);
 		return values;
@@ -271,7 +273,7 @@ public final class Conversions {
 	 *
 	 * @see #javaRepresentationOf(Object)
 	 */
-	public static Object[] copyAsJavaValues(Object[] values) {
+	public static @Nullable Object[] copyAsJavaValues(@Nullable Object[] values) {
 		values = Arrays.copyOf(values, values.length);
 		toJavaValues(values);
 		return values;
@@ -308,7 +310,7 @@ public final class Conversions {
 	 * @return  normalised number if {@code o} is a number, {@code o} as byte string if
 	 *          {@code o} is a {@code java.lang.String}, {@code o} otherwise
 	 */
-	public static Object normaliseKey(Object o) {
+	public static @Nullable Object normaliseKey(@Nullable Object o) {
 		if (o instanceof Number) return normaliseKey((Number) o);
 		else if (o instanceof String) return ByteString.of((String) o);
 		else return o;
@@ -346,7 +348,7 @@ public final class Conversions {
 	 *
 	 * @see #numericalValueOf(Object)
 	 */
-	public static Number arithmeticValueOf(Object o) {
+	public static @Nullable Number arithmeticValueOf(@Nullable Object o) {
 		if (o instanceof Number) {
 			return (Number) o;
 		}
@@ -372,7 +374,7 @@ public final class Conversions {
 	 * @throws NullPointerException if {@code n} is {@code null}
 	 * @see LuaMathOperators#hasExactIntegerRepresentation(double)
 	 */
-	public static Long integerValueOf(Number n) {
+	public static @Nullable Long integerValueOf(Number n) {
 		if (n instanceof Double || n instanceof Float) {
 			double d = n.doubleValue();
 			return LuaMathOperators.hasExactIntegerRepresentation(d) ? Long.valueOf((long) d) : null;
@@ -423,7 +425,7 @@ public final class Conversions {
 	 *
 	 * @see #integerValueOf(Number)
 	 */
-	public static Long integerValueOf(Object o) {
+	public static @Nullable Long integerValueOf(@Nullable Object o) {
 		Number n = numericalValueOf(o);
 		return n != null ? integerValueOf(n) : null;
 	}
@@ -442,7 +444,7 @@ public final class Conversions {
 	 *
 	 * @throws NoIntegerRepresentationException if {@code o} does not have an integer value
 	 */
-	public static long toIntegerValue(Object o) {
+	public static long toIntegerValue(@Nullable Object o) {
 		Long l = integerValueOf(o);
 		if (l != null) {
 			return l.longValue();
@@ -481,7 +483,7 @@ public final class Conversions {
 	 * @return a {@code Double} representing the float value of {@code o},
 	 *         or {@code null} if {@code o} does not have a float value
 	 */
-	public static Double floatValueOf(Object o) {
+	public static @Nullable Double floatValueOf(@Nullable Object o) {
 		Number n = numericalValueOf(o);
 		return n != null ? floatValueOf(n) : null;
 	}
@@ -496,7 +498,7 @@ public final class Conversions {
 	 * @param o  object to convert to boolean, may be {@code null}
 	 * @return {@code false} if {@code o} is <b>nil</b> or <b>false</b>, {@code true} otherwise
 	 */
-	public static boolean booleanValueOf(Object o) {
+	public static boolean booleanValueOf(@Nullable Object o) {
 		return !(o == null || (o instanceof Boolean && !((Boolean) o).booleanValue()));
 	}
 
@@ -533,7 +535,7 @@ public final class Conversions {
 	 * @return string value of {@code o}, or {@code null} if {@code o} does not have
 	 *         a string value
 	 */
-	public static ByteString stringValueOf(Object o) {
+	public static @Nullable ByteString stringValueOf(@Nullable Object o) {
 		if (o instanceof ByteString) return (ByteString) o;
 		else if (o instanceof Number) return stringValueOf((Number) o);
 		else if (o instanceof String) return ByteString.of((String) o);
@@ -566,7 +568,7 @@ public final class Conversions {
 	 *
 	 * @see #stringValueOf(Object)
 	 */
-	public static ByteString toHumanReadableString(Object o) {
+	public static ByteString toHumanReadableString(@Nullable Object o) {
 		if (o == null) return LuaFormat.NIL;
 		else if (o instanceof ByteString) return (ByteString) o;
 		else if (o instanceof Number) return stringValueOf((Number) o);
@@ -590,7 +592,7 @@ public final class Conversions {
 	 *
 	 * @throws NullPointerException if {@code t} is {@code null}
 	 */
-	public static Object toErrorObject(Throwable t) {
+	public static @Nullable Object toErrorObject(Throwable t) {
 		if (t instanceof LuaRuntimeException) {
 			return ((LuaRuntimeException) t).getErrorObject();
 		}

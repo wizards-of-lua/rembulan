@@ -24,6 +24,7 @@ import net.sandius.rembulan.runtime.AbstractFunction4;
 import net.sandius.rembulan.runtime.AbstractFunction5;
 import net.sandius.rembulan.runtime.AbstractFunctionAnyArg;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.jspecify.annotations.Nullable;
 
 public abstract class InvokeKind {
 
@@ -41,7 +42,7 @@ public abstract class InvokeKind {
 		return kind > 0 ? (nativeClassForKind(kind) != null ? kind : 0) : 0;
 	}
 
-	public static Class<? extends LuaFunction> nativeClassForKind(int kind) {
+	public static @Nullable Class<? extends LuaFunction> nativeClassForKind(int kind) {
 		switch (kind) {
 			case 0:  return AbstractFunctionAnyArg.class;
 			case 1:  return AbstractFunction0.class;

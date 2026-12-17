@@ -18,6 +18,7 @@ package net.sandius.rembulan.lib.io;
 
 import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -47,7 +48,7 @@ class ChannelReader {
 	 * Sets the meter that charges the bytes the following reads take, so that the scheduler can
 	 * stop a read that takes too long; {@code null} for none.
 	 */
-	void setMeter(WorkMeter meter) {
+	void setMeter(@Nullable WorkMeter meter) {
 		numberTokenizer.setMeter(meter);
 		lineTokenizer.setMeter(meter);
 		lineWithEoLTokenizer.setMeter(meter);
@@ -55,19 +56,19 @@ class ChannelReader {
 		chunkTokenizer.setMeter(meter);
 	}
 
-	ByteString readLine(boolean returnEol) throws IOException {
+	@Nullable ByteString readLine(boolean returnEol) throws IOException {
 		return returnEol ? lineWithEoLTokenizer.nextToken(channel) : lineTokenizer.nextToken(channel);
 	}
 
-	Number readNumber() throws IOException {
+	@Nullable Number readNumber() throws IOException {
 		return numberTokenizer.nextToken(channel);
 	}
 
-	ByteString readRestOfFile() throws IOException {
+	@Nullable ByteString readRestOfFile() throws IOException {
 		return restOfFileTokenizer.nextToken(channel);
 	}
 
-	ByteString readChunk(long len) throws IOException {
+	@Nullable ByteString readChunk(long len) throws IOException {
 		chunkTokenizer.setLength(len);
 		return chunkTokenizer.nextToken(channel);
 	}

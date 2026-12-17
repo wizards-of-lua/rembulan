@@ -21,6 +21,7 @@ import net.sandius.rembulan.StateContext;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -37,7 +38,7 @@ public abstract class SimpleLoaderFunction extends AbstractLibFunction {
 		return "(" + this.getClass().getName() + ")";
 	}
 
-	public abstract Object install(StateContext context, Table env, ByteString modName, ByteString origin);
+	public abstract @Nullable Object install(StateContext context, Table env, ByteString modName, @Nullable ByteString origin);
 
 	@Override
 	protected void invoke(ExecutionContext context, ArgumentIterator args)

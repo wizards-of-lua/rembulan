@@ -61,6 +61,7 @@ import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -481,7 +482,7 @@ public final class DebugLib {
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-debug.traceback">
 	 *     the Lua 5.3 Reference Manual entry for <code>debug.traceback</code></a>
 	 */
-	public static LuaFunction traceback(Table loaded) {
+	public static LuaFunction traceback(@Nullable Table loaded) {
 		return new Traceback(loaded);
 	}
 
@@ -582,19 +583,19 @@ public final class DebugLib {
 	static final class Level {
 
 		/** The function; {@code null} for a call known only from a stack trace. */
-		final LuaFunction function;
+		final @Nullable LuaFunction function;
 		/** The name of the function's class. */
 		final String className;
 		/** The class of the function; {@code null} if not known. */
-		final Class<?> type;
+		final @Nullable Class<?> type;
 		/** The chunk of a function compiled from Lua; {@code null} for one written in Java. */
-		final String chunkName;
+		final @Nullable String chunkName;
 		/** The line it is at; -1 if not known. */
 		final int line;
 		/** Where a function compiled from Lua is defined; {@code null} if not known. */
-		final FunctionDefinition definition;
+		final @Nullable FunctionDefinition definition;
 
-		private Level(LuaFunction function, String className, Class<?> type, String chunkName, int line) {
+		private Level(@Nullable LuaFunction function, String className, @Nullable Class<?> type, @Nullable String chunkName, int line) {
 			this.function = function;
 			this.className = className;
 			this.type = type;
@@ -637,7 +638,7 @@ public final class DebugLib {
 		static final Level TAIL_CALLS = new Level(null, "", null, null, -1);
 
 		/** Whether {@code value} is the function of this level. */
-		boolean is(Object value) {
+		boolean is(@Nullable Object value) {
 			return function != null
 					? value == function
 					: value instanceof LuaFunction && value.getClass().getName().equals(className);
@@ -650,7 +651,7 @@ public final class DebugLib {
 	 * {@code null} (the running coroutine), as the optional first argument of the functions
 	 * that work on a coroutine's calls.
 	 */
-	private static Coroutine nextCoroutine(ExecutionContext context, ArgumentIterator args) {
+	private static @Nullable Coroutine nextCoroutine(ExecutionContext context, ArgumentIterator args) {
 		if (args.hasNext() && args.peek() instanceof Coroutine) {
 			Coroutine coroutine = args.nextCoroutine();
 			return coroutine != context.getCurrentCoroutine() ? coroutine : null;
@@ -664,7 +665,7 @@ public final class DebugLib {
 	 * {@code self}, followed by the function that called it by a tail call if {@code tailCall},
 	 * and the other calls must have been unwound ({@link ExecutionContext#unwind()}).
 	 */
-	static List<Level> levels(ExecutionContext context, Coroutine coroutine, LuaFunction self,
+	static List<Level> levels(ExecutionContext context, @Nullable Coroutine coroutine, LuaFunction self,
 			boolean tailCall) {
 		List<Level> result = new ArrayList<>();
 		List<CallFrame> frames;
@@ -820,7 +821,7 @@ public final class DebugLib {
 	}
 
 	/** The table of loaded modules of {@code env} ({@code package.loaded}), or {@code null}. */
-	private static Table loadedModules(Table env) {
+	private static @Nullable Table loadedModules(Table env) {
 		Object pkg = env.rawget("package");
 		Object loaded = pkg instanceof Table ? ((Table) pkg).rawget("loaded") : null;
 		return loaded instanceof Table ? (Table) loaded : null;
@@ -839,7 +840,7 @@ public final class DebugLib {
 		}
 
 		// index is 0-based
-		public static UpvalueRef find(LuaFunction f, int index) {
+		public static @Nullable UpvalueRef find(LuaFunction f, int index) {
 			Objects.requireNonNull(f);
 
 			// find the index-th upvalue field
@@ -900,13 +901,13 @@ public final class DebugLib {
 
 		/** A call of {@code getinfo} for a level. */
 		private static class Request {
-			final Coroutine coroutine;
+			final @Nullable Coroutine coroutine;
 			final boolean tailCall;
 			final long level;
-			final ByteString options;
+			final @Nullable ByteString options;
 			final int optionsArg;
 
-			Request(Coroutine coroutine, boolean tailCall, long level, ByteString options, int optionsArg) {
+			Request(@Nullable Coroutine coroutine, boolean tailCall, long level, @Nullable ByteString options, int optionsArg) {
 				this.coroutine = coroutine;
 				this.tailCall = tailCall;
 				this.level = level;
@@ -940,7 +941,7 @@ public final class DebugLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			answer(context, (Request) suspendedState);
 		}
 
@@ -1084,7 +1085,7 @@ public final class DebugLib {
 		}
 
 		// FIXME: duplicating code from BasicLib.SetMetatable
-		private Table nilOrTable(ArgumentIterator args) {
+		private @Nullable Table nilOrTable(ArgumentIterator args) {
 			if (args.hasNext()) {
 				Object o = args.peek();
 				if (o instanceof Table) return (Table) o;
@@ -1308,9 +1309,9 @@ public final class DebugLib {
 		private static final int LEVELS2 = 11;
 
 		/** The table of loaded modules, where the names of functions are found; may be null. */
-		private final Table loaded;
+		private final @Nullable Table loaded;
 
-		Traceback(Table loaded) {
+		Traceback(@Nullable Table loaded) {
 			this.loaded = loaded;
 		}
 
@@ -1321,12 +1322,12 @@ public final class DebugLib {
 
 		/** A call of {@code traceback}. */
 		private static class Request {
-			final Coroutine coroutine;
+			final @Nullable Coroutine coroutine;
 			final boolean tailCall;
-			final ByteString message;
+			final @Nullable ByteString message;
 			final long level;
 
-			Request(Coroutine coroutine, boolean tailCall, ByteString message, long level) {
+			Request(@Nullable Coroutine coroutine, boolean tailCall, @Nullable ByteString message, long level) {
 				this.coroutine = coroutine;
 				this.tailCall = tailCall;
 				this.message = message;
@@ -1359,7 +1360,7 @@ public final class DebugLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			answer(context, (Request) suspendedState);
 		}
 
@@ -1413,7 +1414,7 @@ public final class DebugLib {
 		 * The name of a function in the loaded modules ({@code string.format}, {@code print} for a
 		 * function in {@code _G}), as PUC-Lua finds it; {@code null} if there is none.
 		 */
-		private String globalName(Level level) {
+		private @Nullable String globalName(Level level) {
 			if (loaded == null) {
 				return null;
 			}

@@ -20,6 +20,7 @@ import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaObject;
 import net.sandius.rembulan.runtime.Coroutine;
 import net.sandius.rembulan.runtime.LuaFunction;
+import org.jspecify.annotations.Nullable;
 
 final class Unmapper {
 
@@ -27,7 +28,7 @@ final class Unmapper {
 		// not to be instantiated
 	}
 
-	public static Object unmapFrom(Object o) {
+	public static @Nullable Object unmapFrom(@Nullable Object o) {
 		if (o instanceof Class) {
 			return ClassWrapper.of((Class<?>) o);
 		}

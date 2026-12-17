@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 abstract class ControlThrowablePayload {
 
 	abstract void accept(Visitor visitor);
@@ -24,9 +26,9 @@ abstract class ControlThrowablePayload {
 
 		void preempted();
 
-		void coroutineYield(Object[] values);
+		void coroutineYield(@Nullable Object[] values);
 
-		void coroutineResume(Coroutine target, Object[] values);
+		void coroutineResume(Coroutine target, @Nullable Object[] values);
 
 		void async(AsyncTask task);
 

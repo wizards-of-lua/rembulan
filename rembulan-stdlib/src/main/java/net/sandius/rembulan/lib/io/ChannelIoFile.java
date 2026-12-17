@@ -20,6 +20,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.lib.IoFile;
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -51,30 +52,30 @@ public class ChannelIoFile extends IoFile {
 
 	/** A file opened with {@code "r"}. */
 	public static ChannelIoFile readOnly(SeekableByteChannel channel, Table metatable,
-			Object userValue) {
+			@Nullable Object userValue) {
 		return new ChannelIoFile(channel, true, false, false, metatable, userValue);
 	}
 
 	/** A file opened with {@code "w"}. */
 	public static ChannelIoFile writeOnly(SeekableByteChannel channel, Table metatable,
-			Object userValue) {
+			@Nullable Object userValue) {
 		return writeOnly(channel, false, metatable, userValue);
 	}
 
 	/** A file opened with {@code "w"} or {@code "a"} (with {@code appendWrites}). */
 	public static ChannelIoFile writeOnly(SeekableByteChannel channel, boolean appendWrites,
-			Table metatable, Object userValue) {
+			Table metatable, @Nullable Object userValue) {
 		return new ChannelIoFile(channel, false, true, appendWrites, metatable, userValue);
 	}
 
 	/** A file opened with {@code "r+"}, {@code "w+"} or {@code "a+"} (with {@code appendWrites}). */
 	public static ChannelIoFile readWrite(SeekableByteChannel channel, boolean appendWrites,
-			Table metatable, Object userValue) {
+			Table metatable, @Nullable Object userValue) {
 		return new ChannelIoFile(channel, true, true, appendWrites, metatable, userValue);
 	}
 
 	private ChannelIoFile(SeekableByteChannel channel, boolean readable, boolean writable,
-			boolean appendWrites, Table metatable, Object userValue) {
+			boolean appendWrites, Table metatable, @Nullable Object userValue) {
 		super(metatable, userValue);
 		this.channel = Objects.requireNonNull(channel);
 		this.reader = new ChannelReader(channel);
@@ -145,30 +146,30 @@ public class ChannelIoFile extends IoFile {
 	}
 
 	@Override
-	public ByteString readLine(boolean returnEol) throws IOException {
+	public @Nullable ByteString readLine(boolean returnEol) throws IOException {
 		checkReadable();
 		return reader.readLine(returnEol);
 	}
 
 	@Override
-	public Number readNumber() throws IOException {
+	public @Nullable Number readNumber() throws IOException {
 		checkReadable();
 		return reader.readNumber();
 	}
 
 	@Override
-	public ByteString readRestOfFile() throws IOException {
+	public @Nullable ByteString readRestOfFile() throws IOException {
 		checkReadable();
 		return reader.readRestOfFile();
 	}
 
 	@Override
-	protected void setReadMeter(WorkMeter meter) {
+	protected void setReadMeter(@Nullable WorkMeter meter) {
 		reader.setMeter(meter);
 	}
 
 	@Override
-	public ByteString readChunk(long len) throws IOException {
+	public @Nullable ByteString readChunk(long len) throws IOException {
 		checkReadable();
 		return reader.readChunk(len);
 	}

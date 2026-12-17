@@ -17,4 +17,7 @@
 /**
  * Provides interfaces for loading Lua programs into the runtime.
  */
+@NullMarked
 package net.sandius.rembulan.load;
+
+import org.jspecify.annotations.NullMarked;

@@ -17,6 +17,7 @@
 package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.ByteString;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Charges the ticks of work that a library function or an operator does in Java, in a loop that
@@ -134,7 +135,7 @@ public final class WorkMeter {
 	 */
 	public static final int MIN_CHARGE_TICKS = 5;
 
-	private final ExecutionContext context;
+	private final @Nullable ExecutionContext context;
 	private final int unitsPerStep;
 	private long units;
 	private boolean started;
@@ -143,13 +144,13 @@ public final class WorkMeter {
 	 * @param context  the context to charge, or {@code null} to charge nothing
 	 * @param unitsPerStep  the cost of a step of this meter's main kind of work
 	 */
-	public WorkMeter(ExecutionContext context, int unitsPerStep) {
+	public WorkMeter(@Nullable ExecutionContext context, int unitsPerStep) {
 		this.context = context;
 		this.unitsPerStep = unitsPerStep;
 	}
 
 	/** A meter whose steps are pattern steps. */
-	public static WorkMeter forPatternSteps(ExecutionContext context) {
+	public static WorkMeter forPatternSteps(@Nullable ExecutionContext context) {
 		return new WorkMeter(context, PATTERN_STEP);
 	}
 

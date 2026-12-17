@@ -16,9 +16,13 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
+
 public abstract class AbstractVar {
 
-	private String origin;
+	private @Nullable String origin;
 
 	/**
 	 * Code compiled with debug hooks: where the local this variable stands for is declared
@@ -28,7 +32,7 @@ public abstract class AbstractVar {
 	 *
 	 * @return  the origin, or {@code null}
 	 */
-	public String origin() {
+	public @Nullable String origin() {
 		return origin;
 	}
 
@@ -38,7 +42,7 @@ public abstract class AbstractVar {
 	 * @param origin  the origin
 	 */
 	public void setOrigin(String origin) {
-		this.origin = origin;
+		this.origin = Objects.requireNonNull(origin);
 	}
 
 }

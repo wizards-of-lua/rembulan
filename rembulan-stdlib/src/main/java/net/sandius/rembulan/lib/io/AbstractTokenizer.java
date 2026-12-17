@@ -17,35 +17,37 @@
 package net.sandius.rembulan.lib.io;
 
 import net.sandius.rembulan.runtime.WorkMeter;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.util.Objects;
 
 public abstract class AbstractTokenizer<R> {
 
 	protected static final byte LINE_FEED = (byte) '\n';
 
 	protected final ByteBuffer byteBuffer;
-	protected ByteArrayOutputStream output;
+	protected @Nullable ByteArrayOutputStream output;
 	protected long skip;
-	private WorkMeter meter;
+	private @Nullable WorkMeter meter;
 
 	public AbstractTokenizer(ByteBuffer byteBuffer) {
 		super();
-		this.byteBuffer = byteBuffer;
+		this.byteBuffer = Objects.requireNonNull(byteBuffer);
 	}
 
 	/**
 	 * Sets the meter that charges the bytes the following tokens take, so that the scheduler can
 	 * stop a read that takes too long; {@code null} for none.
 	 */
-	public void setMeter(WorkMeter meter) {
+	public void setMeter(@Nullable WorkMeter meter) {
 		this.meter = meter;
 	}
 
-	public final R nextToken(SeekableByteChannel channel) throws IOException {
+	public final @Nullable R nextToken(SeekableByteChannel channel) throws IOException {
 		reset();
 		output = new ByteArrayOutputStream();
 
@@ -102,6 +104,6 @@ public abstract class AbstractTokenizer<R> {
 
 	protected abstract void reset();
 
-	protected abstract R toResult();
+	protected abstract @Nullable R toResult();
 
 }

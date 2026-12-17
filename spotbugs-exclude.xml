@@ -13,6 +13,11 @@
     <Class name="~net\.sandius\.rembulan\.parser\.(Parser|ParserTokenManager|ParserConstants|Token|TokenMgrError|ParseException|SimpleCharStream|Provider|StringProvider|StreamProvider)(\$.*)?"/>
   </Match>
 
+  <!-- null: NullAway checks it by the @Nullable annotations (build.gradle) -->
+  <Match>
+    <Bug code="NP"/>
+  </Match>
+
   <!-- constructors check their arguments; objects are shared, not copied -->
   <Match>
     <Bug pattern="CT_CONSTRUCTOR_THROW,EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
@@ -52,10 +57,6 @@
       <Class name="net.sandius.rembulan.util.TraversableHashMap$AbstractEntryIterator"/>
     </Or>
     <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
-  </Match>
-  <Match>
-    <Class name="net.sandius.rembulan.compiler.tf.CodeSimplifier"/>
-    <Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/>
   </Match>
   <Match>
     <Class name="net.sandius.rembulan.compiler.IRTranslatorTransformer"/>

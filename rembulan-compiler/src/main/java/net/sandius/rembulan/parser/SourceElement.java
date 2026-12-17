@@ -17,9 +17,11 @@
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.parser.ast.SourceInfo;
+import org.jspecify.annotations.NullMarked;
 
 import java.util.Objects;
 
+@NullMarked
 class SourceElement<T> {
 
 	public final SourceInfo src;

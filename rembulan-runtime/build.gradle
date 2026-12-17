@@ -16,6 +16,7 @@ repositories {
 }
 
 dependencies {
-  // Add runtime-specific dependencies here if needed
+  // @NullMarked and @Nullable: what may be null
+  api 'org.jspecify:jspecify:1.0.1'
 }
 

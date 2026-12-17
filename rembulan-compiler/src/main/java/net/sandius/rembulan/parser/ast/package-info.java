@@ -17,4 +17,7 @@
 /**
  * The abstract syntax tree (AST) representation of Lua programs.
  */
+@NullMarked
 package net.sandius.rembulan.parser.ast;
+
+import org.jspecify.annotations.NullMarked;

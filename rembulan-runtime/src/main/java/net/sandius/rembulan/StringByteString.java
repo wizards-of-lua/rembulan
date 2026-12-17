@@ -19,6 +19,7 @@ package net.sandius.rembulan;
 import net.sandius.rembulan.util.ArrayByteIterator;
 import net.sandius.rembulan.util.ByteIterator;
 import net.sandius.rembulan.util.CharsetEncoderByteIterator;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -39,7 +40,7 @@ class StringByteString extends ByteString {
 	private int byteLength;
 
 	// the encoded bytes, once something needed them; must not escape
-	private volatile byte[] bytes;
+	private volatile byte @Nullable [] bytes;
 
 	StringByteString(String s, Charset charset) {
 		this.string = Objects.requireNonNull(s);

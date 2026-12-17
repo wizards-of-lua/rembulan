@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.compiler.analysis.types;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 
 public class ConcreteType extends Type {
@@ -48,7 +50,7 @@ public class ConcreteType extends Type {
 	}
 
 	@Override
-	public Type join(Type that) {
+	public @Nullable Type join(Type that) {
 		Objects.requireNonNull(that);
 
 		if (that.isSubtypeOf(this)) return this;
@@ -56,7 +58,7 @@ public class ConcreteType extends Type {
 	}
 
 	@Override
-	public Type meet(Type that) {
+	public @Nullable Type meet(Type that) {
 		Objects.requireNonNull(that);
 
 		if (this.isSubtypeOf(that)) return this;

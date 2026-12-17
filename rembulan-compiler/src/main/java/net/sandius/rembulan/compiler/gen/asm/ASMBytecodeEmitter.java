@@ -46,6 +46,7 @@ import net.sandius.rembulan.runtime.FunctionDefinition;
 import net.sandius.rembulan.runtime.HotReload;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.util.ByteVector;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
@@ -153,7 +154,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return debugInfo;
 	}
 
-	private LivenessInfo liveness;
+	private @Nullable LivenessInfo liveness;
 
 	/** The liveness of the variables, for the debug info (computed when first asked). */
 	LivenessInfo liveness() {
@@ -183,7 +184,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return Type.getType(InvokeKind.nativeClassForKind(kind()));
 	}
 
-	Type parentClassType() {
+	@Nullable Type parentClassType() {
 		FunctionId parentId = fn.id().parent();
 		return parentId != null
 				? ASMUtils.typeForClassName(parentId.toClassName(classNameTranslator))

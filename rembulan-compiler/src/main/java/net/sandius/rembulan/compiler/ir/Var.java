@@ -16,16 +16,18 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import org.jspecify.annotations.Nullable;
+
 public class Var extends AbstractVar {
 
 	private final int idx;
-	private final String name;  // may be null
+	private final @Nullable String name;  // may be null
 
 	public Var(int idx) {
 		this(idx, null);
 	}
 
-	public Var(int idx, String name) {
+	public Var(int idx, @Nullable String name) {
 		this.idx = idx;
 		this.name = name;
 	}
@@ -44,7 +46,7 @@ public class Var extends AbstractVar {
 	 *
 	 * @return  the name, or {@code null} if unknown
 	 */
-	public String name() {
+	public @Nullable String name() {
 		return name;
 	}
 

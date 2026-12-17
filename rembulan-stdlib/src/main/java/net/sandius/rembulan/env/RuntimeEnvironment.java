@@ -17,6 +17,7 @@
 package net.sandius.rembulan.env;
 
 import net.sandius.rembulan.LuaRuntimeException;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,21 +37,21 @@ public interface RuntimeEnvironment {
 	 *
 	 * @return  the standard input stream
 	 */
-	InputStream standardInput();
+	@Nullable InputStream standardInput();
 
 	/**
 	 * Returns the standard output stream.
 	 *
 	 * @return  the standard output stream
 	 */
-	OutputStream standardOutput();
+	@Nullable OutputStream standardOutput();
 
 	/**
 	 * Returns the standard error stream.
 	 *
 	 * @return  the standard output stream
 	 */
-	OutputStream standardError();
+	@Nullable OutputStream standardError();
 
 	/**
 	 * Returns the file system.
@@ -68,7 +69,7 @@ public interface RuntimeEnvironment {
 	 *
 	 * @throws NullPointerException  if {@code name} is {@code null}
 	 */
-	String getEnv(String name);
+	@Nullable String getEnv(String name);
 
 	/**
 	 * Returns an approximation of the CPU time used by this program in seconds.
@@ -101,7 +102,7 @@ public interface RuntimeEnvironment {
 	 *
 	 * @return  the temporary file factory (possibly {@code null})
 	 */
-	default TempFileFactory tempFileFactory() {
+	default @Nullable TempFileFactory tempFileFactory() {
 		return null;
 	}
 
@@ -139,7 +140,7 @@ public interface RuntimeEnvironment {
 	 * @throws IOException  if the shell could not be run ({@code os.execute} returns
 	 *                      <b>nil</b>, the message and an error number)
 	 */
-	default int execute(String command) throws IOException {
+	default int execute(@Nullable String command) throws IOException {
 		if (command == null) {
 			return 0;
 		}

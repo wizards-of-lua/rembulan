@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.runtime;
 
+import org.jspecify.annotations.Nullable;
+
 import java.lang.reflect.Field;
 
 /**
@@ -68,7 +70,7 @@ public final class FunctionDefinition {
 	 * @param function  the function, may be any value
 	 * @return  its definition, or {@code null} if {@code function} is not compiled from Lua
 	 */
-	public static FunctionDefinition of(Object function) {
+	public static @Nullable FunctionDefinition of(@Nullable Object function) {
 		return function != null ? of(function.getClass()) : null;
 	}
 
@@ -80,13 +82,13 @@ public final class FunctionDefinition {
 	 *
 	 * @throws NullPointerException  if {@code type} is {@code null}
 	 */
-	public static FunctionDefinition of(Class<?> type) {
+	public static @Nullable FunctionDefinition of(Class<?> type) {
 		return DEFINITIONS.get(type);
 	}
 
 	private static final ClassValue<FunctionDefinition> DEFINITIONS = new ClassValue<FunctionDefinition>() {
 		@Override
-		protected FunctionDefinition computeValue(Class<?> type) {
+		protected @Nullable FunctionDefinition computeValue(Class<?> type) {
 			try {
 				Field chunk = type.getField(DebugFrame.CHUNK_FIELD_NAME);
 				Field definition = type.getField(FIELD_NAME);

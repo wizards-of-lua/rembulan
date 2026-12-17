@@ -18,14 +18,15 @@ package net.sandius.rembulan.impl;
 
 import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Userdata;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Default implementation of full userdata.
  */
 public abstract class DefaultUserdata extends Userdata {
 
-	private Table mt;
-	private Object userValue;
+	private @Nullable Table mt;
+	private @Nullable Object userValue;
 
 	/**
 	 * Constructs a new instance of this userdata with the specified initial {@code metatable}
@@ -34,30 +35,30 @@ public abstract class DefaultUserdata extends Userdata {
 	 * @param metatable  initial metatable, may be {@code null}
 	 * @param userValue  initial user value, may be {@code null}
 	 */
-	public DefaultUserdata(Table metatable, Object userValue) {
+	public DefaultUserdata(@Nullable Table metatable, @Nullable Object userValue) {
 		this.mt = metatable;
 		this.userValue = userValue;
 	}
 
 	@Override
-	public Table getMetatable() {
+	public @Nullable Table getMetatable() {
 		return mt;
 	}
 
 	@Override
-	public Table setMetatable(Table mt) {
+	public @Nullable Table setMetatable(@Nullable Table mt) {
 		Table old = this.mt;
 		this.mt = mt;
 		return old;
 	}
 
 	@Override
-	public Object getUserValue() {
+	public @Nullable Object getUserValue() {
 		return userValue;
 	}
 
 	@Override
-	public Object setUserValue(Object value) {
+	public @Nullable Object setUserValue(@Nullable Object value) {
 		Object oldValue = userValue;
 		this.userValue = value;
 		return oldValue;

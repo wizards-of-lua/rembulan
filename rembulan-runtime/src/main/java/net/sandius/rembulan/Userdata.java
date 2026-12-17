@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Full userdata.
  *
@@ -35,7 +37,7 @@ public abstract class Userdata extends LuaObject {
 	 *
 	 * @return  the user value attached to this full userdata
 	 */
-	public abstract Object getUserValue();
+	public abstract @Nullable Object getUserValue();
 
 	/**
 	 * Sets the user value attached to this full userdata to {@code value}, returning
@@ -44,6 +46,6 @@ public abstract class Userdata extends LuaObject {
 	 * @param value  new user value, may be {@code null}
 	 * @return  old user value
 	 */
-	public abstract Object setUserValue(Object value);
+	public abstract @Nullable Object setUserValue(@Nullable Object value);
 
 }

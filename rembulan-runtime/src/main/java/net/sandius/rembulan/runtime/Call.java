@@ -23,6 +23,7 @@ import net.sandius.rembulan.exec.InvalidContinuationException;
 import net.sandius.rembulan.exec.OneShotContinuation;
 import net.sandius.rembulan.impl.AbstractStateContext;
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -93,8 +94,8 @@ class Call {
 	public static Call init(
 			StateContext stateContext,
 			ReturnBufferFactory returnBufferFactory,
-			Object fn,
-			Object... args) {
+			@Nullable Object fn,
+			@Nullable Object... args) {
 
 		ReturnBuffer returnBuffer = returnBufferFactory.newInstance();
 		Coroutine c = new Coroutine(fn);
@@ -165,7 +166,7 @@ class Call {
 	 * @throws InvalidContinuationException  if the call is not paused at {@code continuation}
 	 *                                       (it has gone on since)
 	 */
-	static Cons<Coroutine> coroutinesOf(Continuation continuation) {
+	static @Nullable Cons<Coroutine> coroutinesOf(Continuation continuation) {
 		Objects.requireNonNull(continuation);
 		if (!(continuation instanceof CallContinuation)) {
 			return null;
@@ -190,7 +191,7 @@ class Call {
 		}
 
 		@Override
-		public boolean equals(Object o) {
+		public boolean equals(@Nullable Object o) {
 			if (this == o) return true;
 			if (o == null || getClass() != o.getClass()) return false;
 
@@ -284,11 +285,11 @@ class Call {
 	private static class ControlPayload extends ControlThrowablePayload {
 
 		private final boolean preempted;
-		private final Coroutine target;
-		private final Object[] values;
-		private final AsyncTask task;
+		private final @Nullable Coroutine target;
+		private final @Nullable Object @Nullable [] values;
+		private final @Nullable AsyncTask task;
 
-		private ControlPayload(boolean preempted, Coroutine target, Object[] values, AsyncTask task) {
+		private ControlPayload(boolean preempted, @Nullable Coroutine target, @Nullable Object @Nullable [] values, @Nullable AsyncTask task) {
 			if ((preempted && target == null && values == null && task == null)
 					|| (!preempted && values != null && task == null)
 					|| (!preempted && target == null && values == null && task != null)) {
@@ -328,11 +329,11 @@ class Call {
 	private static final class ResumeResult {
 
 		private final boolean pause;
-		private final Object[] values;
-		private final Throwable error;
-		private final AsyncTask asyncTask;
+		private final @Nullable Object @Nullable [] values;
+		private final @Nullable Throwable error;
+		private final @Nullable AsyncTask asyncTask;
 
-		private ResumeResult(boolean pause, Object[] values, Throwable error, AsyncTask asyncTask) {
+		private ResumeResult(boolean pause, @Nullable Object @Nullable [] values, @Nullable Throwable error, @Nullable AsyncTask asyncTask) {
 			// validate: at most one may be true/non-null
 			if ((pause && (values == null && error == null && asyncTask == null))
 					|| (values != null && (!pause && error == null && asyncTask == null))
@@ -349,7 +350,7 @@ class Call {
 			}
 		}
 
-		void fire(CallEventHandler handler, Call c, Continuation cont) {
+		void fire(CallEventHandler handler, Call c, @Nullable Continuation cont) {
 			if (pause) {
 				assert (cont != null);
 				handler.paused(c, cont);
@@ -377,9 +378,9 @@ class Call {
 
 		private final SchedulingContext schedulingContext;
 
-		private ResumeResult result;
-		private Throwable error;
-		private Cons<ResumeInfo> callStack;
+		private @Nullable ResumeResult result;
+		private @Nullable Throwable error;
+		private @Nullable Cons<ResumeInfo> callStack;
 
 		Resumer(SchedulingContext schedulingContext) {
 			super(stateContext);
@@ -414,14 +415,14 @@ class Call {
 		}
 
 		@Override
-		public void resume(Coroutine coroutine, Object[] args) throws UnresolvedControlThrowable {
+		public void resume(Coroutine coroutine, @Nullable Object[] args) throws UnresolvedControlThrowable {
 			Objects.requireNonNull(coroutine);
 			throw new UnresolvedControlThrowable(new ControlPayload(
 					false, Objects.requireNonNull(coroutine), Objects.requireNonNull(args), null));
 		}
 
 		@Override
-		public void yield(Object[] args) throws UnresolvedControlThrowable {
+		public void yield(@Nullable Object[] args) throws UnresolvedControlThrowable {
 			throw new UnresolvedControlThrowable(new ControlPayload(
 					false, null, Objects.requireNonNull(args), null));
 		}
@@ -502,12 +503,12 @@ class Call {
 		}
 
 		/** The calls of the current coroutine that wait for the running one, the innermost first. */
-		Cons<ResumeInfo> waitingFrames() {
+		@Nullable Cons<ResumeInfo> waitingFrames() {
 			return callStack;
 		}
 
 		@Override
-		public void coroutineYield(Object[] values) {
+		public void coroutineYield(@Nullable Object[] values) {
 			assert (coroutineStack != null);
 
 			if (coroutineStack.cdr == null) {
@@ -539,7 +540,7 @@ class Call {
 			if (coroutineStack.cdr == null) {
 				// this was the main coroutine
 				if (error == null) {
-					Object[] values = getReturnBuffer().getAsArray();
+					@Nullable Object[] values = getReturnBuffer().getAsArray();
 					result = new ResumeResult(false, values, null, null);
 				}
 				else {
@@ -568,7 +569,7 @@ class Call {
 		}
 
 		@Override
-		public void coroutineResume(Coroutine target, Object[] values) {
+		public void coroutineResume(Coroutine target, @Nullable Object[] values) {
 			assert (coroutineStack != null);
 
 			Coroutine prev = coroutineStack.car;

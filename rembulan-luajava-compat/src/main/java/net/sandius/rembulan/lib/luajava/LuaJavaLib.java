@@ -27,6 +27,7 @@ import net.sandius.rembulan.lib.SimpleLoaderFunction;
 import net.sandius.rembulan.runtime.ExecutionContext;
 import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
 
@@ -47,7 +48,7 @@ public final class LuaJavaLib {
 		}
 
 		@Override
-		public Object install(StateContext context, Table env, ByteString modName, ByteString origin) {
+		public @Nullable Object install(StateContext context, Table env, ByteString modName, @Nullable ByteString origin) {
 			Table t = context.newTable();
 
 			t.rawset("newInstance", LuaJavaLib.NewInstance.INSTANCE);
@@ -112,7 +113,7 @@ public final class LuaJavaLib {
 				throws ResolvedControlThrowable {
 
 			String className = args.nextString().toString();
-			Object[] ctorArgs = args.copyRemaining();
+			@Nullable Object[] ctorArgs = args.copyRemaining();
 
 			final ObjectWrapper instance;
 			try {

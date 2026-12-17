@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan.env;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -31,14 +33,14 @@ import java.util.Objects;
 
 class SystemRuntimeEnvironment implements RuntimeEnvironment {
 
-	private final InputStream in;
-	private final OutputStream out;
-	private final OutputStream err;
+	private final @Nullable InputStream in;
+	private final @Nullable OutputStream out;
+	private final @Nullable OutputStream err;
 
 	private static final SystemRuntimeEnvironment INSTANCE = new SystemRuntimeEnvironment(
 			System.in, System.out, System.err);
 
-	SystemRuntimeEnvironment(InputStream in, OutputStream out, OutputStream err) {
+	SystemRuntimeEnvironment(@Nullable InputStream in, @Nullable OutputStream out, @Nullable OutputStream err) {
 		this.in = in;
 		this.out = out;
 		this.err = err;
@@ -49,17 +51,17 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 	}
 
 	@Override
-	public InputStream standardInput() {
+	public @Nullable InputStream standardInput() {
 		return in;
 	}
 
 	@Override
-	public OutputStream standardOutput() {
+	public @Nullable OutputStream standardOutput() {
 		return out;
 	}
 
 	@Override
-	public OutputStream standardError() {
+	public @Nullable OutputStream standardError() {
 		return err;
 	}
 
@@ -110,7 +112,7 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 	 * <p>The JVM reports a command ended by a signal as the exit status 128 + the signal.</p>
 	 */
 	@Override
-	public int execute(String command) throws IOException {
+	public int execute(@Nullable String command) throws IOException {
 		if (command == null) {
 			return isWindows() || Files.isExecutable(Paths.get("/bin/sh")) ? 1 : 0;
 		}
@@ -183,10 +185,10 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 	private static final class CopyingProcess extends Process {
 
 		private final Process process;
-		private final Thread outCopy;
-		private final Thread errCopy;
+		private final @Nullable Thread outCopy;
+		private final @Nullable Thread errCopy;
 
-		CopyingProcess(Process process, Thread outCopy, Thread errCopy) {
+		CopyingProcess(Process process, @Nullable Thread outCopy, @Nullable Thread errCopy) {
 			this.process = process;
 			this.outCopy = outCopy;
 			this.errCopy = errCopy;
@@ -239,7 +241,7 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 	}
 
 	/** Copies {@code from} to {@code to} (if not {@code null}) on a thread of its own. */
-	private static Thread copy(InputStream from, OutputStream to) {
+	private static Thread copy(InputStream from, @Nullable OutputStream to) {
 		Thread thread = new Thread(() -> {
 			byte[] buffer = new byte[8192];
 			try {
@@ -260,7 +262,7 @@ class SystemRuntimeEnvironment implements RuntimeEnvironment {
 		return thread;
 	}
 
-	private static void flush(OutputStream stream) {
+	private static void flush(@Nullable OutputStream stream) {
 		if (stream != null) {
 			try {
 				stream.flush();

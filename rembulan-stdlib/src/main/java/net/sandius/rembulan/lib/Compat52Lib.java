@@ -28,6 +28,7 @@ import net.sandius.rembulan.runtime.LuaFunction;
 import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -552,7 +553,7 @@ public final class Compat52Lib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			// the first three results of the metamethod
 			ReturnBuffer rbuf = context.getReturnBuffer();
 			rbuf.setTo(rbuf.get0(), rbuf.get1(), rbuf.get2());

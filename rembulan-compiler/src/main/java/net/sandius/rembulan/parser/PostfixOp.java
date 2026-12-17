@@ -21,10 +21,13 @@ import net.sandius.rembulan.parser.ast.Expr;
 import net.sandius.rembulan.parser.ast.IndexExpr;
 import net.sandius.rembulan.parser.ast.Name;
 import net.sandius.rembulan.parser.ast.SourceInfo;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
 
+@NullMarked
 abstract class PostfixOp {
 
 	public abstract Expr on(Expr exp);
@@ -52,10 +55,10 @@ abstract class PostfixOp {
 
 	static class Invoke extends PostfixOp {
 
-		private final Name method;  // may be null
+		private final @Nullable Name method;  // may be null
 		private final SourceElement<List<Expr>> args;
 
-		public Invoke(SourceElement<List<Expr>> args, Name method) {
+		public Invoke(SourceElement<List<Expr>> args, @Nullable Name method) {
 			this.args = Objects.requireNonNull(args);
 			this.method = method;
 		}

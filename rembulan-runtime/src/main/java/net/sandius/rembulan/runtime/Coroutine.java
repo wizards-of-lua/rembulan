@@ -18,6 +18,7 @@ package net.sandius.rembulan.runtime;
 
 import net.sandius.rembulan.Ordering;
 import net.sandius.rembulan.util.Cons;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,13 +45,13 @@ import java.util.Objects;
 public final class Coroutine {
 
 	// paused call stack: up-to-date only iff coroutine is not running
-	private Cons<ResumeInfo> callStack;
+	private @Nullable Cons<ResumeInfo> callStack;
 	private Status status;
 
 	/** The function it runs. */
-	private final Object body;
+	private final @Nullable Object body;
 	/** The error it died of; {@code null} if it hasn't. */
-	private Throwable error;
+	private @Nullable Throwable error;
 
 	/**
 	 * The number of functions compiled with debug hooks that run in this coroutine (see
@@ -81,7 +82,7 @@ public final class Coroutine {
 	}
 
 	/** The paused call stack, the innermost frame first, for {@link DebugFrame}. */
-	synchronized Cons<ResumeInfo> pausedCallStack() {
+	synchronized @Nullable Cons<ResumeInfo> pausedCallStack() {
 		return callStack;
 	}
 
@@ -114,19 +115,19 @@ public final class Coroutine {
 		return false;
 	}
 
-	Coroutine(Object body) {
+	Coroutine(@Nullable Object body) {
 		this.callStack = new Cons<>(new ResumeInfo(BootstrapResumable.INSTANCE, body));
 		this.status = Status.SUSPENDED;
 		this.body = body;
 	}
 
 	/** The function it runs, for {@link CallFrame}. */
-	Object body() {
+	@Nullable Object body() {
 		return body;
 	}
 
 	/** The error it died of, which keeps the calls it had then, for {@link CallFrame}. */
-	synchronized Throwable error() {
+	synchronized @Nullable Throwable error() {
 		return error;
 	}
 
@@ -170,7 +171,7 @@ public final class Coroutine {
 		static final BootstrapResumable INSTANCE = new BootstrapResumable();
 
 		@Override
-		public void resume(ExecutionContext context, Object target) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object target) throws ResolvedControlThrowable {
 			try {
 				Dispatch.call(context, target, context.getReturnBuffer().getAsArray());
 			}
@@ -182,7 +183,7 @@ public final class Coroutine {
 	}
 
 	// (RUNNING, SUSPENDED) -> (NORMAL, RUNNING)
-	static Cons<ResumeInfo> _resume(final Coroutine a, final Coroutine b, Cons<ResumeInfo> cs) {
+	static @Nullable Cons<ResumeInfo> _resume(final Coroutine a, final Coroutine b, Cons<ResumeInfo> cs) {
 		Objects.requireNonNull(a);
 		Objects.requireNonNull(b);
 		Objects.requireNonNull(cs);
@@ -216,7 +217,7 @@ public final class Coroutine {
 	}
 
 	// (NORMAL, RUNNING) -> (RUNNING, SUSPENDED)
-	static Cons<ResumeInfo> _yield(final Coroutine a, final Coroutine b, Cons<ResumeInfo> cs) {
+	static @Nullable Cons<ResumeInfo> _yield(final Coroutine a, final Coroutine b, @Nullable Cons<ResumeInfo> cs) {
 		synchronized (a) {
 			if (a.status == Status.NORMAL) {
 				synchronized (b) {
@@ -241,7 +242,7 @@ public final class Coroutine {
 	}
 
 	// (NORMAL, RUNNING) -> (RUNNING, DEAD)
-	static Cons<ResumeInfo> _return(Coroutine a, Coroutine b, Throwable error) {
+	static @Nullable Cons<ResumeInfo> _return(Coroutine a, Coroutine b, @Nullable Throwable error) {
 		Cons<ResumeInfo> result = _yield(a, b, null);
 		synchronized (b) {
 			b.error = error;
@@ -249,7 +250,7 @@ public final class Coroutine {
 		return result;
 	}
 
-	synchronized Cons<ResumeInfo> unpause() {
+	synchronized @Nullable Cons<ResumeInfo> unpause() {
 		// TODO: check status?
 		status = Status.RUNNING;
 		refresh();
@@ -258,7 +259,7 @@ public final class Coroutine {
 		return result;
 	}
 
-	synchronized void pause(Cons<ResumeInfo> callStack) {
+	synchronized void pause(@Nullable Cons<ResumeInfo> callStack) {
 		// TODO: check status?
 		this.callStack = callStack;
 	}

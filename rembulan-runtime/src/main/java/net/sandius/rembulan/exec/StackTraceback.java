@@ -18,6 +18,7 @@ package net.sandius.rembulan.exec;
 
 import net.sandius.rembulan.load.ChunkClassLoader;
 import net.sandius.rembulan.runtime.Dispatch;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -50,7 +51,7 @@ class StackTraceback {
 		return bld.toString();
 	}
 
-	private static boolean isSuppressed(StackTraceElement elem, String[] suppressedClassPrefixes) {
+	private static boolean isSuppressed(StackTraceElement elem, String @Nullable [] suppressedClassPrefixes) {
 		if (elem != null && suppressedClassPrefixes != null) {
 			String className = elem.getClassName();
 			for (String prefix : suppressedClassPrefixes) {
@@ -73,7 +74,7 @@ class StackTraceback {
 			Throwable throwable,
 			StackTraceElement[] currentStackTrace,
 			ChunkClassLoader chunkClassLoader,
-			String[] suppress) {
+			String @Nullable [] suppress) {
 
 		Objects.requireNonNull(throwable);
 
@@ -231,7 +232,7 @@ class StackTraceback {
 
 	private static class LuaCallEntry extends Entry {
 
-		private final String sourceFileName;  // may be null
+		private final @Nullable String sourceFileName;  // may be null
 		private final int sourceLine;
 		private final String functionName;
 

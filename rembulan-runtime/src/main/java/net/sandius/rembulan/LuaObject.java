@@ -16,6 +16,8 @@
 
 package net.sandius.rembulan;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Base class of objects that have a metatable attached to them on a per-instance basis.
  */
@@ -28,7 +30,7 @@ public abstract class LuaObject {
 	 * @return  this object's metatable, or {@code null} if this object does not have
 	 *          a metatable
 	 */
-	public abstract Table getMetatable();
+	public abstract @Nullable Table getMetatable();
 
 	/**
 	 * Sets the metatable of this object to {@code mt}. {@code mt} may be {@code null}:
@@ -40,6 +42,6 @@ public abstract class LuaObject {
 	 * @param mt  new metatable to attach to this object, may be {@code null}
 	 * @return  previous metatable associated with this object
 	 */
-	public abstract Table setMetatable(Table mt);
+	public abstract @Nullable Table setMetatable(@Nullable Table mt);
 
 }

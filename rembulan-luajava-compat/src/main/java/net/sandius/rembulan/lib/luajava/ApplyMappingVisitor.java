@@ -17,13 +17,14 @@
 package net.sandius.rembulan.lib.luajava;
 
 import net.sandius.rembulan.Conversions;
+import org.jspecify.annotations.Nullable;
 
 class ApplyMappingVisitor implements ParameterMappingVisitor<Object> {
 
 	static final ApplyMappingVisitor INSTANCE = new ApplyMappingVisitor();
 
-	public static Object[] applyAll(ParameterMapping[] params, Object[] args) {
-		Object[] result = new Object[args.length];
+	public static @Nullable Object[] applyAll(ParameterMapping[] params, @Nullable Object[] args) {
+		@Nullable Object[] result = new Object[args.length];
 		for (int i = 0; i < args.length; i++) {
 			result[i] = params[i].accept(INSTANCE, args[i]);
 		}
@@ -31,55 +32,55 @@ class ApplyMappingVisitor implements ParameterMappingVisitor<Object> {
 	}
 
 	@Override
-	public Object visitReferenceParameter(Class<?> clazz, Object arg) {
+	public @Nullable Object visitReferenceParameter(Class<?> clazz, @Nullable Object arg) {
 		return arg instanceof JavaWrapper
 				? ((JavaWrapper<?>) arg).get()
 				: arg;
 	}
 
 	@Override
-	public Object visitLongParameter(Object arg) {
+	public @Nullable Object visitLongParameter(@Nullable Object arg) {
 		return Conversions.integerValueOf(arg);
 	}
 
 	@Override
-	public Object visitIntParameter(Object arg) {
+	public @Nullable Object visitIntParameter(@Nullable Object arg) {
 		Long l = Conversions.integerValueOf(arg);
 		return l != null ? Integer.valueOf(l.intValue()) : null;
 	}
 
 	@Override
-	public Object visitShortParameter(Object arg) {
+	public @Nullable Object visitShortParameter(@Nullable Object arg) {
 		Long l = Conversions.integerValueOf(arg);
 		return l != null ? Short.valueOf(l.shortValue()) : null;
 	}
 
 	@Override
-	public Object visitByteParameter(Object arg) {
+	public @Nullable Object visitByteParameter(@Nullable Object arg) {
 		Long l = Conversions.integerValueOf(arg);
 		return l != null ? Byte.valueOf(l.byteValue()) : null;
 	}
 
 	@Override
-	public Object visitCharParameter(Object arg) {
+	public @Nullable Object visitCharParameter(@Nullable Object arg) {
 		Long l = Conversions.integerValueOf(arg);
 		return l != null ? Character.valueOf((char) l.intValue()) : null;
 	}
 
 	@Override
-	public Object visitDoubleParameter(Object arg) {
+	public @Nullable Object visitDoubleParameter(@Nullable Object arg) {
 		Number n = Conversions.numericalValueOf(arg);
 		return n != null ? Conversions.floatValueOf(n) : null;
 	}
 
 	@Override
-	public Object visitFloatParameter(Object arg) {
+	public @Nullable Object visitFloatParameter(@Nullable Object arg) {
 		Number n = Conversions.numericalValueOf(arg);
 		return n != null ? Float.valueOf(n.floatValue()) : null;
 	}
 
 	@Override
-	public Object visitBooleanParameter(Object arg) {
+	public @Nullable Object visitBooleanParameter(@Nullable Object arg) {
 		return Conversions.booleanValueOf(arg);
 	}
 

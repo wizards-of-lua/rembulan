@@ -20,6 +20,7 @@ import net.sandius.rembulan.compiler.ir.BasicBlock;
 import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.IRNode;
 import net.sandius.rembulan.compiler.ir.Label;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -36,7 +37,7 @@ public abstract class CodeUtils {
 	private static class NodeIterator implements Iterator<IRNode> {
 
 		private final Iterator<BasicBlock> blockIterator;
-		private Iterator<IRNode> blockNodeIterator;
+		private @Nullable Iterator<IRNode> blockNodeIterator;
 
 		public NodeIterator(Iterator<BasicBlock> blockIterator) {
 			this.blockIterator = Objects.requireNonNull(blockIterator);

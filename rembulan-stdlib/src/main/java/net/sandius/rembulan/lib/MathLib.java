@@ -55,6 +55,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import net.sandius.rembulan.runtime.UnresolvedControlThrowable;
 import net.sandius.rembulan.runtime.WorkMeter;
 import net.sandius.rembulan.util.Check;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Random;
@@ -631,7 +632,7 @@ public final class MathLib {
 	 *
 	 * @throws NullPointerException  if {@code context} or {@code env} is {@code null}
 	 */
-	public static void installInto(StateContext context, Table env, Random random) {
+	public static void installInto(StateContext context, Table env, @Nullable Random random) {
 		Objects.requireNonNull(context);
 		Objects.requireNonNull(env);
 
@@ -973,11 +974,11 @@ public final class MathLib {
 
 		private static class State {
 
-			public final Object[] args;
+			public final @Nullable Object[] args;
 			public final int idx;
-			public final Object best;
+			public final @Nullable Object best;
 
-			public State(Object[] args, int idx, Object best) {
+			public State(@Nullable Object[] args, int idx, @Nullable Object best) {
 				this.args = args;
 				this.idx = idx;
 				this.best = best;
@@ -990,7 +991,7 @@ public final class MathLib {
 			return isMax ? "max" : "min";
 		}
 
-		private void run(ExecutionContext context, Object[] args, int idx, Object best) throws ResolvedControlThrowable {
+		private void run(ExecutionContext context, @Nullable Object[] args, int idx, @Nullable Object best) throws ResolvedControlThrowable {
 			// counts the arguments compared (strings are charged the bytes compared, too)
 			WorkMeter work = new WorkMeter(context, WorkMeter.VALUE);
 			for ( ; idx < args.length; idx++) {
@@ -1025,10 +1026,10 @@ public final class MathLib {
 		}
 
 		@Override
-		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
+		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			State ss = (State) suspendedState;
 
-			Object[] args = ss.args;
+			@Nullable Object[] args = ss.args;
 			int idx = ss.idx;
 			Object best = ss.best;
 
