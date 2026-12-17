@@ -1170,8 +1170,12 @@ public final class StringLib {
 		private static void format_octal_integer(StringBuilder bld, ArgumentIterator args, int width, int flags, int precision) {
 			long l = args.nextInteger();
 
-			String digits = Long.toOctalString(l);
-			bld.append(justifiedInteger(width, flags, precision, altForm(l, flags, "0"), padded(precision, digits)));
+			String digits = padded(precision, Long.toOctalString(l));
+			if (hasFlag(flags, FLAG_ALT_FORM) && !digits.startsWith("0")) {
+				// as C: '#' raises the precision just enough to make the first digit a zero
+				digits = "0" + digits;
+			}
+			bld.append(justifiedInteger(width, flags, precision, "", digits));
 		}
 
 		private static void format_hex_integer(StringBuilder bld, ArgumentIterator args, boolean uppercase, int width, int flags, int precision) {
@@ -1486,6 +1490,7 @@ public final class StringLib {
 				if (index < fmt.length() && fmt.charAt(index) == '.') {
 					index += 1;  // skip the '.'
 					precision = 0;
+					int start = index;
 
 					boolean wasPrecision = true;
 					do {
@@ -1498,7 +1503,8 @@ public final class StringLib {
 
 						if (c >= '0' && c <= '9') {
 							precision = precision * 10 + ((int) c - (int) '0');
-							if (precision >= 100) {
+							// as in PUC-Lua, at most two digits, leading zeros included
+							if (index - start > 2) {
 								throw new IllegalArgumentException("invalid format (width or precision too long)");
 							}
 						}
