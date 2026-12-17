@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.lib.luajava;
 
+import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.Conversions;
 import org.jspecify.annotations.Nullable;
 
@@ -33,9 +34,15 @@ class ApplyMappingVisitor implements ParameterMappingVisitor<Object> {
 
 	@Override
 	public @Nullable Object visitReferenceParameter(Class<?> clazz, @Nullable Object arg) {
-		return arg instanceof JavaWrapper
-				? ((JavaWrapper<?>) arg).get()
-				: arg;
+		if (arg instanceof JavaWrapper) {
+			return ((JavaWrapper<?>) arg).get();
+		}
+		else if (arg instanceof ByteString && clazz.isAssignableFrom(String.class)) {
+			return arg.toString();
+		}
+		else {
+			return arg;
+		}
 	}
 
 	@Override

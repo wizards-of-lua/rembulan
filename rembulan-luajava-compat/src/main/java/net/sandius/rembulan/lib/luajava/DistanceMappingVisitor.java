@@ -43,6 +43,10 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 
 	private static final int STRING_TO_NUMBER = 7;
 
+	private static final int STRING_TO_STRING    = 0;
+	private static final int STRING_TO_SUPERTYPE = 1;
+	private static final int STRING_TO_OBJECT    = 2;
+
 	private static @Nullable Integer add(Integer a, @Nullable Integer b) {
 		if (a != null && b != null) {
 			return a + b;
@@ -54,9 +58,31 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 
 	@Override
 	public @Nullable Integer visitReferenceParameter(Class<?> clazz, @Nullable Object arg) {
-		return arg instanceof JavaWrapper
-				? referenceParam(clazz, ((JavaWrapper) arg).get())
-				: referenceParam(clazz, arg);
+		if (arg instanceof JavaWrapper) {
+			return referenceParam(clazz, ((JavaWrapper) arg).get());
+		}
+		else if (arg instanceof ByteString || arg instanceof String) {
+			return stringParam(clazz, arg);
+		}
+		else {
+			return referenceParam(clazz, arg);
+		}
+	}
+
+	// a Lua string is a java.lang.String for Java, unless the parameter is a ByteString
+	private static @Nullable Integer stringParam(Class<?> clazz, Object arg) {
+		if (clazz == String.class) {
+			return STRING_TO_STRING;
+		}
+		else if (clazz == Object.class) {
+			return STRING_TO_OBJECT;
+		}
+		else if (clazz.isAssignableFrom(String.class)) {
+			return STRING_TO_SUPERTYPE;
+		}
+		else {
+			return referenceParam(clazz, arg);
+		}
 	}
 
 	private static @Nullable Integer referenceParam(Class<?> clazz, @Nullable Object arg) {
