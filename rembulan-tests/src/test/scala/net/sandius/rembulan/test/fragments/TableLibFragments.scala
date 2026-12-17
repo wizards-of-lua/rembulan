@@ -407,11 +407,11 @@ object TableLibFragments extends FragmentBundle with FragmentExpectations with O
       program ("""table.remove({}, false)""") failsWith "bad argument #2 to 'remove' (number expected, got boolean)"
       program ("""table.remove({}, "x")""") failsWith "bad argument #2 to 'remove' (number expected, got string)"
 
-      program ("""table.remove({}, 2)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
-      program ("""table.remove({}, -1)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
+      program ("""table.remove({}, 2)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
+      program ("""table.remove({}, -1)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
 
       program ("""local t = {42}; local x = table.remove(t); return x, #t, t[1]""") succeedsWith (42, 0, null)
-      program ("""return table.remove({42}, 0)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
+      program ("""return table.remove({42}, 0)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
       program ("""local t = {42}; local x = table.remove(t, 1); return x, #t, t[1]""") succeedsWith (42, 0, null)
       program ("""local t = {42}; local x = table.remove(t, 2); return x, #t, t[1]""") succeedsWith (null, 1, 42)
 
@@ -437,10 +437,10 @@ object TableLibFragments extends FragmentBundle with FragmentExpectations with O
       program("""local t = setmetatable({"a"}, {__len=function() error("Boom") end}); table.remove(t, false)""") failsWith "Boom"
 
       program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t)""") succeedsWith (null)
-      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, -2)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
+      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, -2)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
       program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, -1)""") succeedsWith(null)
-      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, 0)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
-      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, 1)""") failsWith "bad argument #2 to 'remove' (position out of bounds)"
+      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, 0)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
+      program("""local t = setmetatable({}, {__len=function() return -1 end}); return table.remove(t, 1)""") failsWith "bad argument #1 to 'remove' (position out of bounds)"
 
 
       // __index and __newindex

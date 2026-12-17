@@ -1018,7 +1018,7 @@ public final class TableLib {
 		private void checkValidPos(long pos, long len) {
 			if (!((len == 0 && pos == 0) || pos == len)  // the no-shift case
 					&& (pos < 1 || pos > len + 1)) {
-				throw new BadArgumentException(2, name(), "position out of bounds");
+				throw new BadArgumentException(1, name(), "position out of bounds");
 			}
 		}
 
