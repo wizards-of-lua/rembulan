@@ -68,11 +68,11 @@ public abstract class ASMUtils {
 		return new FrameNode(F_SAME, 0, null, 0, null);
 	}
 
-	public static FrameNode frameSame1(Class clazz) {
+	public static FrameNode frameSame1(Class<?> clazz) {
 		return new FrameNode(F_SAME1, 0, null, 1, new Object[] { Type.getInternalName(clazz) });
 	}
 
-	public static AbstractInsnNode checkCast(Class clazz) {
+	public static AbstractInsnNode checkCast(Class<?> clazz) {
 		return new TypeInsnNode(CHECKCAST, Type.getInternalName(clazz));
 	}
 
@@ -163,7 +163,7 @@ public abstract class ASMUtils {
 				false);
 	}
 
-	public static MethodInsnNode ctor(Class clazz, Class... args) {
+	public static MethodInsnNode ctor(Class<?> clazz, Class<?>... args) {
 		Type[] argTypes = new Type[args.length];
 		for (int i = 0; i < args.length; i++) {
 			argTypes[i] = Type.getType(args[i]);

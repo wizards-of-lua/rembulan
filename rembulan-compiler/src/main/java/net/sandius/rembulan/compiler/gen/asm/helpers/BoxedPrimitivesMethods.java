@@ -62,7 +62,7 @@ public class BoxedPrimitivesMethods {
 				false);
 	}
 
-	public static AbstractInsnNode intValue(Class clazz) {
+	public static AbstractInsnNode intValue(Class<?> clazz) {
 		return new MethodInsnNode(
 				INVOKEVIRTUAL,
 				Type.getInternalName(clazz),
@@ -72,7 +72,7 @@ public class BoxedPrimitivesMethods {
 				false);
 	}
 
-	public static AbstractInsnNode longValue(Class clazz) {
+	public static AbstractInsnNode longValue(Class<?> clazz) {
 		return new MethodInsnNode(
 				INVOKEVIRTUAL,
 				Type.getInternalName(clazz),
@@ -82,7 +82,7 @@ public class BoxedPrimitivesMethods {
 				false);
 	}
 
-	public static AbstractInsnNode doubleValue(Class clazz) {
+	public static AbstractInsnNode doubleValue(Class<?> clazz) {
 		return new MethodInsnNode(
 				INVOKEVIRTUAL,
 				Type.getInternalName(clazz),
@@ -103,11 +103,11 @@ public class BoxedPrimitivesMethods {
 				false);
 	}
 
-	public static MethodInsnNode box(Type from, Class to) {
+	public static MethodInsnNode box(Type from, Class<?> to) {
 		return box(from, Type.getType(to));
 	}
 
-	public static AbstractInsnNode unbox(Class clazz, Type requiredType) {
+	public static AbstractInsnNode unbox(Class<?> clazz, Type requiredType) {
 		if (requiredType.equals(Type.LONG_TYPE)) {
 			return BoxedPrimitivesMethods.longValue(clazz);
 		}
