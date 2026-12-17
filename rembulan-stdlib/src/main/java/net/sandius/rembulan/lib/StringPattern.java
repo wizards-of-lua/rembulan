@@ -1012,9 +1012,10 @@ public class StringPattern {
 		PatternBuilder(String pattern, boolean ignoreCaret) {
 			final boolean anchoredBegin;
 
-			if (pattern.startsWith("^")) {
+			// an ignored caret is an ordinary character
+			if (!ignoreCaret && pattern.startsWith("^")) {
 				pattern = pattern.substring(1);
-				anchoredBegin = !ignoreCaret;
+				anchoredBegin = true;
 			}
 			else {
 				anchoredBegin = false;
@@ -1372,6 +1373,14 @@ public class StringPattern {
 
 	}
 
+	/**
+	 * Returns the pattern that the string {@code pattern} describes.
+	 *
+	 * @param pattern  the pattern string, a character for each byte
+	 * @param ignoreCaret  if {@code true}, a caret {@code '^'} at the start of the pattern is an
+	 *                     ordinary character, not an anchor (as in {@code string.gmatch})
+	 * @return  the pattern
+	 */
 	public static StringPattern fromString(String pattern, boolean ignoreCaret) {
 		return new PatternBuilder(pattern, ignoreCaret).parse();
 	}
