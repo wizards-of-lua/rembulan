@@ -1445,24 +1445,26 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static void index(ExecutionContext context, Object table, Object key) throws UnresolvedControlThrowable {
-		for (int loop = 0; loop < MAX_TAG_LOOP; loop++) {
-			if (table instanceof Table) {
-				Table t = (Table) table;
-				Object value = t.rawget(key);
-
-				if (value != null) {
-					context.getReturnBuffer().setTo(value);
-					return;
-				}
-				// else fall through and check the __index a metamethod
+		if (table instanceof Table) {
+			Object value = ((Table) table).rawget(key);
+			if (value != null) {
+				context.getReturnBuffer().setTo(value);
+				return;
 			}
+		}
 
+		for (int loop = 0; loop < MAX_TAG_LOOP; loop++) {
 			Object handler = Metatables.getMetamethod(context, Metatables.MT_INDEX, table);
 
-			if (handler == null && table instanceof Table) {
-				// key not found and no index metamethod, returning nil
-				context.getReturnBuffer().setTo(null);
-				return;
+			if (handler == null) {
+				if (table instanceof Table) {
+					// key not found and no index metamethod, returning nil
+					context.getReturnBuffer().setTo(null);
+					return;
+				}
+				else {
+					throw Errors.illegalIndexAttempt(table, key);
+				}
 			}
 			if (handler instanceof LuaFunction) {
 				// call the handler
@@ -1477,12 +1479,15 @@ public final class Dispatch {
 				}
 				return;
 			}
-			else if (handler instanceof Table) {
-				// repeat with the handler, at most MAX_TAG_LOOP times
-				table = handler;
-			}
-			else {
-				throw Errors.illegalIndexAttempt(table, key);
+
+			// repeat with the handler (of any type), at most MAX_TAG_LOOP times
+			table = handler;
+			if (table instanceof Table) {
+				Object value = ((Table) table).rawget(key);
+				if (value != null) {
+					context.getReturnBuffer().setTo(value);
+					return;
+				}
 			}
 		}
 		throw Errors.chainTooLong("__index");
@@ -1560,25 +1565,23 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static void setindex(ExecutionContext context, Object table, Object key, Object value) throws UnresolvedControlThrowable {
+		if (table instanceof Table && ((Table) table).rawget(key) != null) {
+			((Table) table).rawset(key, value);
+			return;
+		}
+
 		for (int loop = 0; loop < MAX_TAG_LOOP; loop++) {
-			if (table instanceof Table) {
-				Table t = (Table) table;
-				Object r = t.rawget(key);
-
-				if (r != null) {
-					t.rawset(key, value);
-					return;
-				}
-			}
-
 			Object handler = Metatables.getMetamethod(context, Metatables.MT_NEWINDEX, table);
 
-			if (handler == null && table instanceof Table) {
-				Table t = (Table) table;
-				t.rawset(key, value);
-				return;
+			if (handler == null) {
+				if (table instanceof Table) {
+					((Table) table).rawset(key, value);
+					return;
+				}
+				else {
+					throw Errors.illegalIndexAttempt(table, key);
+				}
 			}
-
 			if (handler instanceof LuaFunction) {
 				// call the handler
 				LuaFunction fn = (LuaFunction) handler;
@@ -1592,12 +1595,12 @@ public final class Dispatch {
 				}
 				return;
 			}
-			else if (handler instanceof Table) {
-				// repeat with the handler, at most MAX_TAG_LOOP times
-				table = handler;
-			}
-			else {
-				throw Errors.illegalIndexAttempt(table, key);
+
+			// repeat with the handler (of any type), at most MAX_TAG_LOOP times
+			table = handler;
+			if (table instanceof Table && ((Table) table).rawget(key) != null) {
+				((Table) table).rawset(key, value);
+				return;
 			}
 		}
 		throw Errors.chainTooLong("__newindex");
@@ -1655,7 +1658,7 @@ public final class Dispatch {
 	}
 
 	/**
-	 * How many {@code __index} or {@code __newindex} tables a lookup or an assignment follows
+	 * How many {@code __index} or {@code __newindex} metamethods a lookup or an assignment follows
 	 * before it fails with "chain too long; possible loop": 2000, PUC-Lua's {@code MAXTAGLOOP}.
 	 */
 	static final int MAX_TAG_LOOP = 2000;
