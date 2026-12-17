@@ -628,9 +628,10 @@ public final class IoLib {
 		return defaultOutput;
 	}
 
-	// as Lua: io.read, io.write and io.flush raise "standard input file is closed" and so on
-	private static IoFile openDefaultFile(IoFile file, String which) {
-		if (file.isClosed()) {
+	// as Lua: io.read, io.write and io.flush raise "standard input file is closed" and so on; also
+	// when the runtime environment has no such stream
+	private static IoFile openDefaultFile(@Nullable IoFile file, String which) {
+		if (file == null || file.isClosed()) {
 			throw new LuaRuntimeException("standard " + which + " file is closed");
 		}
 		return file;
