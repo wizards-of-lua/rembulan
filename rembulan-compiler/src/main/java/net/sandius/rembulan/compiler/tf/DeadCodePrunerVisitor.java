@@ -19,6 +19,7 @@ package net.sandius.rembulan.compiler.tf;
 import net.sandius.rembulan.compiler.analysis.LivenessInfo;
 import net.sandius.rembulan.compiler.analysis.TypeInfo;
 import net.sandius.rembulan.compiler.ir.AbstractVal;
+import net.sandius.rembulan.compiler.ir.BasicBlock;
 import net.sandius.rembulan.compiler.ir.BodyNode;
 import net.sandius.rembulan.compiler.ir.IRNode;
 import net.sandius.rembulan.compiler.ir.LoadConst;
@@ -28,25 +29,34 @@ import net.sandius.rembulan.compiler.ir.VarInit;
 import net.sandius.rembulan.compiler.ir.VarLoad;
 import net.sandius.rembulan.compiler.ir.VarStore;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Objects;
+import java.util.Set;
 
 public class DeadCodePrunerVisitor extends CodeTransformerVisitor {
 
 	private final TypeInfo types;
 	private final LivenessInfo liveness;
 
+	private final Set<BodyNode> skipped;
+
 	public DeadCodePrunerVisitor(TypeInfo types, LivenessInfo liveness) {
 		this.types = Objects.requireNonNull(types);
 		this.liveness = Objects.requireNonNull(liveness);
+		this.skipped = Collections.newSetFromMap(new IdentityHashMap<BodyNode, Boolean>());
 	}
 
 	protected void skip(BodyNode node) {
-		int idx = currentBody().indexOf(node);
-		if (idx < 0) {
-			throw new IllegalStateException("Node not found: " + node);
-		}
-		else {
-			currentBody().remove(idx);
+		skipped.add(node);
+	}
+
+	@Override
+	protected void postVisit(BasicBlock block) {
+		// removed all at once: one at a time would take time quadratic in the size of the block
+		if (!skipped.isEmpty()) {
+			currentBody().removeAll(skipped);
+			skipped.clear();
 		}
 	}
 

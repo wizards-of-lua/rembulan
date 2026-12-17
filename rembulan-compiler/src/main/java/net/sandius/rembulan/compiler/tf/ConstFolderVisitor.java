@@ -20,6 +20,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.compiler.analysis.TypeInfo;
 import net.sandius.rembulan.compiler.analysis.types.LiteralType;
 import net.sandius.rembulan.compiler.analysis.types.Type;
+import net.sandius.rembulan.compiler.ir.BasicBlock;
 import net.sandius.rembulan.compiler.ir.BinOp;
 import net.sandius.rembulan.compiler.ir.BodyNode;
 import net.sandius.rembulan.compiler.ir.LoadConst;
@@ -27,14 +28,20 @@ import net.sandius.rembulan.compiler.ir.ToNumber;
 import net.sandius.rembulan.compiler.ir.UnOp;
 import net.sandius.rembulan.compiler.ir.Val;
 
+import java.util.IdentityHashMap;
+import java.util.ListIterator;
+import java.util.Map;
 import java.util.Objects;
 
 public class ConstFolderVisitor extends CodeTransformerVisitor {
 
 	private final TypeInfo typeInfo;
 
+	private final Map<BodyNode, BodyNode> replacements;
+
 	public ConstFolderVisitor(TypeInfo typeInfo) {
 		this.typeInfo = Objects.requireNonNull(typeInfo);
+		this.replacements = new IdentityHashMap<>();
 	}
 
 	private static LoadConst objectToLoadConstNode(Val dest, Object o) {
@@ -64,12 +71,21 @@ public class ConstFolderVisitor extends CodeTransformerVisitor {
 		Objects.requireNonNull(oldNode);
 		Objects.requireNonNull(newNode);
 
-		int idx = currentBody().indexOf(oldNode);
-		if (idx < 0) {
-			throw new IllegalStateException("Body node not found in current block: " + oldNode);
-		}
-		else {
-			currentBody().set(idx, newNode);
+		replacements.put(oldNode, newNode);
+	}
+
+	@Override
+	protected void postVisit(BasicBlock block) {
+		// replaced all at once: one at a time would take time quadratic in the size of the block
+		if (!replacements.isEmpty()) {
+			ListIterator<BodyNode> it = currentBody().listIterator();
+			while (it.hasNext()) {
+				BodyNode newNode = replacements.get(it.next());
+				if (newNode != null) {
+					it.set(newNode);
+				}
+			}
+			replacements.clear();
 		}
 	}
 
