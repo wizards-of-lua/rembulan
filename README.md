@@ -58,6 +58,10 @@ cd rembulan
 This will build all modules, run tests and finally install all artifacts into your local
 Maven repository.
 
+The build also checks the code with [SpotBugs](https://spotbugs.github.io/): a finding fails
+the build, and the report is in each module's `build/reports/spotbugs/`. `spotbugs-exclude.xml`
+lists what it leaves out on purpose.
+
 ### Code style
 
 The code is indented with tabs. `eclipse-formatter.xml` is an Eclipse formatter profile of the
