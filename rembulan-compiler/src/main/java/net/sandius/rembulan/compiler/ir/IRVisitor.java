@@ -152,6 +152,10 @@ public abstract class IRVisitor {
 		if (v != null) v.visit(node);
 	}
 
+	public void visit(NumLoopStart node) {
+		if (v != null) v.visit(node);
+	}
+
 	public void visit(ToNext node) {
 		if (v != null) v.visit(node);
 	}

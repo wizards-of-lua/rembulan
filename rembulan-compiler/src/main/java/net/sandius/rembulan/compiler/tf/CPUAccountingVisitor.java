@@ -197,6 +197,11 @@ class CPUAccountingVisitor extends CodeTransformerVisitor {
 		}
 
 		@Override
+		public void visit(NumLoopStart node) {
+			account.staticCost();
+		}
+
+		@Override
 		public void visit(Branch node) {
 			account.staticCost();
 		}

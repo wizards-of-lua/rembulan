@@ -1144,6 +1144,18 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	}
 
 	@Override
+	public void visit(NumLoopStart node) {
+		il.add(new VarInsnNode(ALOAD, slot(node.init())));
+		il.add(new TypeInsnNode(CHECKCAST, Type.getInternalName(Number.class)));
+		il.add(new VarInsnNode(ALOAD, slot(node.limit())));
+		il.add(new TypeInsnNode(CHECKCAST, Type.getInternalName(Number.class)));
+		il.add(new VarInsnNode(ALOAD, slot(node.step())));
+		il.add(new TypeInsnNode(CHECKCAST, Type.getInternalName(Number.class)));
+		il.add(DispatchMethods.loopStart());
+		il.add(new VarInsnNode(ASTORE, slot(node.dest())));
+	}
+
+	@Override
 	public void visit(ToNext node) {
 		il.add(_next(node.label()));
 	}

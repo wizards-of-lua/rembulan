@@ -132,11 +132,24 @@ public class DispatchMethods {
 		return call_method(kind).toMethodInsnNode();
 	}
 
+	public static AbstractInsnNode loopStart() {
+		return new MethodInsnNode(
+				INVOKESTATIC,
+				Type.getInternalName(Dispatch.class),
+				"loop_start",
+				Type.getMethodDescriptor(
+						Type.getType(Number.class),
+						Type.getType(Number.class),
+						Type.getType(Number.class),
+						Type.getType(Number.class)),
+				false);
+	}
+
 	public static AbstractInsnNode continueLoop() {
 		return new MethodInsnNode(
 				INVOKESTATIC,
 				Type.getInternalName(Dispatch.class),
-				"signed_le",
+				"continue_loop",
 				Type.getMethodDescriptor(
 						Type.BOOLEAN_TYPE,
 						Type.getType(Number.class),

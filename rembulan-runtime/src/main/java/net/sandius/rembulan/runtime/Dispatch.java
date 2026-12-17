@@ -1654,8 +1654,6 @@ public final class Dispatch {
 		setindex(context, (Object) Objects.requireNonNull(table), Long.valueOf(key), value);
 	}
 
-	private static final Long ZERO = Long.valueOf(0L);
-
 	/**
 	 * How many {@code __index} or {@code __newindex} tables a lookup or an assignment follows
 	 * before it fails with "chain too long; possible loop": 2000, PUC-Lua's {@code MAXTAGLOOP}.
@@ -1663,24 +1661,91 @@ public final class Dispatch {
 	static final int MAX_TAG_LOOP = 2000;
 
 	/**
-	 * Returns {@code true} iff {@code a} <i>op</i> {@code b}, where <i>op</i> is
-	 * "{@code <=}" (lesser than or equal to) if {@code sign > 0}, or "{@code >=}" (greater
-	 * than or equal to) if {@code sign < 0}.
+	 * Returns the initial value of a numeric {@code for} loop, as in PUC-Lua 5.3
+	 * ({@code OP_FORPREP}): {@code init}, or zero if the loop counts with integers and
+	 * its float {@code limit} lies beyond the range of integers on the side the loop counts
+	 * away from (<i>NaN</i> counts as below it, and a step of zero as counting up).
 	 *
-	 * <p>When {@code sign} is zero or <i>NaN</i>, returns {@code false}.</p>
+	 * <p>With the limit clipped by {@link #continue_loop(Number, Number, Number)}, such a loop
+	 * does not run; with a step of zero, it runs with zero, as in PUC-Lua.</p>
 	 *
-	 * @param a  the first operand, must not be {@code null}
-	 * @param b  the second operand, must not be {@code null}
-	 * @param sign  the sign, must not be {@code null}
+	 * @param init  the initial value, must not be {@code null}
+	 * @param limit  the limit, must not be {@code null}
+	 * @param step  the step, must not be {@code null}
 	 *
-	 * @return  {@code true} iff {@code a} is below {@code b} depending on the sign
-	 *          of {@code sign}
+	 * @return  the initial value of the loop
 	 *
-	 * @throws NullPointerException  if {@code a}, {@code b} or {@code sign} is {@code null}
+	 * @throws NullPointerException  if {@code init}, {@code limit} or {@code step}
+	 *                               is {@code null}
 	 */
 	@SuppressWarnings("unused")
-	public static boolean signed_le(Number a, Number b, Number sign) {
-		return !eq(ZERO, sign) && (lt(ZERO, sign) ? le(a, b) : le(b, a));
+	public static Number loop_start(Number init, Number limit, Number step) {
+		if (init instanceof Long && step instanceof Long && !(limit instanceof Long)) {
+			double n = limit.doubleValue();
+			long s = step.longValue();
+			if (!LuaMathOperators.hasExactIntegerRepresentation(roundLimit(n, s))
+					&& (0 < n ? s < 0 : s >= 0)) {
+				return Long.valueOf(0L);
+			}
+		}
+		return init;
+	}
+
+	/**
+	 * Returns {@code true} iff a numeric {@code for} loop runs its body with the control
+	 * variable {@code index}, as in PUC-Lua 5.3 ({@code OP_FORLOOP}).
+	 *
+	 * <p>The loop counts up iff {@code step > 0}: then it runs while {@code index <= limit},
+	 * otherwise (a step of zero or <i>NaN</i> included) while {@code index >= limit}.</p>
+	 *
+	 * <p>The loop counts with integers iff {@code index} and {@code step} are integers. Then
+	 * a float {@code limit} is rounded down (if {@code step >= 0}) or up (if {@code step < 0})
+	 * to an integer, and a {@code limit} beyond the range of integers (<i>NaN</i> counts as
+	 * below it) becomes {@link Long#MAX_VALUE} or {@link Long#MIN_VALUE}; see also
+	 * {@link #loop_start(Number, Number, Number)}. Otherwise, all three values are compared
+	 * as floats.</p>
+	 *
+	 * @param index  the control variable, must not be {@code null}
+	 * @param limit  the limit, must not be {@code null}
+	 * @param step  the step, must not be {@code null}
+	 *
+	 * @return  {@code true} iff the loop runs its body with {@code index}
+	 *
+	 * @throws NullPointerException  if {@code index}, {@code limit} or {@code step}
+	 *                               is {@code null}
+	 */
+	@SuppressWarnings("unused")
+	public static boolean continue_loop(Number index, Number limit, Number step) {
+		if (index instanceof Long && step instanceof Long) {
+			long i = index.longValue();
+			long s = step.longValue();
+			long l;
+			if (limit instanceof Long) {
+				l = limit.longValue();
+			}
+			else {
+				double n = limit.doubleValue();
+				double f = roundLimit(n, s);
+				if (LuaMathOperators.hasExactIntegerRepresentation(f)) {
+					l = (long) f;
+				}
+				else {
+					l = 0 < n ? Long.MAX_VALUE : Long.MIN_VALUE;
+				}
+			}
+			return 0 < s ? i <= l : l <= i;
+		}
+		else {
+			double i = index.doubleValue();
+			double s = step.doubleValue();
+			double l = limit.doubleValue();
+			return 0 < s ? i <= l : l <= i;
+		}
+	}
+
+	// the float limit of an integer loop, rounded as by PUC-Lua 5.3's forlimit
+	private static double roundLimit(double limit, long step) {
+		return step < 0 ? Math.ceil(limit) : Math.floor(limit);
 	}
 
 }

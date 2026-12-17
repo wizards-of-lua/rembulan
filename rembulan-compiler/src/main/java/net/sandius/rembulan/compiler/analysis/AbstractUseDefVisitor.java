@@ -232,6 +232,14 @@ abstract class AbstractUseDefVisitor extends IRVisitor {
 	}
 
 	@Override
+	public void visit(NumLoopStart node) {
+		use(node.init());
+		use(node.limit());
+		use(node.step());
+		def(node.dest());
+	}
+
+	@Override
 	public void visit(ToNext node) {
 		// no effect
 	}

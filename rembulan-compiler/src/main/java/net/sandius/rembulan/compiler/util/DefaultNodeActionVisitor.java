@@ -163,6 +163,11 @@ public abstract class DefaultNodeActionVisitor extends IRVisitor {
 	}
 
 	@Override
+	public void visit(NumLoopStart node) {
+		action(node);
+	}
+
+	@Override
 	public void visit(ToNext node) {
 		action(node);
 	}

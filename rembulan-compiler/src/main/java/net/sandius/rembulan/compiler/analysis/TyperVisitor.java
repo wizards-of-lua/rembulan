@@ -18,6 +18,7 @@ package net.sandius.rembulan.compiler.analysis;
 
 import net.sandius.rembulan.compiler.IRFunc;
 import net.sandius.rembulan.compiler.analysis.types.FunctionType;
+import net.sandius.rembulan.compiler.analysis.types.LiteralType;
 import net.sandius.rembulan.compiler.analysis.types.LuaTypes;
 import net.sandius.rembulan.compiler.analysis.types.ReturnType;
 import net.sandius.rembulan.compiler.analysis.types.Type;
@@ -597,6 +598,13 @@ class TyperVisitor extends CodeVisitor {
 		Type result = t.isSubtypeOf(LuaTypes.NUMBER) ? t : LuaTypes.NUMBER;
 
 		assign(node.dest(), result);
+	}
+
+	@Override
+	public void visit(NumLoopStart node) {
+		// the initial value or the integer zero: of the initial value's type, but no literal
+		Type t = typeOf(node.init());
+		assign(node.dest(), t instanceof LiteralType ? ((LiteralType<?>) t).type() : t);
 	}
 
 }

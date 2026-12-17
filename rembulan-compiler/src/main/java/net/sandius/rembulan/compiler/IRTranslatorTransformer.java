@@ -1406,9 +1406,14 @@ class IRTranslatorTransformer extends Transformer {
 		node.init().accept(this);
 		Val t_var0 = toNumber(popVal(), "'for' initial value", true);
 
+		// as in PUC Lua, an integer loop whose limit lies beyond the integers behind it
+		// starts at zero
+		Val t_start = newVal();
+		insns.add(new NumLoopStart(t_start, t_var0, t_limit, t_step));
+
 		// var = var - step
 		Val t_var1 = newVal();
-		insns.add(new BinOp(BinOp.Op.SUB, t_var1, t_var0, t_step));
+		insns.add(new BinOp(BinOp.Op.SUB, t_var1, t_start, t_step));
 
 		Var v_var = provider.newVar();  // the hidden loop counter
 		insns.add(new VarInit(v_var, t_var1));
@@ -1430,7 +1435,7 @@ class IRTranslatorTransformer extends Transformer {
 		Val t_var3 = newVal();
 		insns.add(new BinOp(BinOp.Op.ADD, t_var3, t_var2, t_step));
 
-		// check end-condition
+		// check end-condition (as in PUC Lua: see Dispatch.continue_loop)
 		insns.addBranch(new Branch.Condition.NumLoopEnd(t_var3, t_limit, t_step), l_done);
 
 		insns.add(new VarStore(v_var, t_var3));

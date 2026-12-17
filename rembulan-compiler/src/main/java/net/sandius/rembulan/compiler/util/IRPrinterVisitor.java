@@ -206,6 +206,11 @@ public class IRPrinterVisitor extends CodeVisitor {
 	}
 
 	@Override
+	public void visit(NumLoopStart node) {
+		ps.println("\tloopstart " + node.dest() + " " + node.init() + " " + node.limit() + " " + node.step());
+	}
+
+	@Override
 	public void visit(ToNext node) {
 		ps.println("\t; fall through to " + node.label());
 	}
