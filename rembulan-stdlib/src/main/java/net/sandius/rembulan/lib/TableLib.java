@@ -47,6 +47,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.ByteStringBuilder;
 import net.sandius.rembulan.Conversions;
 import net.sandius.rembulan.LuaRuntimeException;
+import net.sandius.rembulan.Metatables;
 import net.sandius.rembulan.Ordering;
 import net.sandius.rembulan.PlainValueTypeNamer;
 import net.sandius.rembulan.StateContext;
@@ -310,6 +311,33 @@ public final class TableLib {
 		}
 	}
 
+	// what a value that is not a table needs in its metatable to be used like one
+	private static final int TAB_R = 1;  // read: __index
+	private static final int TAB_W = 2;  // write: __newindex
+	private static final int TAB_L = 4;  // length: __len
+	private static final int TAB_RW = TAB_R | TAB_W;
+
+	/**
+	 * Returns the argument at the current position of {@code args} if it is a table, or if
+	 * its metatable has the fields given by {@code what}, and advances the current position.
+	 * Otherwise, throws a {@link BadArgumentException} (table expected).
+	 */
+	private static Object nextTableLike(ExecutionContext context, ArgumentIterator args, int what) {
+		// no value counts as nil
+		Object o = args.hasNext() ? args.peek() : null;
+		if (o instanceof Table || (context.getMetatable(o) != null
+				&& ((what & TAB_R) == 0 || Metatables.getMetamethod(context, Metatables.MT_INDEX, o) != null)
+				&& ((what & TAB_W) == 0 || Metatables.getMetamethod(context, Metatables.MT_NEWINDEX, o) != null)
+				&& ((what & TAB_L) == 0 || Metatables.getMetamethod(context, Metatables.MT_LEN, o) != null))) {
+			args.skip();
+			return o;
+		}
+		else {
+			// fails with the error of a table argument
+			return args.nextTable();
+		}
+	}
+
 	static class Concat extends AbstractLibFunction {
 
 		@Override
@@ -321,7 +349,7 @@ public final class TableLib {
 
 			public final int state;
 
-			public final Table t;
+			public final Object t;
 			public final ArgumentIterator args;
 			public final ByteString sep;
 			public final long i;
@@ -329,7 +357,7 @@ public final class TableLib {
 			public final long k;
 			public final ByteStringBuilder bld;
 
-			public SuspendedState(int state, Table t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld) {
+			public SuspendedState(int state, Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -389,7 +417,7 @@ public final class TableLib {
 		private static final int STATE_BEFORE_LOOP = 2;
 		private static final int STATE_LOOP = 3;
 
-		private void run(ExecutionContext context, int state, Table t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld)
+		private void run(ExecutionContext context, int state, Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -423,8 +451,8 @@ public final class TableLib {
 						// i, j are known, k is 0
 
 						// is this a clean table without __index?
-						if (!TableUtil.hasIndexMetamethod(t)) {
-							concatUsingRawGet(context, t, sep, i, j);
+						if (t instanceof Table && !TableUtil.hasIndexMetamethod((Table) t)) {
+							concatUsingRawGet(context, (Table) t, sep, i, j);
 							return;
 						}
 
@@ -488,14 +516,14 @@ public final class TableLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			final Table t = args.nextTable();
+			final Object t = nextTableLike(context, args, TAB_R | TAB_L);
 			final int state;
 			final long k;
 
-			if (!TableUtil.hasLenMetamethod(t)) {
+			if (t instanceof Table && !TableUtil.hasLenMetamethod((Table) t)) {
 				// safe to use rawlen
 				state = STATE_BEFORE_LOOP;
-				k = t.rawlen();
+				k = ((Table) t).rawlen();
 			}
 			else {
 				// must use Dispatch
@@ -524,13 +552,13 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Table t;
+			public final Object t;
 			public final ArgumentIterator args;
 			public final long pos;
 			public final long len;
 			public final Object value;
 
-			private SuspendedState(int state, Table t, ArgumentIterator args, long pos, long len, Object value) {
+			private SuspendedState(int state, Object t, ArgumentIterator args, long pos, long len, Object value) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -573,10 +601,10 @@ public final class TableLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table t = args.nextTable();
+			Object t = nextTableLike(context, args, TAB_RW | TAB_L);
 
-			if (!TableUtil.hasLenMetamethod(t)) {
-				run_args(context, t, args, t.rawlen());
+			if (t instanceof Table && !TableUtil.hasLenMetamethod((Table) t)) {
+				run_args(context, t, args, ((Table) t).rawlen());
 			}
 			else {
 				_len(context, _LEN_PREPARE, t, args);
@@ -594,7 +622,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _len(ExecutionContext context, int state, Table t, ArgumentIterator args)
+		private void _len(ExecutionContext context, int state, Object t, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 
 			// __len is defined, must go through Dispatch
@@ -624,7 +652,7 @@ public final class TableLib {
 			run_args(context, t, args, len);
 		}
 
-		private void run_args(ExecutionContext context, Table t, ArgumentIterator args, long len)
+		private void run_args(ExecutionContext context, Object t, ArgumentIterator args, long len)
 				throws ResolvedControlThrowable {
 
 			final long pos;
@@ -649,15 +677,15 @@ public final class TableLib {
 			start_loop(context, t, pos, len, value);
 		}
 
-		private void start_loop(ExecutionContext context, Table t, long pos, long len, Object value)
+		private void start_loop(ExecutionContext context, Object t, long pos, long len, Object value)
 				throws ResolvedControlThrowable {
 
 			// check whether we can use raw accesses instead of having to go through
 			// Dispatch and potential metamethods
 
-			if (!TableUtil.hasIndexMetamethod(t) && !TableUtil.hasNewIndexMetamethod(t)) {
+			if (t instanceof Table && !TableUtil.hasIndexMetamethod((Table) t) && !TableUtil.hasNewIndexMetamethod((Table) t)) {
 				// raw case
-				rawInsert(t, pos, len, value, WorkMeter.forTableMoves(context));
+				rawInsert((Table) t, pos, len, value, WorkMeter.forTableMoves(context));
 				context.getReturnBuffer().setTo();
 			}
 			else {
@@ -667,7 +695,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _loop(ExecutionContext context, int state, Table t, long pos, long k, Object value)
+		private void _loop(ExecutionContext context, int state, Object t, long pos, long k, Object value)
 				throws ResolvedControlThrowable {
 
 			// came from start_loop in the invoke path
@@ -710,7 +738,7 @@ public final class TableLib {
 			_end(context, state, t, pos, value);
 		}
 
-		private void _end(ExecutionContext context, int state, Table t, long pos, Object value)
+		private void _end(ExecutionContext context, int state, Object t, long pos, Object value)
 				throws ResolvedControlThrowable {
 			try {
 				switch (state) {
@@ -746,15 +774,15 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Table a1;
-			public final Table a2;
+			public final Object a1;
+			public final Object a2;
 			public final long f;
 			public final long t;
 			public final long idx;
 			public final long num;
 			public final boolean asc;
 
-			private SuspendedState(int state, Table a1, Table a2, long f, long t, long idx, long num, boolean asc) {
+			private SuspendedState(int state, Object a1, Object a2, long f, long t, long idx, long num, boolean asc) {
 				this.state = state;
 				this.a1 = a1;
 				this.a2 = a2;
@@ -790,11 +818,11 @@ public final class TableLib {
 			long e = args.nextInteger();
 			long t = args.nextInteger();
 
-			final Table dest = args.nextOptionalTable(null);
+			final Object dest = args.hasNext() && args.peek() != null ? nextTableLike(context, args, TAB_W) : null;
 
 			args.goTo(0);
-			final Table a1 = args.nextTable();
-			final Table a2 = dest != null ? dest : a1;
+			final Object a1 = nextTableLike(context, args, dest != null ? TAB_R : TAB_RW);
+			final Object a2 = dest != null ? dest : a1;
 
 			checkValidArgs(f, e, t);
 
@@ -804,22 +832,25 @@ public final class TableLib {
 
 				boolean overlap = a1 == a2 && (f < t && t <= e);
 
-				if (!TableUtil.hasIndexMetamethod(a1) && !TableUtil.hasNewIndexMetamethod(a2)) {
+				if (a1 instanceof Table && a2 instanceof Table
+						&& !TableUtil.hasIndexMetamethod((Table) a1) && !TableUtil.hasNewIndexMetamethod((Table) a2)) {
 					// raw case; the meter charges the work, so that the scheduler can stop
 					// a call that takes too long
+					Table src = (Table) a1;
+					Table dst = (Table) a2;
 					WorkMeter meter = WorkMeter.forTableMoves(context);
 					if (overlap) {
 						// same destination, range overlap
 						for (long idx = num - 1; idx >= 0; idx--) {
 							meter.step();
-							a2.rawset(t + idx, a1.rawget(f + idx));
+							dst.rawset(t + idx, src.rawget(f + idx));
 						}
 					}
 					else {
 						// different destination, or no range overlap
 						for (long idx = 0; idx < num; idx++) {
 							meter.step();
-							a2.rawset(t + idx, a1.rawget(f + idx));
+							dst.rawset(t + idx, src.rawget(f + idx));
 						}
 					}
 
@@ -837,7 +868,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _run(ExecutionContext context, int state, Table a1, Table a2, long f, long t, long idx, long num, boolean asc)
+		private void _run(ExecutionContext context, int state, Object a1, Object a2, long f, long t, long idx, long num, boolean asc)
 				throws ResolvedControlThrowable {
 
 			// charges the work, so that the scheduler can stop a call that takes too long
@@ -918,13 +949,13 @@ public final class TableLib {
 		private static class SuspendedState {
 
 			public final int state;
-			public final Table t;
+			public final Object t;
 			public final ArgumentIterator args;
 			public final long pos;
 			public final long len;
 			public final Object result;
 
-			private SuspendedState(int state, Table t, ArgumentIterator args, long pos, long len, Object result) {
+			private SuspendedState(int state, Object t, ArgumentIterator args, long pos, long len, Object result) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -983,10 +1014,10 @@ public final class TableLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table t = args.nextTable();
+			Object t = nextTableLike(context, args, TAB_RW | TAB_L);
 
-			if (!TableUtil.hasLenMetamethod(t)) {
-				run_args(context, t, args, t.rawlen());
+			if (t instanceof Table && !TableUtil.hasLenMetamethod((Table) t)) {
+				run_args(context, t, args, ((Table) t).rawlen());
 			}
 			else {
 				_len(context, _LEN_PREPARE, t, args);
@@ -1005,7 +1036,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _len(ExecutionContext context, int state, Table t, ArgumentIterator args)
+		private void _len(ExecutionContext context, int state, Object t, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 
 			// __len is defined, must go through Dispatch
@@ -1035,7 +1066,7 @@ public final class TableLib {
 			run_args(context, t, args, len);
 		}
 
-		private void run_args(ExecutionContext context, Table t, ArgumentIterator args, long len)
+		private void run_args(ExecutionContext context, Object t, ArgumentIterator args, long len)
 				throws ResolvedControlThrowable {
 
 			final long pos;
@@ -1054,15 +1085,15 @@ public final class TableLib {
 			start_loop(context, t, pos, len);
 		}
 
-		private void start_loop(ExecutionContext context, Table t, long pos, long len)
+		private void start_loop(ExecutionContext context, Object t, long pos, long len)
 				throws ResolvedControlThrowable {
 
 			// check whether we can use raw accesses instead of having to go through
 			// Dispatch and potential metamethods
 
-			if (!TableUtil.hasIndexMetamethod(t) && !TableUtil.hasNewIndexMetamethod(t)) {
+			if (t instanceof Table && !TableUtil.hasIndexMetamethod((Table) t) && !TableUtil.hasNewIndexMetamethod((Table) t)) {
 				// raw case
-				Object result = rawRemove(t, pos, len, WorkMeter.forTableMoves(context));
+				Object result = rawRemove((Table) t, pos, len, WorkMeter.forTableMoves(context));
 				context.getReturnBuffer().setTo(result);
 			}
 			else {
@@ -1072,7 +1103,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _get_result(ExecutionContext context, int state, Table t, long pos, long len)
+		private void _get_result(ExecutionContext context, int state, Object t, long pos, long len)
 				throws ResolvedControlThrowable {
 
 			final Object result;
@@ -1105,7 +1136,7 @@ public final class TableLib {
 			}
 		}
 
-		private void _loop(ExecutionContext context, int state, Table t, long k, long len, Object result)
+		private void _loop(ExecutionContext context, int state, Object t, long k, long len, Object result)
 				throws ResolvedControlThrowable {
 
 			// came from start_loop in the invoke path
@@ -1147,7 +1178,7 @@ public final class TableLib {
 			_erase(context, _ERASE_PREPARE, t, len, result);
 		}
 
-		private void _erase(ExecutionContext context, int state, Table t, long idx, Object result)
+		private void _erase(ExecutionContext context, int state, Object t, long idx, Object result)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1204,7 +1235,7 @@ public final class TableLib {
 			public final int siftState;
 
 			public final ArgumentIterator args;
-			public final Table t;
+			public final Object t;
 			public final LuaFunction comp;
 
 			// the node a siftDown began at: heapify's position
@@ -1217,7 +1248,7 @@ public final class TableLib {
 			public final Object o2;
 			public final Object o3;
 
-			private SuspendedState(int state, int siftState, ArgumentIterator args, Table t, LuaFunction comp,
+			private SuspendedState(int state, int siftState, ArgumentIterator args, Object t, LuaFunction comp,
 								   long start, long i, long len, long j, Object o1, Object o2, Object o3) {
 				this.state = state;
 				this.siftState = siftState;
@@ -1238,10 +1269,10 @@ public final class TableLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table t = args.nextTable();
+			Object t = nextTableLike(context, args, TAB_RW | TAB_L);
 
-			if (!TableUtil.hasLenMetamethod(t)) {
-				long len = t.rawlen();
+			if (t instanceof Table && !TableUtil.hasLenMetamethod((Table) t)) {
+				long len = ((Table) t).rawlen();
 				prepareLoop(context, args, t, len);
 			}
 			else {
@@ -1250,7 +1281,7 @@ public final class TableLib {
 
 		}
 
-		private void fetchLen(ExecutionContext context, int state, ArgumentIterator args, Table t)
+		private void fetchLen(ExecutionContext context, int state, ArgumentIterator args, Object t)
 				throws ResolvedControlThrowable {
 
 			long len = 0;
@@ -1273,7 +1304,7 @@ public final class TableLib {
 			prepareLoop(context, args, t, len);
 		}
 
-		private void prepareLoop(ExecutionContext context, ArgumentIterator args, Table t, long len)
+		private void prepareLoop(ExecutionContext context, ArgumentIterator args, Object t, long len)
 			throws ResolvedControlThrowable {
 
 			if (len >= Integer.MAX_VALUE) {
@@ -1290,13 +1321,14 @@ public final class TableLib {
 
 				// can we sort it using a raw ordering?
 				Ordering<Object> rawOrdering = comp == null
-						&& !TableUtil.hasIndexMetamethod(t)
-						&& !TableUtil.hasNewIndexMetamethod(t)
-						? TableUtil.rawSequenceOrderingOf(t, 1, len) : null;
+						&& t instanceof Table
+						&& !TableUtil.hasIndexMetamethod((Table) t)
+						&& !TableUtil.hasNewIndexMetamethod((Table) t)
+						? TableUtil.rawSequenceOrderingOf((Table) t, 1, len) : null;
 
 				if (rawOrdering != null) {
-					boolean strings = !(t.rawget(1) instanceof Number);
-					rawSort(t, rawOrdering, len, WorkMeter.forSortSteps(context, strings));
+					boolean strings = !(((Table) t).rawget(1) instanceof Number);
+					rawSort((Table) t, rawOrdering, len, WorkMeter.forSortSteps(context, strings));
 					context.getReturnBuffer().setTo();
 				}
 				else {
@@ -1332,14 +1364,14 @@ public final class TableLib {
 			}
 		}
 
-		private void go(ExecutionContext context, Table t, LuaFunction comp, long len)
+		private void go(ExecutionContext context, Object t, LuaFunction comp, long len)
 				throws ResolvedControlThrowable {
 
 			heapify(context, STATE_OFFSET_HEAPIFY, t, comp, len / 2, len);
 			sort(context, STATE_OFFSET_SORT, t, comp, len, null, null);
 		}
 
-		private void heapify(ExecutionContext context, int state, Table t, LuaFunction comp, long start, long count)
+		private void heapify(ExecutionContext context, int state, Object t, LuaFunction comp, long start, long count)
 				throws ResolvedControlThrowable {
 
 			loop:
@@ -1363,7 +1395,7 @@ public final class TableLib {
 			}
 		}
 
-		private void sort(ExecutionContext context, int state, Table t, LuaFunction comp, long end,
+		private void sort(ExecutionContext context, int state, Object t, LuaFunction comp, long end,
 						  Object beginValue, Object endValue)
 				throws ResolvedControlThrowable {
 
@@ -1440,12 +1472,12 @@ public final class TableLib {
 
 		}
 
-		private void doSiftDown(ExecutionContext context, int state, Table t, LuaFunction comp, long start, long end)
+		private void doSiftDown(ExecutionContext context, int state, Object t, LuaFunction comp, long start, long end)
 				throws ResolvedControlThrowable {
 			siftDown(context, state, 0, t, comp, start, start, end, 0, null, null, null);
 		}
 
-		private void siftDown(ExecutionContext context, final int state, int siftState, Table t, LuaFunction comp,
+		private void siftDown(ExecutionContext context, final int state, int siftState, Object t, LuaFunction comp,
 							  long start, long root, long end, long child, Object rootValue, Object childValue, Object tmp)
 				throws ResolvedControlThrowable {
 
