@@ -279,13 +279,18 @@ MORE :
 MORE :
 {
 	<LONG_COMMENT: "--[" ("=")* "["> { longLiteralLevel = lengthOfMatch - 4; } : IN_LC_BODY
-|	"--" : IN_LINE_COMMENT
 }
 
+SPECIAL_TOKEN :
+{
+	<LINE_COMMENT_BEGIN: "--"> : IN_LINE_COMMENT
+}
+
+// not empty: a comment that ends with the input ends with its "--"
 <IN_LINE_COMMENT>
 SPECIAL_TOKEN :
 {
-	<LINE_COMMENT: (~["\n","\r"])* ("\n"|"\r"|"\r\n")?> : DEFAULT
+	<LINE_COMMENT: (~["\n","\r"])+ ("\n"|"\r"|"\r\n")? | ("\n"|"\r"|"\r\n")> : DEFAULT
 }
 
 // Long comment states once a long opening bracket has been found:
