@@ -947,8 +947,8 @@ public final class IoLib {
 			ByteString modeArg = args.nextOptionalString(null);
 			String modeString = modeArg != null ? modeArg.toString() : null; // FIXME
 			if (modeString != null) {
-				// binary: Java has no text mode
-				if (modeString.endsWith("b")) {
+				// binary, any number of times: Java has no text mode
+				while (modeString.endsWith("b")) {
 					modeString = modeString.substring(0, modeString.length() - 1);
 				}
 

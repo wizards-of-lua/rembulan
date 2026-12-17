@@ -132,6 +132,21 @@ public class IoLib_ErrorMessageTest extends TestBase {
 	}
 
 	@Test
+	public void test_mode_ends_in_any_number_of_b() throws Exception {
+		Path path = createTempFile("x");
+		Object[] actual = run(ERROR_OF + "local path = ...\n"
+				+ "local f, g = io.open(path, 'rbb'), io.open(path, 'r+bb')\n"
+				+ "local types = { io.type(f), io.type(g) }\n"
+				+ "f:close()\n"
+				+ "g:close()\n"
+				+ "return types[1], types[2], errorOf(io.open, path, 'rb+'), errorOf(io.open, path, 'bb')",
+				path.toString());
+		assertThat(actual).containsExactly("file", "file",
+				"bad argument #2 to 'open' (invalid mode)",
+				"bad argument #2 to 'open' (invalid mode)");
+	}
+
+	@Test
 	public void test_invalid_read_formats() throws Exception {
 		Path path = createTempFile("x\ny\n");
 		Object[] actual = run(ERROR_OF + "local path = ...\n"
