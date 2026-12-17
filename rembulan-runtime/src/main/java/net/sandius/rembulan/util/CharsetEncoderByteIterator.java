@@ -46,7 +46,6 @@ public class CharsetEncoderByteIterator implements ByteIterator {
 	private int idx;
 
 	// index of the next byte that will be returned from the next successful call to nextByte()
-	private int byteIdx;
 
 	// true if we have encoded all characters, but haven't called flush() yet
 	private boolean flushed;
@@ -82,7 +81,6 @@ public class CharsetEncoderByteIterator implements ByteIterator {
 
 		this.string = string;
 		this.idx = 0;
-		this.byteIdx = 0;
 		this.flushed = false;
 
 		// no need to allocate more chars than what the string can give us
@@ -195,9 +193,7 @@ public class CharsetEncoderByteIterator implements ByteIterator {
 	@Override
 	public byte nextByte() {
 		try {
-			byte b = out.get();
-			byteIdx++;
-			return b;
+			return out.get();
 		}
 		catch (BufferOverflowException ex) {
 			throw new NoSuchElementException();

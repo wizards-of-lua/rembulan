@@ -550,7 +550,6 @@ class TyperVisitor extends CodeVisitor {
 	}
 
 	protected TypeSeq callReturnType(Val target, VList args) {
-		TypeSeq argTypes = vlistType(args);
 		return TypeSeq.empty().withVararg();  // TODO
 	}
 

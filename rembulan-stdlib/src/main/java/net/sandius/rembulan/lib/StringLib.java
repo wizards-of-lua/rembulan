@@ -847,8 +847,7 @@ public final class StringLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			LuaFunction f = args.nextFunction();
-			boolean strip = args.hasNext() && args.nextBoolean();
+			args.nextFunction();
 
 			throw new IllegalOperationAttemptException("unable to dump given function");
 		}
@@ -1163,7 +1162,7 @@ public final class StringLib {
 		// the number of different flags (PUC-Lua's L_FMTFLAGS)
 		private static final int MAX_FLAGS = 5;
 
-		private static void format_signed_integer(StringBuilder bld, ArgumentIterator args, char spec, int width, int flags, int precision) {
+		private static void format_signed_integer(StringBuilder bld, ArgumentIterator args, int width, int flags, int precision) {
 			long l = args.nextInteger();
 
 			String ls = LuaFormat.toString(l);
@@ -1539,7 +1538,7 @@ public final class StringLib {
 
 					case 'd':
 					case 'i':
-						format_signed_integer(bld, args, d, width, flags, precision);
+						format_signed_integer(bld, args, width, flags, precision);
 						break;
 
 					case 'u':

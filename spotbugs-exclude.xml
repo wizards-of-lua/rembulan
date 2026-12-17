@@ -43,11 +43,7 @@
   <!-- unfinished parts of the type analysis, and kept for symmetry -->
   <Match>
     <Class name="net.sandius.rembulan.compiler.analysis.TyperVisitor"/>
-    <Bug pattern="DB_DUPLICATE_BRANCHES,DLS_DEAD_LOCAL_STORE"/>
-  </Match>
-  <Match>
-    <Class name="net.sandius.rembulan.lib.StringLib$Dump"/>
-    <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
+    <Bug pattern="DB_DUPLICATE_BRANCHES"/>
   </Match>
   <Match>
     <Class name="net.sandius.rembulan.compiler.IRTranslatorTransformer"/>

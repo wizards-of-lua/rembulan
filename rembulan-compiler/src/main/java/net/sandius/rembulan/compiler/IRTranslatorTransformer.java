@@ -1404,7 +1404,7 @@ class IRTranslatorTransformer extends Transformer {
 		Label l_done = insns.newLabel();
 
 		List<Label> nexts = new ArrayList<>();
-		for (ConditionalBlock cb : node.elifs()) {
+		for (int i = 0; i < node.elifs().size(); i++) {
 			nexts.add(insns.newLabel());
 		}
 		if (node.elseBlock() != null) {

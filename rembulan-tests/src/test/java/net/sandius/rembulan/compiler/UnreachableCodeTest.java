@@ -24,8 +24,6 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
  * Code that can never run still compiles, also with {@code and}/{@code or} in it, as in PUC-Lua
  * 5.3.6 (#62).

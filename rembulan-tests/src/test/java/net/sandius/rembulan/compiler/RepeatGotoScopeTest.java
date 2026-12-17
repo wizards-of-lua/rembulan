@@ -24,8 +24,6 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
  * The condition of a {@code repeat} loop sees the locals of its body, so a label at the end of
  * the body is still in their scope, and a goto to it from before a local jumps into that scope

@@ -59,8 +59,6 @@ public class RembulanConsole {
 
 	private final CompilerChunkLoader loader;
 
-	private int chunkIndex;
-
 	private final LuaFunction printFunction;
 	private final LuaFunction requireFunction;
 
@@ -232,13 +230,6 @@ public class RembulanConsole {
 
 	private void requireModule(String moduleName) throws CallException {
 		callFunction(requireFunction, Objects.requireNonNull(moduleName));
-	}
-
-	private void execute(LuaFunction fn) throws CallException {
-		@Nullable Object[] results = callFunction(fn);
-		if (results.length > 0) {
-			callFunction(printFunction, results);
-		}
 	}
 
 	/**

@@ -24,8 +24,6 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
  * A parenthesised expression is a value, not a variable: it can't be assigned to (#58). The
  * expected messages are PUC-Lua 5.3.6's.

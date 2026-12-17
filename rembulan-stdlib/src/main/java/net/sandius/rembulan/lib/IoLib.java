@@ -942,25 +942,20 @@ public final class IoLib {
 				throws ResolvedControlThrowable {
 			ByteString filename = args.nextString();
 
-			final boolean binary;
 			final Mode mode;
 
 			ByteString modeArg = args.nextOptionalString(null);
 			String modeString = modeArg != null ? modeArg.toString() : null; // FIXME
 			if (modeString != null) {
+				// binary: Java has no text mode
 				if (modeString.endsWith("b")) {
-					binary = true;
 					modeString = modeString.substring(0, modeString.length() - 1);
-				}
-				else {
-					binary = false;
 				}
 
 				mode = mode(modeString);
 			}
 			else {
 				mode = DEFAULT_MODE;
-				binary = false;
 			}
 
 			if (mode == null) {

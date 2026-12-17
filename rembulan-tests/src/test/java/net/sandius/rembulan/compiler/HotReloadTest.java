@@ -676,7 +676,7 @@ public class HotReloadTest extends TestBase {
 
 		// an edit elsewhere: a's value (computed before the call) is carried
 		Edited edited = new Edited(TEMPS, replace(TEMPS, "return r", "return r .. '!'"));
-		LuaFunction v2 = reload("temps.lua", main, edited, cont);
+		reload("temps.lua", main, edited, cont);
 		assertThat(DebugFrame.of(cont).get(1).line).isEqualTo(8);
 		assertThat(executor.resume(cont)).isEqualTo(new Object[] { "1,5!" });
 
