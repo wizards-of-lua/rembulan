@@ -28,7 +28,7 @@ Statuses:
 | [`error`](http://www.lua.org/manual/5.3/manual.html#pdf-error) | ![complete](img/complete.png) | |
 | [`_G`](http://www.lua.org/manual/5.3/manual.html#pdf-_G) | ![complete](img/complete.png) | |
 | [`getmetatable`](http://www.lua.org/manual/5.3/manual.html#pdf-getmetatable) | ![complete](img/complete.png) | |
-| [`ipairs`](http://www.lua.org/manual/5.3/manual.html#pdf-ipairs) | ![complete](img/complete.png) | `__ipairs` metamethod not supported |
+| [`ipairs`](http://www.lua.org/manual/5.3/manual.html#pdf-ipairs) | ![complete](img/complete.png) | the `__ipairs` metamethod (deprecated) only with the compatibility with Lua 5.2, see below |
 | [`load`](http://www.lua.org/manual/5.3/manual.html#pdf-load) | ![partial](img/partial.png) | binary chunks not supported |
 | [`loadfile`](http://www.lua.org/manual/5.3/manual.html#pdf-loadfile) | ![partial](img/partial.png) | binary chunks not supported, stdin mode not supported |
 | [`next`](http://www.lua.org/manual/5.3/manual.html#pdf-next) | ![complete](img/complete.png)| |
@@ -168,3 +168,16 @@ Statuses:
 | [`debug.upvalueid`](http://www.lua.org/manual/5.3/manual.html#pdf-debug.upvalueid) | ![complete](img/complete.png) | |
 | [`debug.upvaluejoin`](http://www.lua.org/manual/5.3/manual.html#pdf-debug.upvaluejoin) | ![complete](img/complete.png) | |
 | [`debug.upvaluejoin`](http://www.lua.org/manual/5.3/manual.html#pdf-debug.upvaluejoin) | ![complete](img/complete.png) | |
+
+### Compatibility with Lua 5.2
+
+What PUC-Lua 5.3 keeps for compatibility with Lua 5.2 when it is built with `LUA_COMPAT_5_2`
+(deprecated, see §8 of the Lua 5.3 manual) is not installed by default. With
+`StandardLibrary.withCompat52(true)` (or `Compat52Lib.installInto`), there are:
+
+ * the functions `math.atan2` (the same function as `math.atan`), `math.cosh`, `math.sinh`,
+   `math.tanh`, `math.pow`, `math.frexp`, `math.ldexp` and `math.log10`;
+ * the library `bit32`;
+ * the `__ipairs` metamethod: `ipairs(t)` calls it with `t` and returns its first three results.
+
+The standalone REPL (`rembulan-standalone`) installs it, as PUC-Lua's `lua` command does.

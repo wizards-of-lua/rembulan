@@ -38,25 +38,27 @@ public class StandardLibrary {
 	private final ChunkLoader chunkLoader;
 	private final ClassLoader moduleLoader;
 	private final boolean withDebug;
+	private final boolean withCompat52;
 
 	private StandardLibrary(RuntimeEnvironment environment,
 							ChunkLoader chunkLoader, ClassLoader moduleLoader,
-							boolean withDebug) {
+							boolean withDebug, boolean withCompat52) {
 
 		this.environment = Objects.requireNonNull(environment);
 		this.chunkLoader = chunkLoader;
 		this.moduleLoader = moduleLoader;
 		this.withDebug = withDebug;
+		this.withCompat52 = withCompat52;
 	}
 
 	private StandardLibrary(RuntimeEnvironment environment) {
-		this(environment, null, null, false);
+		this(environment, null, null, false, false);
 	}
 
 	/**
 	 * Returns a default configuration for the specified environment.
-	 * The default configuration does not include the Debug library, has no chunk loader
-	 * and has no module loader.
+	 * The default configuration does not include the Debug library, has no chunk loader,
+	 * has no module loader and does not include the compatibility with Lua 5.2.
 	 *
 	 * <p>If any of the standard streams defined by the runtime environment is {@code null},
 	 * the corresponding file in the I/O library (such as {@code io.stdin}) will be undefined.
@@ -82,7 +84,7 @@ public class StandardLibrary {
 	 */
 	public StandardLibrary withLoader(ChunkLoader chunkLoader) {
 		return this.chunkLoader != chunkLoader
-				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug)
+				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug, withCompat52)
 				: this;
 	}
 
@@ -96,7 +98,7 @@ public class StandardLibrary {
 	 */
 	public StandardLibrary withModuleLoader(ClassLoader moduleLoader) {
 		return this.moduleLoader != moduleLoader
-				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug)
+				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug, withCompat52)
 				: this;
 	}
 
@@ -110,7 +112,24 @@ public class StandardLibrary {
 	 */
 	public StandardLibrary withDebug(boolean hasDebug) {
 		return this.withDebug != hasDebug
-				? new StandardLibrary(environment, chunkLoader, moduleLoader, hasDebug)
+				? new StandardLibrary(environment, chunkLoader, moduleLoader, hasDebug, withCompat52)
+				: this;
+	}
+
+	/**
+	 * Returns a configuration that includes the compatibility with Lua 5.2 iff
+	 * {@code hasCompat52} is {@code true}: the functions and the behavior that PUC-Lua 5.3
+	 * has when it is built with {@code LUA_COMPAT_5_2}, such as {@code math.pow}, the library
+	 * {@code bit32} and the metamethod {@code __ipairs}. See {@link Compat52Lib}.
+	 *
+	 * @param hasCompat52  boolean flag indicating whether to include the compatibility
+	 *                     with Lua 5.2
+	 * @return  a configuration that includes the compatibility with Lua 5.2 iff
+	 *          {@code hasCompat52} is {@code true}
+	 */
+	public StandardLibrary withCompat52(boolean hasCompat52) {
+		return this.withCompat52 != hasCompat52
+				? new StandardLibrary(environment, chunkLoader, moduleLoader, withDebug, hasCompat52)
 				: this;
 	}
 
@@ -170,6 +189,9 @@ public class StandardLibrary {
 		Utf8Lib.installInto(state, env);
 		if (withDebug) {
 			DebugLib.installInto(state, env);
+		}
+		if (withCompat52) {
+			Compat52Lib.installInto(state, env);
 		}
 
 		return new Installation(env, ioLib);

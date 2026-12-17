@@ -103,6 +103,7 @@ public class RembulanConsole {
 				.withLoader(loader)
 				.withModuleLoader(moduleClassLoader)
 				.withDebug(true)
+				.withCompat52(true)
 				.installInto(state);
 
 		printFunction = Auxiliary.callGlobal(env, "print");
