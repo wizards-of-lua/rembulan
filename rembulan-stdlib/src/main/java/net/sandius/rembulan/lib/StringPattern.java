@@ -176,7 +176,9 @@ import java.util.Set;
  * <p>A malformed pattern raises the error of Lua 5.3 (e.g. "malformed pattern (missing ']')"),
  * as do more than 32 captures ("too many captures") and a match in more than 200 nested matches
  * ("pattern too complex"). Unlike Lua, which raises the error of a malformed pattern only when the
- * match reaches the malformed part, this class checks the whole pattern before it matches.</p>
+ * match reaches the malformed part, this class checks the whole pattern before it matches. An
+ * unfinished capture, as in Lua, is an error ("unfinished capture") only when its value is used
+ * (see {@link Match#captures()}).</p>
  */
 public class StringPattern {
 
@@ -261,6 +263,12 @@ public class StringPattern {
 			return originalString.substring(beginIndex, endIndex);
 		}
 
+		/**
+		 * Returns the captures of this match: a capture is a string, a position (a {@code Long})
+		 * or {@code null} if it is unfinished (its {@code '('} has no {@code ')'}).
+		 *
+		 * @return  the captures of this match
+		 */
 		public List<Object> captures() {
 			return captures;
 		}
@@ -1130,7 +1138,7 @@ public class StringPattern {
 			return Repeat.EXACTLY_ONCE;
 		}
 
-		private CharacterSet.SetElement characterSetElement() {
+		private CharacterSet.SetElement characterSetElement(int end) {
 			CC ccl = tryEscapedCC();
 			if (ccl != null) {
 				return new CharacterSet.CharacterClassSetElement(ccl);
@@ -1138,8 +1146,8 @@ public class StringPattern {
 			else {
 				// not escaped
 				char c = next();
-				// As in Lua, a '-' right before the closing ']' is a literal, not the start of a range.
-				if (index + 1 < pattern.length() && peek() == '-' && pattern.charAt(index + 1) != ']') {
+				// As in Lua, a '-' is a range only if the range ends before the set does.
+				if (index + 1 < end && peek() == '-') {
 					// it's a range
 					consume("-");
 					char d = next();
@@ -1152,32 +1160,35 @@ public class StringPattern {
 			}
 		}
 
+		// the set body that begins here, and its ']'
 		private CharacterSet characterSetBody() {
-			if (!isClosedSet()) {
-				throw parseError("malformed pattern (missing ']')");
-			}
+			int end = setEnd();
 			List<CharacterSet.SetElement> elems = new ArrayList<>();
-			// As in Lua, the first character of a set belongs to it, even a ']'.
-			elems.add(characterSetElement());
-			while (!isEos() && peek() != ']') {
-				elems.add(characterSetElement());
+			while (index < end) {
+				elems.add(characterSetElement(end));
 			}
+			// as in Lua, an escape right before the ']' may have taken it as its character
+			index = end + 1;
 
 			return new CharacterSet(Collections.unmodifiableList(elems));
 		}
 
-		/** Whether the set body that begins here has its {@code ']'}, found as Lua does. */
-		private boolean isClosedSet() {
+		/**
+		 * The index of the {@code ']'} that ends the set body that begins here, found as Lua does:
+		 * the first character of a set belongs to it, even a {@code ']'}, and so does an escaped
+		 * one.
+		 */
+		private int setEnd() {
 			int i = index;
 			do {
 				if (i >= pattern.length()) {
-					return false;
+					throw parseError("malformed pattern (missing ']')");
 				}
 				if (pattern.charAt(i++) == '%' && i < pattern.length()) {
 					i++;  // an escaped character, even a ']'
 				}
 			} while (i >= pattern.length() || pattern.charAt(i) != ']');
-			return true;
+			return i;
 		}
 
 		private void PI_frontier(List<PI> pis) {
@@ -1192,7 +1203,6 @@ public class StringPattern {
 				complement = true;
 			}
 			CharacterSet cs = characterSetBody();
-			consume("]");
 			pis.add(new PI_frontier(cs, complement));
 		}
 
@@ -1308,14 +1318,12 @@ public class StringPattern {
 			if (continuesWith("[^")) {
 				consume("[^");
 				CharacterSet cs = characterSetBody();
-				consume("]");
 				return new CC_set(cs, true);
 			}
 
 			if (continuesWith("[")) {
 				consume("[");
 				CharacterSet cs = characterSetBody();
-				consume("]");
 				return new CC_set(cs, false);
 			}
 
@@ -1377,7 +1385,10 @@ public class StringPattern {
 				PI(nested);
 			}
 			if (isEos()) {
-				throw parseError("unfinished capture");
+				// as in Lua, an unfinished capture is an error only when its value is used
+				pis.add(new PI_capture_begin(capIdx));
+				pis.addAll(nested);
+				return;
 			}
 			consume(')');
 

@@ -697,11 +697,19 @@ public final class StringLib {
 	}
 
 	// StringPattern works on raw strings, with one char for each byte. Captures are raw strings
-	// or positions, and this makes them what a Lua program gets to see.
+	// or positions, and this makes them what a Lua program gets to see. As in Lua, an unfinished
+	// capture (null) is an error once its value is used.
+	private static Object toLuaValue(Object capture) {
+		if (capture == null) {
+			throw new LuaRuntimeException("unfinished capture");
+		}
+		return capture instanceof String ? ByteString.fromRaw((String) capture) : capture;
+	}
+
 	private static List<Object> toLuaValues(List<Object> captures) {
 		List<Object> result = new ArrayList<>(captures.size());
 		for (Object capture : captures) {
-			result.add(capture instanceof String ? ByteString.fromRaw((String) capture) : capture);
+			result.add(toLuaValue(capture));
 		}
 		return result;
 	}
@@ -1820,9 +1828,10 @@ public final class StringLib {
 					bld.append(str.substring(idx, m.beginIndex()));
 				}
 
-				List<Object> captures = toLuaValues(m.captures().isEmpty()
+				// as in Lua, only the captures that the replacement uses are converted
+				List<Object> captures = m.captures().isEmpty()
 						? Collections.singletonList((Object) m.fullMatch())
-						: m.captures());
+						: m.captures();
 
 				idx = m.endIndex();
 				lastMatch = idx;
@@ -1876,7 +1885,7 @@ public final class StringLib {
 						else {
 							if (idx - 1 < captures.size()) {
 								// captures are either strings or integers
-								ByteString sv = Conversions.stringValueOf(captures.get(idx - 1));
+								ByteString sv = Conversions.stringValueOf(toLuaValue(captures.get(idx - 1)));
 								assert (sv != null);
 								bld.append(sv.toRawString());
 							}
@@ -1919,10 +1928,10 @@ public final class StringLib {
 
 			try {
 				if (repl instanceof Table) {
-					Dispatch.index(context, (Table) repl, cap);
+					Dispatch.index(context, (Table) repl, toLuaValue(cap));
 				}
 				else if (repl instanceof LuaFunction) {
-					Dispatch.call(context, (LuaFunction) repl, (Object[]) captures.toArray());
+					Dispatch.call(context, (LuaFunction) repl, toLuaValues(captures).toArray());
 				}
 				else {
 					throw new IllegalStateException("Illegal replacement: " + repl);
