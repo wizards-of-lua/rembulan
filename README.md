@@ -82,9 +82,11 @@ projects. The settings are written to each module's `.settings/` folder, which i
 In VS Code with the Java extension, set `java.format.settings.url` to `eclipse-formatter.xml`
 and `java.format.settings.profile` to `Rembulan`.
 
-A method that overrides or implements another has `@Override`. The build checks it with
-[PMD](https://pmd.github.io/) (`pmd-rules.xml`), and a missing one fails the build; in Eclipse,
-the module settings make it an error too.
+A method that overrides or implements another has `@Override`, and there is no unused local
+variable, private field or method, parameter of a private method, or import. The build checks
+both with [PMD](https://pmd.github.io/) (`pmd-rules.xml`), and a finding fails the build; in
+Eclipse, the module settings make a missing `@Override` an error too, and Eclipse warns about
+unused code.
 
 What may be `null` is marked `@Nullable` ([JSpecify](https://jspecify.dev/)), and every package
 is `@NullMarked`: a type without `@Nullable` is never `null`. Where a value can't be `null` by what

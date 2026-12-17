@@ -120,7 +120,7 @@ subprojects {
   }
 
   // PMD checks the main code and the tests by pmd-rules.xml: a method that overrides or
-  // implements another without @Override fails the build.
+  // implements another without @Override, or unused code, fails the build.
   apply plugin: 'pmd'
 
   pmd {
