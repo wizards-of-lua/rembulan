@@ -66,7 +66,7 @@ in Rembulan are entirely decoupled from threads.
 
 Writing Lua functions in plain Java this way can get very painful,
 especially for functions such as `table.sort` in Lua 5.3. In the current implementation,
-this standard library function implements heapsort, but since `table.sort` must handle
+this standard library function implements quicksort, but since `table.sort` must handle
 metamethods, every comparison and every table access may in fact trigger a metamethod.
 The resulting code is very complex and hard to maintain.
 

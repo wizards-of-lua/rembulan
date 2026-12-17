@@ -287,7 +287,7 @@ public class LibraryWorkTicksTest extends TestBase {
 				"local t = {} for i = 1, 10000 do t[i] = (i * 7919) % 10007 end\n"
 						+ "table.sort(t) return t[1], t[10000]");
 		assertThat(actual).isEqualTo(new Object[] { 1L, 10006L });
-		// about n log2(n) sift steps
+		// about n log2(n) comparisons, a step each
 		long steps = 10000 * 13;
 		assertThat(scheduler.unpausableTicks)
 				.isBetween(ticks(steps / 2 * WorkMeter.SORT_STEP_NUMBERS), ticks(steps * 2 * WorkMeter.SORT_STEP_NUMBERS));

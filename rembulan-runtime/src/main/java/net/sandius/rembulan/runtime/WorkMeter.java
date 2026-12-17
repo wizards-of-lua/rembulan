@@ -68,11 +68,11 @@ public final class WorkMeter {
 	/** A byte written to a file (200 per tick). */
 	public static final int WRITE_BYTE = 6;
 
-	/** A step of a raw sort of numbers: one level of a heap's sift, two compares and a swap. */
-	public static final int SORT_STEP_NUMBERS = 700;
+	/** A step of a raw sort of numbers: a comparison, its get and its share of the swaps. */
+	public static final int SORT_STEP_NUMBERS = 300;
 
 	/** A step of a raw sort of strings, besides the bytes compared ({@link #COMPARE_BYTE}). */
-	public static final int SORT_STEP_STRINGS = 500;
+	public static final int SORT_STEP_STRINGS = 600;
 
 	/**
 	 * A table element moved by table.insert, table.remove or table.move: a get and a set; also

@@ -1208,61 +1208,100 @@ public final class TableLib {
 
 	static class Sort extends AbstractLibFunction {
 
-		// implemented using heapsort
+		// implemented using the quicksort of PUC-Lua 5.3 (ltablib.c): the same comparisons in
+		// the same order, so that elements that the order does not tell apart end up where they
+		// do there, and the same invalid order functions are detected
 
 		@Override
 		protected String name() {
 			return "sort";
 		}
 
-		// States:
-		// +-------------------------+----------------------------+---------------------+
-		// |     fetching length     |         heapifying         |       sorting       |
-		// +-------------------------+----------------------------+---------------------+
-		// ^                         ^                            ^
-		// +- STATE_OFFSET_LEN       +- STATE_OFFSET_HEAPIFY      +- STATE_OFFSET_SORT
+		// arrays larger than this may use randomized pivots
+		private static final long RANLIMIT = 100;
+
+		// States: fetching the length, then the quicksort. A state is where the sort goes on,
+		// mostly after an operation that may suspend (an index, a setindex or a comparison).
 
 		private static final int STATE_OFFSET_LEN = 0;
-		private static final int STATE_OFFSET_HEAPIFY = STATE_OFFSET_LEN + 2;
-		private static final int STATE_OFFSET_SORT = STATE_OFFSET_HEAPIFY + 2;
+
+		// the top of auxsort's loop, and its return
+		private static final int STATE_LOOP = STATE_OFFSET_LEN + 2;
+		private static final int STATE_RETURN = STATE_LOOP + 1;
+		// putting a[lo] and a[up] in order
+		private static final int STATE_LO_UP = STATE_RETURN + 1;
+		// putting a[p] and a[lo] in order
+		private static final int STATE_P_LO = STATE_LO_UP + 5;
+		// putting a[p] and a[up] in order
+		private static final int STATE_P_UP = STATE_P_LO + 4;
+		// swapping the pivot with a[up - 1]
+		private static final int STATE_PIVOT = STATE_P_UP + 3;
+		// the partition: ++i while a[i] < P, then --j while P < a[j]
+		private static final int STATE_PARTITION = STATE_PIVOT + 4;
+		private static final int STATE_SWAP = STATE_PARTITION + 6;
+		private static final int STATE_PLACE = STATE_SWAP + 1;
+		private static final int STATE_SPLIT = STATE_PLACE + 1;
 
 		private static class SuspendedState {
 
-			// whenever siftState is >= 0, there is an unfinished siftDown operation;
-			// once completed, state is to be resumed.
-
 			public final int state;
-			public final int siftState;
 
 			public final ArgumentIterator args;
 			public final Object t;
 			public final LuaFunction comp;
 
-			// the node a siftDown began at: heapify's position
-			public final long start;
+			// the interval being sorted, the pivot's index, the partition's indices
+			public final long lo;
+			public final long up;
+			public final int rnd;
+			public final long p;
 			public final long i;
-			public final long len;
 			public final long j;
 
-			public final Object o1;
-			public final Object o2;
-			public final Object o3;
+			// the pivot and the values being compared or swapped
+			public final Object pivot;
+			public final Object x;
+			public final Object y;
 
-			private SuspendedState(int state, int siftState, ArgumentIterator args, Object t, LuaFunction comp,
-								   long start, long i, long len, long j, Object o1, Object o2, Object o3) {
+			public final Pending pending;
+
+			private SuspendedState(int state, ArgumentIterator args, Object t, LuaFunction comp,
+								   long lo, long up, int rnd, long p, long i, long j,
+								   Object pivot, Object x, Object y, Pending pending) {
 				this.state = state;
-				this.siftState = siftState;
-				this.t = t;
 				this.args = args;
+				this.t = t;
 				this.comp = comp;
-				this.start = start;
+				this.lo = lo;
+				this.up = up;
+				this.rnd = rnd;
+				this.p = p;
 				this.i = i;
-				this.len = len;
 				this.j = j;
+				this.pivot = pivot;
+				this.x = x;
+				this.y = y;
+				this.pending = pending;
+			}
 
-				this.o1 = o1;
-				this.o2 = o2;
-				this.o3 = o3;
+		}
+
+		// the interval that auxsort goes on with once its recursive call (for an interval of
+		// size n) has returned; next is that of its caller
+		private static class Pending {
+
+			public final long lo;
+			public final long up;
+			public final int rnd;
+			public final long n;
+			public final Pending next;
+
+			private Pending(long lo, long up, int rnd, long n, Pending next) {
+				this.lo = lo;
+				this.up = up;
+				this.rnd = rnd;
+				this.n = n;
+				this.next = next;
 			}
 
 		}
@@ -1298,7 +1337,7 @@ public final class TableLib {
 				}
 			}
 			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new SuspendedState(state, -1, args, t, null, -1, 1, -1, -1, null, null, null));
+				throw ct.resolve(this, new SuspendedState(state, args, t, null, 0, 0, 0, 0, 0, 0, null, null, null, null));
 			}
 
 			prepareLoop(context, args, t, len);
@@ -1328,135 +1367,235 @@ public final class TableLib {
 
 				if (rawOrdering != null) {
 					boolean strings = !(((Table) t).rawget(1) instanceof Number);
-					rawSort((Table) t, rawOrdering, len, WorkMeter.forSortSteps(context, strings));
+					rawSort((Table) t, rawOrdering, 1, len, 0, WorkMeter.forSortSteps(context, strings));
 					context.getReturnBuffer().setTo();
 				}
 				else {
-					go(context, t, comp, len);
+					sort(context, STATE_LOOP, t, comp, 1, len, 0, 0, 0, 0, null, null, null, null);
 				}
 			}
 
 		}
 
-		// the meter charges the work, so that the scheduler can stop a call that takes too long
-		private static void rawSort(Table t, Ordering<Object> ordering, long len, WorkMeter meter) {
-			assert (len > 1);
-
-			rawHeapify(t, ordering, len, meter);
-
-			long end = len;
-			while (end > 1) {
-				Object beginValue = t.rawget(1);
-				Object endValue = t.rawget(end);
-
-				// swap
-				t.rawset(end, beginValue);
-				t.rawset(1, endValue);
-
-				end -= 1;
-				rawSiftDown(t, ordering, 1, end, meter);
-			}
-		}
-
-		private static void rawHeapify(Table t, Ordering<Object> ordering, long count, WorkMeter meter) {
-			for (long start = count / 2; start >= 1; start--) {
-				rawSiftDown(t, ordering, start, count, meter);
-			}
-		}
-
-		private void go(ExecutionContext context, Object t, LuaFunction comp, long len)
+		// PUC-Lua's auxsort, with its recursive calls turned into the pending intervals
+		private void sort(ExecutionContext context, int state, Object t, LuaFunction comp,
+						  long lo, long up, int rnd, long p, long i, long j,
+						  Object pivot, Object x, Object y, Pending pending)
 				throws ResolvedControlThrowable {
 
-			heapify(context, STATE_OFFSET_HEAPIFY, t, comp, len / 2, len);
-			sort(context, STATE_OFFSET_SORT, t, comp, len, null, null);
-		}
-
-		private void heapify(ExecutionContext context, int state, Object t, LuaFunction comp, long start, long count)
-				throws ResolvedControlThrowable {
-
-			loop:
-			while (true) {
-				switch (state) {
-					case STATE_OFFSET_HEAPIFY:
-						if (start < 1) {
-							// done: [1..end] is a max-heap
-							break loop;
-						}
-						state = STATE_OFFSET_HEAPIFY + 1;
-						doSiftDown(context, state, t, comp, start, count);
-
-					case STATE_OFFSET_HEAPIFY + 1:
-						state = STATE_OFFSET_HEAPIFY;
-						start -= 1;
-						break;
-
-					default: throw new IllegalStateException("Illegal state: " + state);
-				}
-			}
-		}
-
-		private void sort(ExecutionContext context, int state, Object t, LuaFunction comp, long end,
-						  Object beginValue, Object endValue)
-				throws ResolvedControlThrowable {
-
-			while (true) {
-				try {
+			try {
+				while (true) {
 					switch (state) {
-						case STATE_OFFSET_SORT:
-							if (end <= 1) {
+
+						case STATE_LOOP:
+							if (lo >= up) {
+								state = STATE_RETURN;
+								break;
+							}
+							state = STATE_LO_UP;
+							Dispatch.index(context, t, lo);
+
+						case STATE_LO_UP:
+							x = context.getReturnBuffer().get0();
+							state = STATE_LO_UP + 1;
+							Dispatch.index(context, t, up);
+
+						case STATE_LO_UP + 1:
+							y = context.getReturnBuffer().get0();
+							state = STATE_LO_UP + 2;
+							_lt(context, comp, y, x);
+
+						case STATE_LO_UP + 2:
+							if (!Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
+								state = STATE_LO_UP + 4;
+								break;
+							}
+							// a[up] < a[lo]: swap them
+							state = STATE_LO_UP + 3;
+							Dispatch.setindex(context, t, lo, y);
+
+						case STATE_LO_UP + 3:
+							state = STATE_LO_UP + 4;
+							Dispatch.setindex(context, t, up, x);
+
+						case STATE_LO_UP + 4:
+							if (up - lo == 1) {
+								// only 2 elements: sorted
+								state = STATE_RETURN;
+								break;
+							}
+							p = up - lo < RANLIMIT || rnd == 0
+									? (lo + up) / 2  // the middle element is a good pivot
+									: choosePivot(lo, up, rnd);
+							state = STATE_P_LO;
+							Dispatch.index(context, t, p);
+
+						case STATE_P_LO:
+							x = context.getReturnBuffer().get0();
+							state = STATE_P_LO + 1;
+							Dispatch.index(context, t, lo);
+
+						case STATE_P_LO + 1:
+							y = context.getReturnBuffer().get0();
+							state = STATE_P_LO + 2;
+							_lt(context, comp, x, y);
+
+						case STATE_P_LO + 2:
+							if (!Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
+								state = STATE_P_UP;
+								Dispatch.index(context, t, up);
+								break;
+							}
+							// a[p] < a[lo]: swap them
+							state = STATE_P_LO + 3;
+							Dispatch.setindex(context, t, p, y);
+
+						case STATE_P_LO + 3:
+							state = STATE_PIVOT;
+							Dispatch.setindex(context, t, lo, x);
+							break;
+
+						case STATE_P_UP:
+							y = context.getReturnBuffer().get0();
+							state = STATE_P_UP + 1;
+							_lt(context, comp, y, x);
+
+						case STATE_P_UP + 1:
+							if (!Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
+								state = STATE_PIVOT;
+								break;
+							}
+							// a[up] < a[p]: swap them
+							state = STATE_P_UP + 2;
+							Dispatch.setindex(context, t, p, y);
+
+						case STATE_P_UP + 2:
+							state = STATE_PIVOT;
+							Dispatch.setindex(context, t, up, x);
+
+						case STATE_PIVOT:
+							if (up - lo == 2) {
+								// only 3 elements: sorted
+								state = STATE_RETURN;
+								break;
+							}
+							state = STATE_PIVOT + 1;
+							Dispatch.index(context, t, p);
+
+						case STATE_PIVOT + 1:
+							pivot = context.getReturnBuffer().get0();
+							state = STATE_PIVOT + 2;
+							Dispatch.index(context, t, up - 1);
+
+						case STATE_PIVOT + 2:
+							y = context.getReturnBuffer().get0();
+							state = STATE_PIVOT + 3;
+							Dispatch.setindex(context, t, p, y);
+
+						case STATE_PIVOT + 3:
+							// a[lo] <= P == a[up - 1] <= a[up]: partition a[lo + 1 .. up - 2]
+							i = lo;
+							j = up - 1;
+							state = STATE_PARTITION;
+							Dispatch.setindex(context, t, up - 1, pivot);
+
+						case STATE_PARTITION:
+							// repeat ++i while a[i] < P
+							i += 1;
+							state = STATE_PARTITION + 1;
+							Dispatch.index(context, t, i);
+
+						case STATE_PARTITION + 1:
+							x = context.getReturnBuffer().get0();
+							state = STATE_PARTITION + 2;
+							_lt(context, comp, x, pivot);
+
+						case STATE_PARTITION + 2:
+							if (Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
+								if (i == up - 1) {
+									// a[i] < P, but a[up - 1] == P
+									throw new LuaRuntimeException("invalid order function for sorting");
+								}
+								state = STATE_PARTITION;
+								break;
+							}
+
+						case STATE_PARTITION + 3:
+							// repeat --j while P < a[j]
+							j -= 1;
+							state = STATE_PARTITION + 4;
+							Dispatch.index(context, t, j);
+
+						case STATE_PARTITION + 4:
+							y = context.getReturnBuffer().get0();
+							state = STATE_PARTITION + 5;
+							_lt(context, comp, pivot, y);
+
+						case STATE_PARTITION + 5:
+							if (Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
+								if (j < i) {
+									// j < i, but a[j] > P
+									throw new LuaRuntimeException("invalid order function for sorting");
+								}
+								state = STATE_PARTITION + 3;
+								break;
+							}
+							if (j >= i) {
+								// swap a[i] and a[j], and repeat
+								state = STATE_SWAP;
+								Dispatch.setindex(context, t, i, y);
+								break;
+							}
+							// no elements out of place: swap the pivot (a[up - 1]) with a[i]
+							state = STATE_PLACE;
+							Dispatch.setindex(context, t, up - 1, x);
+
+						case STATE_PLACE:
+							state = STATE_SPLIT;
+							Dispatch.setindex(context, t, i, pivot);
+
+						case STATE_SPLIT:
+							// a[lo .. i - 1] <= a[i] == P <= a[i + 1 .. up]: the smaller interval first
+							if (i - lo < up - i) {
+								pending = new Pending(i + 1, up, rnd, i - lo, pending);
+								up = i - 1;
+							}
+							else {
+								pending = new Pending(lo, i - 1, rnd, up - i, pending);
+								lo = i + 1;
+							}
+							state = STATE_LOOP;
+							break;
+
+						case STATE_SWAP:
+							state = STATE_PARTITION;
+							Dispatch.setindex(context, t, j, x);
+							break;
+
+						case STATE_RETURN:
+							if (pending == null) {
 								// we're done
 								context.getReturnBuffer().setTo();
 								return;
 							}
-							state = STATE_OFFSET_SORT + 1;
-							Dispatch.index(context, t, 1);
-
-						case STATE_OFFSET_SORT + 1:
-							beginValue = context.getReturnBuffer().get0();
-							state = STATE_OFFSET_SORT + 2;
-							Dispatch.index(context, t, end);
-
-						case STATE_OFFSET_SORT + 2:
-							endValue = context.getReturnBuffer().get0();
-
-							// Verify order:
-							// The value at index 1 (i.e., beginValue) must be greater-than
-							// or equal-to the value at index `end` (i.e., endValue), since
-							// [1..end] is a max-heap. In other words, we're expecting that
-							//   (beginValue >= endValue),
-							// i.e.,
-							//   not (beginValue < endValue)
-
-							state = STATE_OFFSET_SORT + 3;
-							_lt(context, comp, beginValue, endValue);
-
-						case STATE_OFFSET_SORT + 3:
-							if (Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
-								// illegal order: beginValue < endValue
-								throw new IllegalStateException("invalid order function for sorting");
+							lo = pending.lo;
+							up = pending.up;
+							rnd = pending.rnd;
+							if ((up - lo) / 128 > pending.n) {
+								// partition too imbalanced: try a new randomization
+								rnd = randomizePivot();
 							}
-
-							// next: swap begin and end values in the table
-							state = STATE_OFFSET_SORT + 4;
-							Dispatch.setindex(context, t, end, beginValue);
-
-						case STATE_OFFSET_SORT + 4:
-							state = STATE_OFFSET_SORT + 5;
-							Dispatch.setindex(context, t, 1, endValue);
-
-						case STATE_OFFSET_SORT + 5:
-							// we don't need beginValue or endValue any longer
-							end -= 1;
-							state = STATE_OFFSET_SORT;
-							doSiftDown(context, state, t, comp, 1, end);
+							pending = pending.next;
+							state = STATE_LOOP;
 							break;
 
-						default: throw new IllegalStateException("Illegal state: " + state);
+						default:
+							throw new IllegalStateException("Illegal state: " + state);
 					}
 				}
-				catch (UnresolvedControlThrowable ct) {
-					throw ct.resolve(this, new SuspendedState(state, -1, null, t, comp, -1, -1, end, -1, beginValue, endValue, null));
-				}
+			}
+			catch (UnresolvedControlThrowable ct) {
+				throw ct.resolve(this, new SuspendedState(state, null, t, comp, lo, up, rnd, p, i, j, pivot, x, y, pending));
 			}
 		}
 
@@ -1472,94 +1611,100 @@ public final class TableLib {
 
 		}
 
-		private void doSiftDown(ExecutionContext context, int state, Object t, LuaFunction comp, long start, long end)
-				throws ResolvedControlThrowable {
-			siftDown(context, state, 0, t, comp, start, start, end, 0, null, null, null);
+		// an element in the middle (2nd-3rd quarters) of [lo, up], "randomized" by rnd
+		private static long choosePivot(long lo, long up, int rnd) {
+			long r4 = (up - lo) / 4;
+			return Integer.toUnsignedLong(rnd) % (r4 * 2) + (lo + r4);
 		}
 
-		private void siftDown(ExecutionContext context, final int state, int siftState, Object t, LuaFunction comp,
-							  long start, long root, long end, long child, Object rootValue, Object childValue, Object tmp)
-				throws ResolvedControlThrowable {
+		// a "random" value for choosePivot, from the clock as in PUC-Lua (clock() and time()): after
+		// a badly imbalanced partition, where elements that the order does not tell apart end up
+		// varies from run to run
+		private static int randomizePivot() {
+			long c = System.nanoTime();
+			long t = System.currentTimeMillis();
+			return (int) c + (int) (c >>> 32) + (int) t + (int) (t >>> 32);
+		}
 
-			try {
-				while (true) {
-					switch (siftState) {
-
-						case 0:
-							if (root * 2 > end) {
-								// we're done
-								context.getReturnBuffer().setTo();
-								return;
-							}
-							child = root * 2;
-							siftState = 1;
-							Dispatch.index(context, t, root);
-
-						case 1:
-							rootValue = context.getReturnBuffer().get0();
-							siftState = 2;
-							Dispatch.index(context, t, child);
-
-						case 2:
-							childValue = context.getReturnBuffer().get0();
-
-							if (child + 1 > end) {
-								// skip the next steps
-								siftState = 5;
-								break;
-							}
-							else {
-								siftState = 3;
-								Dispatch.index(context, t, child + 1);
-							}
-
-						case 3:
-							tmp = context.getReturnBuffer().get0();
-							siftState = 4;
-							_lt(context, comp, childValue, tmp);
-
-						case 4:
-							if (Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
-								// use the right child
-								child += 1;
-								childValue = tmp;
-								tmp = null;
-							}
-
-						case 5:
-							// childValue and child is up-to-date
-							siftState = 6;
-							_lt(context, comp, rootValue, childValue);
-
-						case 6:
-							if (!Conversions.booleanValueOf(context.getReturnBuffer().get0())) {
-								// heap property satisfied -> done
-								return;
-							}
-
-							// else: swap
-
-							siftState = 7;
-							Dispatch.setindex(context, t, root, childValue);
-
-						case 7:
-							siftState = 8;
-							Dispatch.setindex(context, t, child, rootValue);
-
-						case 8:
-							root = child;
-							siftState = 0;
-							break;  // continue with the loop
-
-						default:
-							throw new IllegalStateException("Illegal state: " + state);
+		// sort() on raw values, with the same comparisons; the meter charges the work, so that
+		// the scheduler can stop a call that takes too long
+		private static void rawSort(Table t, Ordering<Object> ordering, long lo, long up, int rnd, WorkMeter meter) {
+			while (lo < up) {
+				Object x = t.rawget(lo);
+				Object y = t.rawget(up);
+				if (rawLt(ordering, y, x, meter)) {
+					swap(t, lo, up, x, y);
+				}
+				if (up - lo == 1) {
+					// only 2 elements: sorted
+					return;
+				}
+				long p = up - lo < RANLIMIT || rnd == 0 ? (lo + up) / 2 : choosePivot(lo, up, rnd);
+				x = t.rawget(p);
+				y = t.rawget(lo);
+				if (rawLt(ordering, x, y, meter)) {
+					swap(t, p, lo, x, y);
+				}
+				else {
+					y = t.rawget(up);
+					if (rawLt(ordering, y, x, meter)) {
+						swap(t, p, up, x, y);
 					}
 				}
-			}
-			catch (UnresolvedControlThrowable ct) {
-				throw ct.resolve(this, new SuspendedState(state, siftState, null, t, comp, start, root, end, child, rootValue, childValue, tmp));
-			}
+				if (up - lo == 2) {
+					// only 3 elements: sorted
+					return;
+				}
+				Object pivot = t.rawget(p);
+				swap(t, p, up - 1, pivot, t.rawget(up - 1));
+				p = rawPartition(t, ordering, lo, up, pivot, meter);
 
+				// a[lo .. p - 1] <= a[p] == P <= a[p + 1 .. up]: the smaller interval first
+				long n;
+				if (p - lo < up - p) {
+					rawSort(t, ordering, lo, p - 1, rnd, meter);
+					n = p - lo;
+					lo = p + 1;
+				}
+				else {
+					rawSort(t, ordering, p + 1, up, rnd, meter);
+					n = up - p;
+					up = p - 1;
+				}
+				if ((up - lo) / 128 > n) {
+					// partition too imbalanced: try a new randomization
+					rnd = randomizePivot();
+				}
+			}
+		}
+
+		private static long rawPartition(Table t, Ordering<Object> ordering, long lo, long up, Object pivot, WorkMeter meter) {
+			long i = lo;
+			long j = up - 1;
+			while (true) {
+				// repeat ++i while a[i] < P
+				Object x;
+				while (rawLt(ordering, x = t.rawget(++i), pivot, meter)) {
+					if (i == up - 1) {
+						// a[i] < P, but a[up - 1] == P
+						throw new LuaRuntimeException("invalid order function for sorting");
+					}
+				}
+				// repeat --j while P < a[j]
+				Object y;
+				while (rawLt(ordering, pivot, y = t.rawget(--j), meter)) {
+					if (j < i) {
+						// j < i, but a[j] > P
+						throw new LuaRuntimeException("invalid order function for sorting");
+					}
+				}
+				if (j < i) {
+					// no elements out of place: swap the pivot (a[up - 1]) with a[i]
+					swap(t, up - 1, i, pivot, x);
+					return i;
+				}
+				swap(t, i, j, x, y);
+			}
 		}
 
 		private static void swap(Table t, long a, long b, Object va, Object vb) {
@@ -1567,63 +1712,23 @@ public final class TableLib {
 			t.rawset(b, va);
 		}
 
-		// strings are charged the bytes compared, besides the step
+		// a step for each comparison; strings are charged the bytes compared besides
 		private static boolean rawLt(Ordering<Object> ordering, Object a, Object b, WorkMeter meter) {
+			meter.step();
 			if (a instanceof ByteString && b instanceof ByteString) {
 				return meter.compare((ByteString) a, (ByteString) b) < 0;
 			}
 			return ordering.lt(a, b);
 		}
 
-		private static void rawSiftDown(Table t, Ordering<Object> ordering, long start, long end, WorkMeter meter) {
-			long root = start;
-
-			while (root * 2 <= end) {
-				meter.step();
-				long child = root * 2;
-
-				final Object rootValue = t.rawget(root);
-				Object childValue = t.rawget(child);
-				if (child + 1 <= end) {
-					Object tmp = t.rawget(child + 1);
-					if (rawLt(ordering, childValue, tmp, meter)) {
-						// use the right child
-						child += 1;
-						childValue = tmp;
-					}
-				}
-
-				if (rawLt(ordering, rootValue, childValue, meter)) {
-					swap(t, root, child, rootValue, childValue);
-					root = child;
-				}
-				else {
-					return;
-				}
-			}
-
-		}
-
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
-			if (ss.state < STATE_OFFSET_HEAPIFY) {
+			if (ss.state < STATE_LOOP) {
 				fetchLen(context, ss.state, ss.args, ss.t);
 			}
 			else {
-				if (ss.siftState >= 0) {
-					// resume a siftDown
-					siftDown(context, ss.state, ss.siftState, ss.t, ss.comp, ss.start, ss.i, ss.len, ss.j, ss.o1, ss.o2, ss.o3);
-				}
-
-				if (ss.state < STATE_OFFSET_SORT) {
-					heapify(context, ss.state, ss.t, ss.comp, ss.start, ss.len);
-					sort(context, STATE_OFFSET_SORT, ss.t, ss.comp, ss.len, null, null);
-				}
-				else {
-					sort(context, ss.state, ss.t, ss.comp, ss.len, ss.o1, ss.o2);
-				}
-
+				sort(context, ss.state, ss.t, ss.comp, ss.lo, ss.up, ss.rnd, ss.p, ss.i, ss.j, ss.pivot, ss.x, ss.y, ss.pending);
 			}
 		}
 
