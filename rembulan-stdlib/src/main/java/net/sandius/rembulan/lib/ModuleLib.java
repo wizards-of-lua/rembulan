@@ -145,8 +145,9 @@ public final class ModuleLib {
 	 *     that require access to a filesystem;</li>
 	 *   <li>if {@code chunkLoader == null}, then no searchers and loaders that load
 	 *     Lua chunks will be installed;</li>
-	 *   <li>if {@code classLoader == null}, then no searchers and loaders that load
-	 *     Java modules by examining the classpath of the virtual machine will be installed.</li>
+	 *   <li>if {@code classLoader == null} or {@code runtimeEnvironment == null}, then no searchers
+	 *     and loaders that load Java modules by examining the classpath of the virtual machine
+	 *     will be installed.</li>
 	 * </ul>
 	 *
 	 * <p>For instance, if {@code runtimeEnvironment}, {@code chunkLoader}
@@ -222,10 +223,10 @@ public final class ModuleLib {
 		// package.searchers
 		{
 			addSearcher(searchers, new PreloadSearcher(preload));
-			if (chunkLoader != null) {
+			if (chunkLoader != null && fileSystem != null) {
 				addSearcher(searchers, new ChunkLoadPathSearcher(fileSystem, t, chunkLoader, env));
 			}
-			if (classLoader != null) {
+			if (classLoader != null && runtimeEnvironment != null) {
 				addSearcher(searchers, new LoaderProviderServiceLoaderSearcher(runtimeEnvironment, env, classLoader));
 			}
 		}
