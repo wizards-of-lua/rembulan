@@ -60,7 +60,7 @@ class DistanceMappingVisitor implements ParameterMappingVisitor<Integer> {
 	}
 
 	private static @Nullable Integer referenceParam(Class<?> clazz, @Nullable Object arg) {
-		return clazz.isAssignableFrom(arg.getClass()) ? Integer.valueOf(0) : null;
+		return arg == null || clazz.isAssignableFrom(arg.getClass()) ? Integer.valueOf(0) : null;
 	}
 
 	@Override
