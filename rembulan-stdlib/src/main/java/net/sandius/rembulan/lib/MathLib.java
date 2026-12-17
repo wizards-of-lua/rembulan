@@ -905,6 +905,7 @@ public final class MathLib {
 		}
 
 		private static final double LN_2 = Math.log(2.0);
+		private static final double SQRT_2 = Math.sqrt(2.0);
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
@@ -932,7 +933,8 @@ public final class MathLib {
 			context.getReturnBuffer().setTo(result);
 		}
 
-		// C's log2 (Java has none): x = m * 2^e with 1 <= m < 2, so a power of two gives e exactly
+		// C's log2 (Java has none): x = m * 2^e with sqrt(2)/2 < m <= sqrt(2), so a power of two gives e
+		// exactly, and log(m) is small, without cancellation for x just below a power of two
 		private static double log2(double x) {
 			if (x > 0 && x < Double.POSITIVE_INFINITY) {
 				int e = Math.getExponent(x);
@@ -940,7 +942,12 @@ public final class MathLib {
 					// subnormal: scaled into the normal range first
 					return log2(Math.scalb(x, 54)) - 54;
 				}
-				return e + Math.log(Math.scalb(x, -e)) / LN_2;
+				double m = Math.scalb(x, -e);
+				if (m > SQRT_2) {
+					m /= 2;
+					e += 1;
+				}
+				return e + Math.log(m) / LN_2;
 			}
 			return Math.log(x) / LN_2;
 		}
