@@ -17,6 +17,7 @@ PARSER_BEGIN(Parser)
 package net.sandius.rembulan.parser;
 
 import net.sandius.rembulan.ByteString;
+import net.sandius.rembulan.LuaFormat;
 import net.sandius.rembulan.parser.ast.*;
 
 import java.util.*;
@@ -220,6 +221,16 @@ TOKEN_MGR_DECLS: {
 	}
 
 	/**
+	 * Checks the numeral {@code t}, as PUC-Lua does once it has read it: if it is not a valid
+	 * numeral, it is a malformed number.
+	 */
+	void checkNumeral(Token t) {
+		if (LuaFormat.tryParseNumeral(t.image) == null) {
+			throw new LexicalError("malformed number", ByteString.fromRaw(t.image), t.beginLine);
+		}
+	}
+
+	/**
 	 * Checks the string literal {@code t}, which may be unfinished, as PUC-Lua does while it
 	 * reads it: a lexical error at the line of the escape sequence or the end that is not valid.
 	 */
@@ -383,8 +394,9 @@ TOKEN :
 /* Numerals and strings */
 TOKEN :
 {
-	// Numerals
-	<NUMERAL: <DEC_NUMERAL> | <HEX_NUMERAL>>
+	// Numerals, read as PUC-Lua reads them: the digits, letters a-f, dots and exponents with
+	// their signs that follow belong to the numeral; if it isn't valid, it is a malformed number
+	<NUMERAL: (".")? (<DEC_NUMERAL> | <HEX_NUMERAL>)> { checkNumeral(matchedToken); }
 
 |	<#DECDIGIT: ["0"-"9"]>
 |	<#HEXDIGIT: ["0"-"9", "a"-"f", "A"-"F"]>
@@ -393,8 +405,11 @@ TOKEN :
 |	<#HEX: "0" ["x","X"]>
 |	<#HEXEXP: ["p","P"]>
 
-|	<#DEC_NUMERAL: ((<DECDIGIT>)+ ("." (<DECDIGIT>)*)? | "." (<DECDIGIT>)+) (<DECEXP> (<SIGN>)? (<DECDIGIT>)+)?>
-|	<#HEX_NUMERAL: <HEX> ((<HEXDIGIT>)+ ("." (<HEXDIGIT>)*)? | "." (<HEXDIGIT>)+) (<HEXEXP> (<SIGN>)? (<DECDIGIT>)+)?>
+	// an exponent mark is always an exponent, its sign is taken if there is one
+|	<#DEC_NUMERAL: <DECDIGIT>
+			(<DECEXP> (<SIGN>)? (<HEXDIGIT> | ".") | ["0"-"9", "a"-"d", "f", "A"-"D", "F"] | ".")*
+			(<DECEXP> (<SIGN>)?)?>
+|	<#HEX_NUMERAL: <HEX> (<HEXEXP> (<SIGN>)? (<HEXDIGIT> | ".") | <HEXDIGIT> | ".")* (<HEXEXP> (<SIGN>)?)?>
 
 	// String literals, unfinished ones included (up to a line break, or the end of the input):
 	// the escape sequences and the end are checked as PUC-Lua does
