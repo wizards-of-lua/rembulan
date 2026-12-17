@@ -81,7 +81,7 @@ public final class Coroutine {
 	}
 
 	/** The paused call stack, the innermost frame first, for {@link DebugFrame}. */
-	Cons<ResumeInfo> pausedCallStack() {
+	synchronized Cons<ResumeInfo> pausedCallStack() {
 		return callStack;
 	}
 
@@ -98,7 +98,7 @@ public final class Coroutine {
 	 * Like {@link #replacePausedFrame(ResumeInfo, ResumeInfo)}; if {@code dropAbove}, the frames
 	 * above it are dropped.
 	 */
-	boolean replacePausedFrame(ResumeInfo frame, ResumeInfo replacement, boolean dropAbove) {
+	synchronized boolean replacePausedFrame(ResumeInfo frame, ResumeInfo replacement, boolean dropAbove) {
 		List<ResumeInfo> above = new ArrayList<>();
 		for (Cons<ResumeInfo> cs = callStack; cs != null; cs = cs.cdr) {
 			if (cs.car == frame) {

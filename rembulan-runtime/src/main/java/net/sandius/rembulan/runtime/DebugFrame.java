@@ -122,7 +122,7 @@ public final class DebugFrame {
 		this.line = line;
 		this.column = column;
 		this.place = place;
-		HotReload.Fn fn = function != null && info != null ? HotReload.fn(function.getClass()) : null;
+		HotReload.Fn fn = info != null ? HotReload.fn(function.getClass()) : null;
 		this.functionName = fn != null ? fn.name : "";
 		this.mainChunk = fn != null && fn.position.equals("0.0");
 		this.localValues = locals;
