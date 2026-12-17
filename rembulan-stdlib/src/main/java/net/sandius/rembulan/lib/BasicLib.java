@@ -885,7 +885,7 @@ public final class BasicLib {
 		/**
 		 * States: 0 = start, 1 = {@code tostring} looked up, 2 = the call of {@code tostring} for
 		 * {@code args[index]} returned after a pause: its result is in the return buffer and must
-		 * be written before the next argument (#76).
+		 * be written before the next argument.
 		 */
 		private void run(ExecutionContext context, int state, Object tostring, Object[] args, int index) throws ResolvedControlThrowable {
 
@@ -905,7 +905,7 @@ public final class BasicLib {
 					return;
 
 				case 2:
-					write(context, args, index);
+					write(context, index);
 					printFrom(context, tostring, args, index + 1);
 					return;
 
@@ -922,7 +922,7 @@ public final class BasicLib {
 				catch (UnresolvedControlThrowable ct) {
 					throw ct.resolve(this, new SuspendedState(2, tostring, args, i));
 				}
-				write(context, args, i);
+				write(context, i);
 			}
 			try {
 				out.write((byte) '\n');
@@ -936,19 +936,21 @@ public final class BasicLib {
 			context.getReturnBuffer().setTo();
 		}
 
-		/** Writes the string that {@code tostring} returned for {@code args[i]}, and a tab if more follow. */
-		private void write(ExecutionContext context, Object[] args, int i) {
-			Object s = context.getReturnBuffer().get0();
-			s = Conversions.canonicalRepresentationOf(s);
+		/**
+		 * Writes the string that {@code tostring} returned for the argument {@code i}, after a
+		 * tab if that is not the first. As in Lua, a number is converted to a string.
+		 */
+		private void write(ExecutionContext context, int i) {
+			ByteString s = Conversions.stringValueOf(context.getReturnBuffer().get0());
 
-			if (!(s instanceof ByteString)) {
+			if (s == null) {
 				throw new LuaRuntimeException("'tostring' must return a string to 'print'");
 			}
 			try {
-				((ByteString) s).writeTo(out);
-				if (i + 1 < args.length) {
+				if (i > 0) {
 					out.write((byte) '\t');
 				}
+				s.writeTo(out);
 			}
 			catch (IOException ex) {
 				throw new LuaRuntimeException(ex);
