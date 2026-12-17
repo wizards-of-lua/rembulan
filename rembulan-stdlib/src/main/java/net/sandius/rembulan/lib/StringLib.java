@@ -1286,24 +1286,25 @@ public final class StringLib {
 			Object v = args.nextAny();
 			final String s;
 
-			ByteString stringValue = Conversions.stringValueOf(v);
-			if (stringValue != null) {
-				// made raw and appended, whatever the precision
-				work.add(2L * stringValue.lengthEstimate() * WorkMeter.CONVERT_BYTE);
-				s = stringValue.toRawString();
+			// as in Lua, __tostring comes first, also for a string or a number
+			Object metamethod = Metatables.getMetamethod(context, BasicLib.MT_TOSTRING, v);
+			if (metamethod != null) {
+				// call __tostring
+				try {
+					Dispatch.call(context, metamethod, v);
+				}
+				catch (UnresolvedControlThrowable ct) {
+					throw ct.resolve(this, new SuspendedState(fmt, bld.toString(), args, index, width, flags, precision));
+				}
+				resume_s(context, work, bld, args.position(), width, flags, precision);
+				return;
 			}
 			else {
-				Object metamethod = Metatables.getMetamethod(context, BasicLib.MT_TOSTRING, v);
-				if (metamethod != null) {
-					// call __tostring
-					try {
-						Dispatch.call(context, metamethod, v);
-					}
-					catch (UnresolvedControlThrowable ct) {
-						throw ct.resolve(this, new SuspendedState(fmt, bld.toString(), args, index, width, flags, precision));
-					}
-					resume_s(context, work, bld, args.position(), width, flags, precision);
-					return;
+				ByteString stringValue = Conversions.stringValueOf(v);
+				if (stringValue != null) {
+					// made raw and appended, whatever the precision
+					work.add(2L * stringValue.lengthEstimate() * WorkMeter.CONVERT_BYTE);
+					s = stringValue.toRawString();
 				}
 				else {
 					s = BasicLib.ToString.toStringWithName(context, v).toRawString();
