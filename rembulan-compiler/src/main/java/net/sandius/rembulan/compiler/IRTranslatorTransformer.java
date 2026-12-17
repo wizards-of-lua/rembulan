@@ -27,6 +27,7 @@ import net.sandius.rembulan.parser.ast.*;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -38,6 +39,9 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 class IRTranslatorTransformer extends Transformer {
+
+	// the number of positional fields of a table constructor stored at a time
+	private static final int FIELDS_PER_FLUSH = 50;
 
 	private final ModuleBuilder moduleBuilder;
 
@@ -986,58 +990,93 @@ class IRTranslatorTransformer extends Transformer {
 		insns.atLine(e.line());
 		insns.add(new TabNew(dest, array, hash));
 
-		// According to the Lua 5.3 Reference Manual, the order of assignment is
-		// undefined. PUC-Lua appears to first enter all hash entries (with explicit keys)
-		// before array fields (with implicit integer fields).
+		// As in PUC-Lua, the fields are evaluated in order: keyed fields are stored at once,
+		// positional ones in groups of FIELDS_PER_FLUSH when the next field starts, and at the end.
+		// A positional field that no keyed field follows before its group is stored is stored at once.
 
-		// We do the same here.
+		List<TableConstructorExpr.FieldInitialiser> fields = e.fields();
+		boolean[] waiting = waitingListFields(fields);
 
-		{
-			// hash part
-			Iterator<TableConstructorExpr.FieldInitialiser> it = e.fields().iterator();
-			while (it.hasNext()) {
-				TableConstructorExpr.FieldInitialiser fi = it.next();
+		List<TabRawSetInt> pending = new ArrayList<>();
+		int count = 0;
+		int i = 1;
+		for (int j = 0; j < fields.size(); j++) {
+			TableConstructorExpr.FieldInitialiser fi = fields.get(j);
 
-				if (fi.key() != null) {
-					fi.key().accept(this);
-					Val k = popVal();
-
-					fi.value().accept(this);
-					Val v = popVal();
-
-					insns.add(new TabRawSet(dest, k, v));
-				}
+			if (count == FIELDS_PER_FLUSH) {
+				storeListFields(pending);
+				count = 0;
 			}
-		}
 
-		{
-			// array part
-			int i = 1;
-			Iterator<TableConstructorExpr.FieldInitialiser> it = e.fields().iterator();
-			while (it.hasNext()) {
-				TableConstructorExpr.FieldInitialiser fi = it.next();
+			if (fi.key() != null) {
+				fi.key().accept(this);
+				Val k = popVal();
 
-				if (fi.key() == null) {
-					Expr ve = fi.value();
-					ve.accept(this);
+				fi.value().accept(this);
+				Val v = popVal();
 
-					if (ve instanceof MultiExpr && !it.hasNext() && onStack()) {
-						// appending stack contents
-						MultiVal mv = multis.pop();
-						insns.add(new TabRawAppendMulti(dest, i, mv));
+				insns.add(new TabRawSet(dest, k, v));
+			}
+			else {
+				Expr ve = fi.value();
+				ve.accept(this);
+
+				if (ve instanceof MultiExpr && j == fields.size() - 1 && onStack()) {
+					// appending stack contents
+					MultiVal mv = multis.pop();
+					storeListFields(pending);
+					insns.add(new TabRawAppendMulti(dest, i, mv));
+				}
+				else {
+					// single value
+					TabRawSetInt store = new TabRawSetInt(dest, i++, popVal());
+					if (waiting[j]) {
+						pending.add(store);
 					}
 					else {
-						// single value
-						Val v = popVal();
-						insns.add(new TabRawSetInt(dest, i++, v));
+						insns.add(store);
 					}
+					count++;
 				}
 			}
 		}
+
+		storeListFields(pending);
 
 		vals.push(dest);
 
 		return e;
+	}
+
+	// for each positional field, whether a keyed field comes after it before its group is stored
+	private static boolean[] waitingListFields(List<TableConstructorExpr.FieldInitialiser> fields) {
+		boolean[] waiting = new boolean[fields.size()];
+		int count = 0;
+		int first = -1;
+		for (int j = 0; j < fields.size(); j++) {
+			if (count == FIELDS_PER_FLUSH) {
+				count = 0;
+				first = -1;
+			}
+			if (fields.get(j).key() == null) {
+				if (first < 0) {
+					first = j;
+				}
+				count++;
+			}
+			else if (first >= 0) {
+				Arrays.fill(waiting, first, j, true);
+				first = -1;
+			}
+		}
+		return waiting;
+	}
+
+	private void storeListFields(List<TabRawSetInt> stores) {
+		for (TabRawSetInt store : stores) {
+			insns.add(store);
+		}
+		stores.clear();
 	}
 
 	private void nestedBlock(Block b) {
