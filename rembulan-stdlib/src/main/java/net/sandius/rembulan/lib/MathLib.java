@@ -694,6 +694,15 @@ public final class MathLib {
 		return string ? (Number) x.doubleValue() : x;
 	}
 
+	/**
+	 * Returns {@code result}, with a NaN for an argument outside the function's domain made
+	 * positive: C's {@code acos}, {@code asin} and {@code log10} return a NaN without the sign bit
+	 * there, Java's a NaN with it. A NaN argument passes through as it is.
+	 */
+	static double domainResult(double x, double result) {
+		return Double.isNaN(result) && !Double.isNaN(x) ? Double.NaN : result;
+	}
+
 	static abstract class AbstractMathFunction1 extends AbstractLibFunction {
 
 		protected abstract Number op(double x);
@@ -739,7 +748,7 @@ public final class MathLib {
 
 		@Override
 		protected Number op(double x) {
-			return Math.acos(x);
+			return domainResult(x, Math.acos(x));
 		}
 
 	}
@@ -753,7 +762,7 @@ public final class MathLib {
 
 		@Override
 		protected Number op(double x) {
-			return Math.asin(x);
+			return domainResult(x, Math.asin(x));
 		}
 
 	}
@@ -919,7 +928,7 @@ public final class MathLib {
 					result = log2(x);
 				}
 				else if (base == 10.0) {
-					result = Math.log10(x);
+					result = domainResult(x, Math.log10(x));
 				}
 				else {
 					result = Math.log(x) / Math.log(base);
@@ -1042,7 +1051,7 @@ public final class MathLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Number x = args.nextNumber();
+			Number x = numberArgument(args);
 
 			final Number intPart;
 			final double fltPart;

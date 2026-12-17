@@ -184,7 +184,7 @@ public final class Compat52Lib {
 
 		@Override
 		protected Number op(double x) {
-			return Math.log10(x);
+			return MathLib.domainResult(x, Math.log10(x));
 		}
 
 	}
