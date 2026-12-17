@@ -1376,8 +1376,8 @@ public final class Dispatch {
 				_call_comparison_mt(context, true, le_handler, a, b);
 			}
 			else {
-				// TODO: verify that (a, b) is the order in which the metamethod is looked up
-				Object lt_handler = Metatables.binaryHandlerFor(context, Metatables.MT_LT, a, b);
+				// "not (b < a)": the handler is looked up in b first
+				Object lt_handler = Metatables.binaryHandlerFor(context, Metatables.MT_LT, b, a);
 
 				if (lt_handler != null) {
 					// will be evaluating "not (b < a)"
