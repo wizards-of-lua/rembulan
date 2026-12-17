@@ -712,6 +712,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			ReturnBuffer rbuf = context.getReturnBuffer();
 			int i = 0;
 			context.registerTicks(rbuf.size());  // only when we care about ticks spent
+			tab.ensureArrayCapacity(OFFSET - 1 + rbuf.size());
 			while (i < rbuf.size()) {
 				tab.rawset(OFFSET + i, rbuf.get(i));
 				i++;
@@ -750,6 +751,14 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			il.add(ReturnBufferMethods.size());
 			il.add(ExecutionContextMethods.registerTicks());
 		}
+
+		// tab.ensureArrayCapacity(OFFSET - 1 + rbuf.size())
+		il.add(new VarInsnNode(ALOAD, lv_idx_tab));
+		il.add(ASMUtils.loadInt((int) node.firstIdx() - 1));
+		il.add(new VarInsnNode(ALOAD, lv_idx_stack));
+		il.add(ReturnBufferMethods.size());
+		il.add(new InsnNode(IADD));
+		il.add(TableMethods.ensureArrayCapacity());
 
 		il.add(top);
 		il.add(new FrameNode(F_APPEND, 3, new Object[] {

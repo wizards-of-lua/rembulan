@@ -977,6 +977,7 @@ class IRTranslatorTransformer extends Transformer {
 			dest.setOrigin("N" + pos(e.sourceInfo()));
 		}
 
+		TableConstructorExpr.FieldInitialiser last = null;
 		for (TableConstructorExpr.FieldInitialiser fi : e.fields()) {
 			if (fi.key() == null) {
 				array += 1;
@@ -984,11 +985,16 @@ class IRTranslatorTransformer extends Transformer {
 			else {
 				hash += 1;
 			}
+			last = fi;
+		}
+		if (last != null && last.key() == null && last.value() instanceof MultiExpr) {
+			// the values of a multi-value expression at the end are not counted
+			array -= 1;
 		}
 
 //		vals.push(dest);
 		insns.atLine(e.line());
-		insns.add(new TabNew(dest, array, hash));
+		insns.add(new TabNew(dest, constructorSize(array), constructorSize(hash)));
 
 		// As in PUC-Lua, the fields are evaluated in order: keyed fields are stored at once,
 		// positional ones in groups of FIELDS_PER_FLUSH when the next field starts, and at the end.
@@ -1046,6 +1052,24 @@ class IRTranslatorTransformer extends Transformer {
 		vals.push(dest);
 
 		return e;
+	}
+
+	// the size a table constructor in PUC-Lua reserves for n fields: n rounded up to a
+	// "floating point byte" (eeeeexxx: (1xxx) * 2^(eeeee - 1))
+	private static int constructorSize(int n) {
+		if (n < 8) {
+			return n;
+		}
+		int e = 0;
+		while (n >= (8 << 4)) {
+			n = (n + 0xf) >> 4;
+			e += 4;
+		}
+		while (n >= (8 << 1)) {
+			n = (n + 1) >> 1;
+			e++;
+		}
+		return n << e;
 	}
 
 	// for each positional field, whether a keyed field comes after it before its group is stored

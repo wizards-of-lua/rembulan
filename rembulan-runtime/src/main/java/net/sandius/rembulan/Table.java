@@ -120,6 +120,20 @@ public abstract class Table extends LuaObject {
 	}
 
 	/**
+	 * Prepares this table for the assignment of values to the integer keys from 1
+	 * to {@code capacity}. A table constructor calls this method before it stores values
+	 * whose number is only known at run time (as in {@code {...}}).
+	 *
+	 * <p>This method does not change the contents of this table. The default implementation
+	 * does nothing.</p>
+	 *
+	 * @param capacity  the largest integer key to be assigned
+	 */
+	public void ensureArrayCapacity(int capacity) {
+		// no-op by default
+	}
+
+	/**
 	 * If this table is a sequence, returns the length of this sequence.
 	 *
 	 * <p>According to §2.1 of the Lua Reference Manual, a <i>sequence</i> is</p>

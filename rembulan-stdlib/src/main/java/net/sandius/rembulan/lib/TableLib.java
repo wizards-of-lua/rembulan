@@ -922,10 +922,10 @@ public final class TableLib {
 
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
-			Table table = context.newTable();
-
 			// charged before it is done
 			WorkMeter.charge(context, (long) args.size() * WorkMeter.TABLE_MOVE);
+
+			Table table = context.newTable(args.size(), 1);
 
 			int n = 0;
 			while (args.hasNext()) {
