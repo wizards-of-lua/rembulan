@@ -1769,6 +1769,7 @@ public final class BasicLib {
 	static class Load extends AbstractLibFunction implements ProtectedResumable {
 
 		static final ByteString DEFAULT_MODE = ByteString.constOf("bt");
+		static final ByteString DEFAULT_CHUNK_NAME = ByteString.constOf("=(load)");
 
 		private final ChunkLoader loader;
 		private final Object defaultEnv;
@@ -1796,11 +1797,11 @@ public final class BasicLib {
 			// chunk name
 			final String chunkName;
 			if (args.hasNext() && args.peek() != null) {
-				chunkName = chunkId(args.nextString().toString());
+				chunkName = chunkId(args.nextString());
 			}
 			else {
 				if (args.hasNext()) args.skip();  // next is nil
-				chunkName = chunkId(chunk instanceof ByteString ? chunk.toString() : "=(load)");
+				chunkName = chunkId(chunk instanceof ByteString ? (ByteString) chunk : DEFAULT_CHUNK_NAME);
 			}
 
 			final ByteString modeString = args.nextOptionalString(DEFAULT_MODE);
@@ -1837,31 +1838,38 @@ public final class BasicLib {
 
 		/**
 		 * The name a chunk is shown with in messages, as Lua's {@code luaO_chunkid} makes it:
-		 * {@code "=name"} gives {@code name}, {@code "@file"} gives {@code file}, any other source
-		 * {@code [string "first line..."]}, shortened. The source itself is the default name of a
-		 * chunk loaded from a string, and the compiler embeds the name in the class it generates,
-		 * where strings are limited to 64 KB.
+		 * {@code "=name"} gives {@code name}, {@code "@file"} gives {@code file} (a long one as
+		 * {@code "..."} and its end), any other source {@code [string "first line..."]},
+		 * shortened. As in Lua, the source ends at its first zero byte, and the lengths are
+		 * counted in bytes. The source itself is the default name of a chunk loaded from a
+		 * string, and the compiler embeds the name in the class it generates, where strings are
+		 * limited to 64 KB.
 		 */
-		static String chunkId(String source) {
-			if (source.startsWith("=")) {
-				return source.substring(1, Math.min(source.length(), ID_SIZE + 1));
+		static String chunkId(ByteString source) {
+			int length = 0;
+			while (length < source.length() && source.byteAt(length) != 0) {
+				length++;
 			}
-			if (source.startsWith("@")) {
-				String file = source.substring(1);
-				return file.length() <= ID_SIZE
-						? file
-						: "..." + file.substring(file.length() - (ID_SIZE - 3));
+			if (length > 0 && source.byteAt(0) == '=') {
+				return source.substring(1, Math.min(length, ID_SIZE + 1)).toString();
+			}
+			if (length > 0 && source.byteAt(0) == '@') {
+				return length <= ID_SIZE + 1
+						? source.substring(1, length).toString()
+						: "..." + source.substring(length - (ID_SIZE - 3), length);
 			}
 			final String prefix = "[string \"";
 			final String ellipsis = "...";
 			final String suffix = "\"]";
 			int room = ID_SIZE - prefix.length() - ellipsis.length() - suffix.length();
-			int newline = source.indexOf('\n');
-			if (source.length() < room && newline < 0) {
-				return prefix + source + suffix;
+			int newline = 0;
+			while (newline < length && source.byteAt(newline) != '\n') {
+				newline++;
 			}
-			int length = newline < 0 ? source.length() : newline;
-			return prefix + source.substring(0, Math.min(length, room)) + ellipsis + suffix;
+			if (length < room && newline == length) {
+				return prefix + source.substring(0, length) + suffix;
+			}
+			return prefix + source.substring(0, Math.min(newline, room)) + ellipsis + suffix;
 		}
 
 		private void loadFromString(ExecutionContext context, String chunkName, ByteString modeString, Object env,
@@ -2036,7 +2044,8 @@ public final class BasicLib {
 		WorkMeter.chargeOrdinary(context, (long) chunkText.lengthEstimate() * WorkMeter.COMPILE_BYTE);
 	}
 
-	// loadfile, dofile and require's path searcher; compiling is charged as in load
+	// loadfile, dofile and require's path searcher: the chunk is named "@file", as in Lua;
+	// compiling is charged as in load
 	static LuaFunction loadTextChunkFromFile(ExecutionContext context, FileSystem fileSystem, ChunkLoader loader,
 			String fileName, ByteString modeString, Object env) throws LoaderException {
 
@@ -2049,9 +2058,10 @@ public final class BasicLib {
 			throw new LoaderException(LuaRuntimeException.ofErrorObject(modeError.toString()), null);
 		}
 
+		String chunkName = Load.chunkId(ByteString.of("@" + fileName));
 		final LuaFunction fn;
 		try {
-			fn = loader.loadTextChunk(new Variable(env), fileName, chunkText);
+			fn = loader.loadTextChunk(new Variable(env), chunkName, chunkText);
 		}
 		finally {
 			chargeCompiling(context, chunkText);

@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Objects;
@@ -77,6 +78,20 @@ final class Utils {
 		else {
 			return s;
 		}
+	}
+
+	/** The longest chunk id, as Lua's {@code LUA_IDSIZE} without the terminating zero. */
+	private static final int ID_SIZE = 59;
+
+	/**
+	 * The name a script file is shown with in messages, as Lua's {@code luaO_chunkid} shows
+	 * {@code "@file"}: a name longer than 59 bytes (in UTF-8) as {@code "..."} and its end.
+	 */
+	public static String chunkId(String fileName) {
+		byte[] bytes = fileName.getBytes(StandardCharsets.UTF_8);
+		return bytes.length <= ID_SIZE
+				? fileName
+				: "..." + new String(bytes, bytes.length - (ID_SIZE - 3), ID_SIZE - 3, StandardCharsets.UTF_8);
 	}
 
 	public static boolean isVerbose() {

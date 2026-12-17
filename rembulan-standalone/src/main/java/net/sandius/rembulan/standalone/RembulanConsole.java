@@ -210,7 +210,7 @@ public class RembulanConsole {
 			throw new LoaderException(ex, fileName);
 		}
 
-		executeProgram(Utils.skipLeadingShebang(Utils.skipByteOrderMark(source)), fileName,
+		executeProgram(Utils.skipLeadingShebang(Utils.skipByteOrderMark(source)), Utils.chunkId(fileName),
 				Objects.requireNonNull(args));
 	}
 
