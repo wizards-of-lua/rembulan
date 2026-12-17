@@ -564,15 +564,15 @@ public final class BasicLib {
 	 *
 	 * @param out  the output stream, must not be {@code null}
 	 * @param env  the environment for looking up the global function {@code tostring},
-	 *             may be {@code null}
+	 *             must not be {@code null}
 	 * @return  the {@code print} function
 	 *
-	 * @throws NullPointerException  if {@code out} is {@code null}
+	 * @throws NullPointerException  if {@code out} or {@code env} is {@code null}
 	 *
 	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-print">
 	 *     the Lua 5.3 Reference Manual entry for <code>print</code></a>
 	 */
-	public static LuaFunction print(OutputStream out, @Nullable Object env) {
+	public static LuaFunction print(OutputStream out, Object env) {
 		return new Print(out, env);
 	}
 

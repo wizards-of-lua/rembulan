@@ -42,11 +42,13 @@ public final class Conversions {
 	 *
 	 * <p>Numbers returned by this method are in the canonical representation.</p>
 	 *
-	 * @param s  string to convert to numerical value, may be {@code null}
+	 * @param s  string to convert to numerical value, must not be {@code null}
 	 * @return  a number representing the numerical value of {@code s} (in the canonical
 	 *          representation), or {@code null} if {@code s} does not have a numerical value
+	 *
+	 * @throws NullPointerException  if {@code s} is {@code null}
 	 */
-	public static @Nullable Number numericalValueOf(@Nullable ByteString s) {
+	public static @Nullable Number numericalValueOf(ByteString s) {
 		// the parsers skip the white space Lua skips (Java's trim takes all control characters)
 		String string = s.toString();
 		try {
