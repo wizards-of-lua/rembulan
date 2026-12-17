@@ -1282,6 +1282,7 @@ public final class TableLib {
 
 			if (len < 2) {
 				// nothing to sort
+				context.getReturnBuffer().setTo();
 				return;
 			}
 			else {
@@ -1296,6 +1297,7 @@ public final class TableLib {
 				if (rawOrdering != null) {
 					boolean strings = !(t.rawget(1) instanceof Number);
 					rawSort(t, rawOrdering, len, WorkMeter.forSortSteps(context, strings));
+					context.getReturnBuffer().setTo();
 				}
 				else {
 					go(context, t, comp, len);
