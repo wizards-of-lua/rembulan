@@ -151,13 +151,13 @@ public class ImmutableTable extends Table {
 		if (o == null || getClass() != o.getClass()) return false;
 		ImmutableTable that = (ImmutableTable) o;
 		return this.entries.equals(that.entries)
-				&& this.initialKey.equals(that.initialKey);
+				&& Objects.equals(this.initialKey, that.initialKey);
 	}
 
 	@Override
 	public int hashCode() {
 		int result = entries.hashCode();
-		result = 31 * result + initialKey.hashCode();
+		result = 31 * result + Objects.hashCode(initialKey);
 		return result;
 	}
 
