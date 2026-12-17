@@ -64,6 +64,30 @@ class MethodSelector {
 		return false;
 	}
 
+	// the index of the candidate whose parameter types are subtypes of all the others' (the most
+	// specific one, as in Java), or -1 if there is none
+	private static int mostSpecific(List<Class<?>[]> parameterTypes) {
+		for (int i = 0; i < parameterTypes.size(); i++) {
+			boolean mostSpecific = true;
+			for (int j = 0; j < parameterTypes.size() && mostSpecific; j++) {
+				mostSpecific = i == j || isMoreSpecific(parameterTypes.get(i), parameterTypes.get(j));
+			}
+			if (mostSpecific) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static boolean isMoreSpecific(Class<?>[] a, Class<?>[] b) {
+		for (int i = 0; i < a.length; i++) {
+			if (!b[i].isAssignableFrom(a[i])) {
+				return false;
+			}
+		}
+		return !Arrays.equals(a, b);
+	}
+
 	public static <T> MappedConstructor<T> selectConstructor(Class<T> clazz, @Nullable Object[] arguments)
 				throws MethodSelectionException {
 
@@ -96,6 +120,15 @@ class MethodSelector {
 		}
 
 		if (best.size() > 1) {
+			List<Class<?>[]> parameterTypes = new ArrayList<>();
+			for (MappedConstructor<T> c : best) {
+				parameterTypes.add(c.constructor().getParameterTypes());
+			}
+			int i = mostSpecific(parameterTypes);
+			if (i >= 0) {
+				return best.get(i);
+			}
+
 			// ambiguous call
 			throw new MethodSelectionException("Ambiguous constructor for class " + clazz.getName());
 			// TODO: list conflicting methods
@@ -149,6 +182,15 @@ class MethodSelector {
 		}
 
 		if (best.size() > 1) {
+			List<Class<?>[]> parameterTypes = new ArrayList<>();
+			for (MappedMethod m : best) {
+				parameterTypes.add(m.method().getParameterTypes());
+			}
+			int i = mostSpecific(parameterTypes);
+			if (i >= 0) {
+				return best.get(i);
+			}
+
 			// ambiguous call
 
 			StringBuilder bld = new StringBuilder();
