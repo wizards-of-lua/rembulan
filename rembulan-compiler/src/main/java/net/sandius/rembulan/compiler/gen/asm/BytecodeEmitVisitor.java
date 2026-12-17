@@ -23,7 +23,6 @@ import net.sandius.rembulan.compiler.CompilerSettings;
 import net.sandius.rembulan.compiler.FunctionId;
 import net.sandius.rembulan.compiler.analysis.SlotAllocInfo;
 import net.sandius.rembulan.compiler.analysis.TypeInfo;
-import net.sandius.rembulan.compiler.gen.ClassNameTranslator;
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
 import net.sandius.rembulan.compiler.gen.asm.helpers.BoxedPrimitivesMethods;
 import net.sandius.rembulan.compiler.gen.asm.helpers.ConversionMethods;
@@ -41,7 +40,6 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -72,8 +70,6 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	private final InsnList il;
 	private final List<LocalVariableNode> locals;
-
-	private final List<RunMethod.ClosureFieldInstance> instanceLevelClosures;
 
 	private final CachedConstants constants;
 
@@ -144,7 +140,6 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			RunMethod runMethod,
 			SlotAllocInfo slots,
 			TypeInfo types,
-			List<RunMethod.ClosureFieldInstance> instanceLevelClosures,
 			CachedConstants constants,
 			int segmentIdx,
 			RunMethod.LabelResolver resolver) {
@@ -163,7 +158,6 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		this.il = new InsnList();
 		this.locals = new ArrayList<>();
 
-		this.instanceLevelClosures = Objects.requireNonNull(instanceLevelClosures);
 		this.constants = Objects.requireNonNull(constants);
 	}
 
@@ -177,10 +171,6 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	public List<LocalVariableNode> locals() {
 		return locals;
-	}
-
-	public List<RunMethod.ClosureFieldInstance> instanceLevelClosures() {
-		return instanceLevelClosures;
 	}
 
 	protected int slot(AbstractVal v) {
@@ -1014,59 +1004,20 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		private final FunctionId id;
 		private final List<AbstractVar> upvals;
 
-		private final String fieldName;  // may be null
-
-		private ClosureUse(FunctionId id, List<AbstractVar> upvals, int idx) {
+		private ClosureUse(FunctionId id, List<AbstractVar> upvals) {
 			this.id = Objects.requireNonNull(id);
 			this.upvals = Objects.requireNonNull(upvals);
-
-			if (isClosed() && !isPure()) {
-				this.fieldName = context.addFieldName("c_" + idx);
-			}
-			else {
-				this.fieldName = null;
-			}
-		}
-
-		public boolean isClosed() {
-			for (AbstractVar uv : upvals) {
-				if (uv instanceof Var) {
-					return false;
-				}
-			}
-			return true;
 		}
 
 		public boolean isPure() {
 			return upvals.isEmpty();
 		}
 
-		public RunMethod.ClosureFieldInstance toClosureFieldInstance() {
-			assert (this.isClosed());
-
-			FieldNode fieldNode = instanceFieldNode();
-
-			InsnList il = new InsnList();
-			il.add(new VarInsnNode(ALOAD, 0));
-			il.add(instantiationInsns());
-			il.add(new FieldInsnNode(
-					PUTFIELD,
-					context.thisClassType().getInternalName(),
-					instanceFieldName(),
-					instanceType().getDescriptor()));
-
-			return new RunMethod.ClosureFieldInstance(instanceFieldNode(), il);
-		}
-
 		private InsnList instantiationInsns() {
 			InsnList il = new InsnList();
 
-			ClassNameTranslator tr = context.classNameTranslator;
+			Type fnType = instanceType();
 
-			Type fnType = ASMUtils.typeForClassName(id.toClassName(tr));
-
-			il.add(new TypeInsnNode(NEW, fnType.getInternalName()));
-			il.add(new InsnNode(DUP));
 			for (AbstractVar var : upvals) {
 				if (var instanceof UpVar) {
 					il.add(loadUpvalueRef((UpVar) var));
@@ -1079,50 +1030,30 @@ class BytecodeEmitVisitor extends CodeVisitor {
 				}
 			}
 
-			Type[] ctorArgTypes = new Type[upvals.size()];
-			Arrays.fill(ctorArgTypes, Type.getType(Variable.class));
-
-			il.add(ASMUtils.ctor(fnType, ctorArgTypes));
+			// the closure made last if it has the same upvalues, else a new one
+			il.add(new MethodInsnNode(
+					INVOKESTATIC,
+					fnType.getInternalName(),
+					ClosureMethod.methodName(),
+					ClosureMethod.methodType(fnType, upvals.size()).getDescriptor(),
+					false));
 
 			return il;
-		}
-
-		private String instanceFieldName() {
-			return fieldName;
 		}
 
 		private Type instanceType() {
 			return ASMUtils.typeForClassName(id.toClassName(context.classNameTranslator));
 		}
 
-		private FieldNode instanceFieldNode() {
-			return new FieldNode(
-					ACC_PRIVATE + ACC_FINAL,
-					instanceFieldName(),
-					instanceType().getDescriptor(),
-					null,
-					null);
-		}
-
 		private InsnList fetchInstanceInsns() {
 			InsnList il = new InsnList();
 
-			if (this.isClosed()) {
-				if (this.isPure()) {
-					il.add(new FieldInsnNode(
-							GETSTATIC,
-							instanceType().getInternalName(),
-							ASMBytecodeEmitter.instanceFieldName(),
-							instanceType().getDescriptor()));
-				}
-				else {
-					il.add(new VarInsnNode(ALOAD, 0));
-					il.add(new FieldInsnNode(
-							GETFIELD,
-							context.thisClassType().getInternalName(),
-							instanceFieldName(),
-							instanceType().getDescriptor()));
-				}
+			if (this.isPure()) {
+				il.add(new FieldInsnNode(
+						GETSTATIC,
+						instanceType().getInternalName(),
+						ASMBytecodeEmitter.instanceFieldName(),
+						instanceType().getDescriptor()));
 			}
 			else {
 				il.add(instantiationInsns());
@@ -1135,12 +1066,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(Closure node) {
-		ClosureUse cu = new ClosureUse(node.id(), node.args(), instanceLevelClosures.size());
-
-		if (cu.isClosed() && !cu.isPure()) {
-			instanceLevelClosures.add(cu.toClosureFieldInstance());
-		}
-
+		ClosureUse cu = new ClosureUse(node.id(), node.args());
 		il.add(cu.fetchInstanceInsns());
 		il.add(new VarInsnNode(ASTORE, slot(node.dest())));
 	}

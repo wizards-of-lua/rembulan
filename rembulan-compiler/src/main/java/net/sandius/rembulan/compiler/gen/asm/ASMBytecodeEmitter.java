@@ -57,6 +57,7 @@ import org.objectweb.asm.util.CheckClassAdapter;
 import org.objectweb.asm.util.TraceClassVisitor;
 
 import java.io.PrintWriter;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -68,6 +69,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.ACC_FINAL;
+import static org.objectweb.asm.Opcodes.ACC_PRIVATE;
 import static org.objectweb.asm.Opcodes.ACC_PROTECTED;
 import static org.objectweb.asm.Opcodes.ACC_PUBLIC;
 import static org.objectweb.asm.Opcodes.ACC_STATIC;
@@ -117,8 +119,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 	private final HashMap<UpVar, String> upvalueFieldNames;
 
-	private final List<FieldNode> fields;
-
 	private boolean verifyAndPrint;
 
 	private final DebugInfoBuilder debugInfo = new DebugInfoBuilder();
@@ -142,8 +142,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		this.sourceFile = Objects.requireNonNull(sourceFile);
 
 		classNode = new ClassNode();
-
-		this.fields = new ArrayList<>();
 
 		upvalueFieldNames = new HashMap<>();
 
@@ -210,10 +208,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 	public boolean isVararg() {
 		return fn.isVararg();
-	}
-
-	public List<FieldNode> fields() {
-		return fields;
 	}
 
 	private void addInnerClassLinks() {
@@ -284,9 +278,18 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 				null);
 	}
 
-	String addFieldName(String n) {
-		// TODO
-		return n;
+	/** The last closure of a function with upvalues, held weakly ({@link ClosureMethod}). */
+	static String cacheFieldName() {
+		return "$cache";
+	}
+
+	private FieldNode cacheField() {
+		return new FieldNode(
+				ACC_PRIVATE + ACC_STATIC,
+				cacheFieldName(),
+				Type.getDescriptor(WeakReference.class),
+				null,
+				null);
 	}
 
 	private static String toFieldName(String n) {
@@ -415,6 +418,9 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		if (!hasUpvalues()) {
 			classNode.fields.add(instanceField());
 		}
+		else {
+			classNode.fields.add(cacheField());
+		}
 
 		addUpvalueFields();
 
@@ -483,9 +489,12 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 			describeFunction();
 		}
 
-		ConstructorMethod ctor = new ConstructorMethod(this, runMethod);
+		ConstructorMethod ctor = new ConstructorMethod(this);
 
 		classNode.methods.add(ctor.methodNode());
+		if (hasUpvalues()) {
+			classNode.methods.add(new ClosureMethod(this, ctor).methodNode());
+		}
 		classNode.methods.add(new InvokeMethod(this, runMethod).methodNode());
 		classNode.methods.add(new ResumeMethod(this, runMethod).methodNode());
 		classNode.methods.addAll(runMethod.methodNodes());
@@ -498,8 +507,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		if (!staticCtor.isEmpty()) {
 			classNode.methods.add(staticCtor.methodNode());
 		}
-
-		classNode.fields.addAll(fields);
 
 		return classNode;
 	}

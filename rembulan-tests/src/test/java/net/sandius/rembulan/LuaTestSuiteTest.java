@@ -76,7 +76,6 @@ public class LuaTestSuiteTest extends TestBase {
 		skip("calls.lua", 307, 346);  // string.dump
 		skip("calls.lua", 365, 398);  // string.dump
 		skip("closure.lua", 29, 32);  // no weak tables
-		skip("closure.lua", 48, 48);  // equal closures are not reused
 		skip("closure.lua", 229, 229);  // debug.upvalueid: Java functions have no upvalues
 		skip("constructs.lua", 226, 226);  // debug.getinfo: no function names
 		skip("constructs.lua", 303, 304);  // messages of syntax errors (#52)

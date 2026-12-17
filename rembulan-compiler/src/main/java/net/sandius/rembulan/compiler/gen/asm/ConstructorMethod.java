@@ -40,11 +40,9 @@ import static org.objectweb.asm.Opcodes.RETURN;
 class ConstructorMethod {
 
 	private final ASMBytecodeEmitter context;
-	private final RunMethod runMethod;
 
-	public ConstructorMethod(ASMBytecodeEmitter context, RunMethod runMethod) {
+	public ConstructorMethod(ASMBytecodeEmitter context) {
 		this.context = Objects.requireNonNull(context);
-		this.runMethod = Objects.requireNonNull(runMethod);
 	}
 
 	// the most upvalues: ASMBytecodeEmitter.maxUpvalues()
@@ -97,12 +95,6 @@ class ConstructorMethod {
 			node.localVariables.add(new LocalVariableNode(name, Type.getDescriptor(Variable.class), null, begin, end, idx));
 
 			idx++;
-		}
-
-		// instantiate fields for closures that have no open upvalues
-		for (RunMethod.ClosureFieldInstance cfi : runMethod.closureFields()) {
-			context.fields().add(cfi.fieldNode());
-			il.add(cfi.instantiateInsns());
 		}
 
 		il.add(new InsnNode(RETURN));

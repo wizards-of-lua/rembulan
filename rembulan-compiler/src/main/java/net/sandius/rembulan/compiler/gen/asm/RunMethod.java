@@ -54,7 +54,6 @@ class RunMethod {
 	private final List<MethodNode> methodNodes;
 	private final boolean resumable;
 
-	private final List<ClosureFieldInstance> closureFields;
 	private final CachedConstants constants;
 
 	interface LabelResolver {
@@ -84,7 +83,6 @@ class RunMethod {
 
 		this.methodNodes = new ArrayList<>();
 
-		this.closureFields = new ArrayList<>();
 		this.constants = new CachedConstants(context.thisClassType());
 
 		{
@@ -112,7 +110,7 @@ class RunMethod {
 		if (segmentedCode.isSingleton()) {
 			// as before
 			BytecodeEmitVisitor visitor = new BytecodeEmitVisitor(
-					context, this, context.slots, context.types, closureFields, constants, -1,
+					context, this, context.slots, context.types, constants, -1,
 					new LabelResolver() {
 						@Override
 						public boolean isLocalLabel(Label l) {
@@ -137,7 +135,7 @@ class RunMethod {
 				final int thisSegmentIdx = i;
 
 				BytecodeEmitVisitor visitor = new BytecodeEmitVisitor(
-						context, this, context.slots, context.types, closureFields, constants, i,
+						context, this, context.slots, context.types, constants, i,
 						new LabelResolver() {
 							@Override
 							public boolean isLocalLabel(Label l) {
@@ -374,30 +372,6 @@ class RunMethod {
 		il.add(new InsnNode(ATHROW));
 
 		return il;
-	}
-
-	static class ClosureFieldInstance {
-
-		private final FieldNode fieldNode;
-		private final InsnList instantiateInsns;
-
-		public ClosureFieldInstance(FieldNode fieldNode, InsnList instantiateInsns) {
-			this.fieldNode = Objects.requireNonNull(fieldNode);
-			this.instantiateInsns = Objects.requireNonNull(instantiateInsns);
-		}
-
-		public FieldNode fieldNode() {
-			return fieldNode;
-		}
-
-		public InsnList instantiateInsns() {
-			return instantiateInsns;
-		}
-
-	}
-
-	public List<ClosureFieldInstance> closureFields() {
-		return closureFields;
 	}
 
 	abstract static class ConstFieldInstance {
