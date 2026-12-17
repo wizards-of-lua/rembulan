@@ -400,8 +400,8 @@ object BasicLibFragments extends FragmentBundle with FragmentExpectations with O
 
       // error reporting: FIXME: actual loader error messages are different from PUC-Lua!
       program ("""return load("x(")""") succeedsWith (null, "[string \"x(\"]:1: syntax error near '('")
-      program ("""return load("'")""") succeedsWith (null, "[string \"'\"]:1: Lexical error at line 1, column 2.  Encountered: <EOF> after : \"\"")
-      program ("""return load('"')""") succeedsWith (null, "[string \"\"\"]:1: Lexical error at line 1, column 2.  Encountered: <EOF> after : \"\"")
+      program ("""return load("'")""") succeedsWith (null, "[string \"'\"]:1: unfinished string near <eof>")
+      program ("""return load('"')""") succeedsWith (null, "[string \"\"\"]:1: unfinished string near <eof>")
 
       program (
         """local n = 5

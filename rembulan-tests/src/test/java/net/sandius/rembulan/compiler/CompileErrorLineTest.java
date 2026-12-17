@@ -63,8 +63,7 @@ public class CompileErrorLineTest {
 	public void test_escape_errors_have_the_line_and_the_literal() {
 		assertThat(messageOf("x = '\\300'")).isEqualTo("t:1: decimal escape too large near ''\\300''");
 		assertThat(messageOf("x = 1\ny = '\\300'")).isEqualTo("t:2: decimal escape too large near ''\\300''");
-		// PUC-Lua shows the literal only up to the digit that is too much
-		assertThat(messageOf("x = '\\u{110000}'")).isEqualTo("t:1: UTF-8 value too large near ''\\u{110000}''");
+		assertThat(messageOf("x = '\\u{110000}'")).isEqualTo("t:1: UTF-8 value too large near ''\\u{110000'");
 	}
 
 	@Test
@@ -87,7 +86,7 @@ public class CompileErrorLineTest {
 				.isEqualTo("t:2: cannot use '...' outside a vararg function near '...'");
 	}
 
-	/** The messages are still the lexer's own; the line is the line of the error. */
+	/** The line of a lexical error is the line of the error. */
 	@Test
 	public void test_lexical_errors_have_the_line() {
 		assertThat(loadError("x = 1\ny = 'abc").getSourceLine()).isEqualTo(2);

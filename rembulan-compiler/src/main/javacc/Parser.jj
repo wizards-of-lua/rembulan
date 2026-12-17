@@ -219,6 +219,20 @@ TOKEN_MGR_DECLS: {
 		}
 	}
 
+	/**
+	 * Checks the string literal {@code t}, which may be unfinished, as PUC-Lua does while it
+	 * reads it: a lexical error at the line of the escape sequence or the end that is not valid.
+	 */
+	void checkString(Token t) {
+		try {
+			// the source is the raw form of the chunk's bytes: a character per byte
+			StringLiteral.fromString(ByteString.fromRaw(t.image));
+		}
+		catch (StringLiteral.InvalidLiteralException ex) {
+			throw new LexicalError(ex.getMessage(), ex.near(), t.beginLine + ex.lines());
+		}
+	}
+
 }
 
 /* Whitespace */
@@ -382,18 +396,15 @@ TOKEN :
 |	<#DEC_NUMERAL: ((<DECDIGIT>)+ ("." (<DECDIGIT>)*)? | "." (<DECDIGIT>)+) (<DECEXP> (<SIGN>)? (<DECDIGIT>)+)?>
 |	<#HEX_NUMERAL: <HEX> ((<HEXDIGIT>)+ ("." (<HEXDIGIT>)*)? | "." (<HEXDIGIT>)+) (<HEXEXP> (<SIGN>)? (<DECDIGIT>)+)?>
 
-	// String literals
-|	<LITERAL_STRING: <DOUBLE_QUOTED_STRING> | <SINGLE_QUOTED_STRING>>
-|	<#DOUBLE_QUOTED_STRING: "\"" (<ESCAPED> | ~["\"", "\\", "\n", "\r"])* "\"">
-|	<#SINGLE_QUOTED_STRING: "'" (<ESCAPED> | ~["'", "\\", "\n", "\r"])* "'">
+	// String literals, unfinished ones included (up to a line break, or the end of the input):
+	// the escape sequences and the end are checked as PUC-Lua does
+|	<LITERAL_STRING: <DOUBLE_QUOTED_STRING> | <SINGLE_QUOTED_STRING>> { checkString(matchedToken); }
+|	<#DOUBLE_QUOTED_STRING: "\"" (<ESCAPED> | ~["\"", "\\", "\n", "\r"])* ("\"" | <STRING_END>)?>
+|	<#SINGLE_QUOTED_STRING: "'" (<ESCAPED> | ~["'", "\\", "\n", "\r"])* ("'" | <STRING_END>)?>
+|	<#STRING_END: "\n" | "\r" | "\\">
 
-|	<#ESCAPED: <HEXCHAR> | <DECCHAR> | <UNICODE> | <CHAR> | <NEWLINE> | <SKIP_WHITESPACE>>
-|	<#HEXCHAR: "\\" "x" (<HEXDIGIT>){2}>
-|	<#DECCHAR: "\\" (<DECDIGIT>){1,3}>
-|	<#UNICODE: "\\" "u" "{" (<HEXDIGIT>)+ "}">
-|	<#CHAR: "\\" ("'" | "\"" | "\\" | "a" | "b" | "f" | "n" | "r" | "t" | "v")>
-|	<#NEWLINE: "\\" ("\n" | "\r\n")>
-|	<#SKIP_WHITESPACE: "\\z" (" " | "\t" | "\n" | "\r" | "\f" )*>
+|	<#ESCAPED: "\\" ~[] | <SKIP_WHITESPACE>>
+|	<#SKIP_WHITESPACE: "\\z" (" " | "\t" | "\n" | "\r" | "\u000b" | "\f")*>
 
 }
 
@@ -464,14 +475,8 @@ SourceElement<StringLiteral> Str() :
 {
 	t=<LITERAL_STRING>
 		{
-			try {
-				// the source is the raw form of the chunk's bytes: a character per byte
-				return new SourceElement(src(t), StringLiteral.fromString(ByteString.fromRaw(t.image)));
-			}
-			catch (IllegalArgumentException ex) {
-				// an escape sequence out of range
-				throw ParseExceptions.near(ex.getMessage(), t);
-			}
+			// the source is the raw form of the chunk's bytes: a character per byte
+			return new SourceElement(src(t), StringLiteral.fromString(ByteString.fromRaw(t.image)));
 		}
 |	t=<LL_BEGIN> { bld = new StringBuilder(); } (u=<LL_TAIL> { bld.append(u.image); })+
 		{

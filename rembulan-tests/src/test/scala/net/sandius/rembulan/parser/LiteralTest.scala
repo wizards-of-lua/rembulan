@@ -87,7 +87,7 @@ class LiteralTest extends FunSpec with MustMatchers {
 
     go (raw("\"[\\000123456789]\""), utf("[\000123456789]"))
 
-    go (raw("\"\\u{68}\\u{69}"), utf("hi"))
+    go (raw("\"\\u{68}\\u{69}\""), utf("hi"))
     go (raw("\"\\u{00FA}d\\u{011B}sn\\u{00FD}\""), utf("úděsný"))
 
   }

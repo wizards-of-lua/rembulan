@@ -35,6 +35,7 @@ import net.sandius.rembulan.compiler.tf.CPUAccounter;
 import net.sandius.rembulan.compiler.tf.CodeSimplifier;
 import net.sandius.rembulan.compiler.tf.ConstFolder;
 import net.sandius.rembulan.compiler.tf.DeadCodePruner;
+import net.sandius.rembulan.parser.LexicalError;
 import net.sandius.rembulan.parser.ParseException;
 import net.sandius.rembulan.parser.ParseExceptions;
 import net.sandius.rembulan.parser.Parser;
@@ -142,8 +143,11 @@ public class LuaCompiler {
 			return new Parsed(chunk, new SourcePositions(parser.statementStarts(), parser.namePositions(),
 					parser.callStarts(), parser.callEnds()));
 		}
+		catch (LexicalError ex) {
+			throw ParseExceptions.at(ex.getMessage(), ex.line(), ex.isAtEndOfInput());
+		}
 		catch (TokenMgrError ex) {
-			// a lexical error: the token manager keeps its line only in the message
+			// another lexical error: the token manager keeps its line only in the message
 			String msg = ex.getMessage();
 			Matcher m = LEXICAL_ERROR_LINE.matcher(msg);
 			int line = m.find() ? Integer.parseInt(m.group(1)) : 0;
