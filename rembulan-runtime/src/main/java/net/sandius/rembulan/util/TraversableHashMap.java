@@ -275,11 +275,11 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 	private abstract class AbstractEntryIterator<T> implements Iterator<T> {
 
 		private @Nullable K key;
-		private boolean nextCalled;
+		private @Nullable K returnedKey;  // the key next returned, until remove
 
 		AbstractEntryIterator() {
 			this.key = firstKey;
-			this.nextCalled = false;
+			this.returnedKey = null;
 		}
 
 		@Override
@@ -297,18 +297,19 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 				throw new NoSuchElementException(Objects.toString(key));
 			}
 
-			nextCalled = true;
+			returnedKey = k;
 			key = e.getNextKey();
 			return get(Objects.requireNonNull(k), e);
 		}
 
 		@Override
 		public void remove() {
-			Entry<K, V> e = entries.remove(key);
-			if (!nextCalled) {
+			K k = returnedKey;
+			if (k == null) {
 				throw new IllegalStateException();
 			}
-			nextCalled = false;
+			returnedKey = null;
+			TraversableHashMap.this.remove(k);
 		}
 
 	}
