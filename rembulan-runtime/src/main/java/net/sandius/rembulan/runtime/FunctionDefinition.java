@@ -32,7 +32,10 @@ public final class FunctionDefinition {
 
 	/** The chunk the function is in. */
 	public final String chunkName;
-	/** The line of its {@code function} keyword; 0 for a main chunk. */
+	/**
+	 * The line where it is defined, as Lua gives it ({@code linedefined}): the line of its parameter
+	 * list, or of the keyword {@code function} in a function statement; 0 for a main chunk.
+	 */
 	public final int line;
 	/** The line of its {@code end}; 0 for a main chunk. */
 	public final int lastLine;

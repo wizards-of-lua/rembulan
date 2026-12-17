@@ -593,7 +593,7 @@ List<BodyStatement> BodyStatement() :
 |	t=<FUNCTION> sn=SrcName() { fnb = new FunctionNameBuilder(sn); }
 			(u=<DOT> sn=SrcName() { fnb.addDotName(src(u), sn); })*
 			(u=<COLON> sn=SrcName() { fnb.addColonName(src(u), sn); })?
-			fb=FunctionBody()  {
+			fb=FunctionBody(t.beginLine)  {
 
 		{
 			FunctionDefExpr.Params params = fb.params();
@@ -611,14 +611,14 @@ List<BodyStatement> BodyStatement() :
 			namePositions.put(src(t), pps);
 
 			// re-instantiate with adjusted param list and source information
-			fb = Exprs.functionDef(src(t), params, blk, fb.endLine());
+			fb = Exprs.functionDef(src(t), params, blk, fb.line(), fb.endLine());
 		}
 
 		return one(Statements.assignStatement(src(t), fnb.get(), fb));
 	}
 
 	// local function definition
-|	LOOKAHEAD(2) t=<LOCAL> u=<FUNCTION> sn=SrcName() fb=FunctionBody()  {
+|	LOOKAHEAD(2) t=<LOCAL> u=<FUNCTION> sn=SrcName() fb=FunctionBody(0)  {
 		namePositions.put(src(u), lastParams);
 		namePositions.put(src(t), Collections.singletonList(sn.sourceInfo()));
 		return pair(
@@ -626,7 +626,7 @@ List<BodyStatement> BodyStatement() :
 				Statements.assignStatement(src(t),
 						Collections.<LValueExpr>singletonList(Exprs.var(sn.sourceInfo(), sn.element())),
 						Collections.<Expr>singletonList(
-								Exprs.functionDef(src(u), fb.params(), fb.block(), fb.endLine()))));
+								Exprs.functionDef(src(u), fb.params(), fb.block(), fb.line(), fb.endLine()))));
 	}
 
 	// locals declaration
@@ -673,9 +673,9 @@ Expr SimpleExpr() :
 |	sn=Num()  { return Exprs.literal(sn.sourceInfo(), sn.element()); }
 |	ss=Str()  {return Exprs.literal(ss.sourceInfo(), ss.element()); }
 |	t=<VARARGS>  { return Exprs.varargs(src(t)); }
-|	t=<FUNCTION> fn=FunctionBody()  {
+|	t=<FUNCTION> fn=FunctionBody(0)  {
 		namePositions.put(src(t), lastParams);
-		return Exprs.functionDef(src(t), fn.params(), fn.block(), fn.endLine());
+		return Exprs.functionDef(src(t), fn.params(), fn.block(), fn.line(), fn.endLine());
 	}
 |	e=PrefixExpr()  { return e; }
 |	e=TableConstructor()  { return e; }
@@ -893,7 +893,8 @@ List<Expr> ExprList() :
 	e=Expr() { es.add(e); } (<COMMA> e=Expr() { es.add(e); })* { return Collections.unmodifiableList(es); }
 }
 
-FunctionDefExpr FunctionBody() :
+// line: where the function is defined, as Lua gives it; 0 for the line of its parameter list
+FunctionDefExpr FunctionBody(int line) :
 {
 	Token t;
 	Token e;
@@ -901,14 +902,15 @@ FunctionDefExpr FunctionBody() :
 	Block block;
 	List<SourceInfo> pps = Collections.<SourceInfo>emptyList();
 	int outerFunctionLine = functionLine;
+	int definedLine;
 }
 {
-	t=<PAREN_OPEN> { functionLine = t.beginLine; }
+	t=<PAREN_OPEN> { definedLine = line > 0 ? line : t.beginLine; functionLine = definedLine; }
 			(params=FunctionParams() { pps = lastParams; })? <PAREN_CLOSE> block=Block() e=<END>  {
 		functionLine = outerFunctionLine;
 		// set last: the functions in the block have set it too
 		lastParams = pps;
-		return Exprs.functionDef(src(t), params, block, e.beginLine);
+		return Exprs.functionDef(src(t), params, block, definedLine, e.beginLine);
 	}
 }
 

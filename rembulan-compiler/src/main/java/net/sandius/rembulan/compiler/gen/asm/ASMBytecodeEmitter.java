@@ -306,9 +306,9 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 	/** Where the function is defined, and its parameters ({@link FunctionDefinition#FIELD_NAME}). */
 	private String definition() {
-		int line = 0;
+		int line = fn.id().isRoot() ? 0 : fn.line();
 		String origin = fn.origin();
-		if (origin != null && !fn.id().isRoot()) {
+		if (line == 0 && origin != null && !fn.id().isRoot()) {
 			int dot = origin.indexOf('.');
 			try {
 				line = Integer.parseInt(origin.substring(0, dot > 0 ? dot : origin.length()));

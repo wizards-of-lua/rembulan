@@ -82,6 +82,7 @@ public class IRFunc {
 		else {
 			IRFunc result = new IRFunc(id, params, vararg, upvals, code);
 			result.origin = origin;
+			result.line = line;
 			result.endLine = endLine;
 			result.varargParameter = varargParameter;
 			return result;
@@ -109,6 +110,28 @@ public class IRFunc {
 	 */
 	public void setOrigin(String origin) {
 		this.origin = origin;
+	}
+
+	private int line;
+
+	/**
+	 * The line where the function is defined, as Lua gives it ({@code linedefined}): the line of
+	 * its parameter list, or of the keyword {@code function} in a function statement; 0 for the
+	 * main chunk.
+	 *
+	 * @return  the line, 0 if not known
+	 */
+	public int line() {
+		return line;
+	}
+
+	/**
+	 * Sets the line where the function is defined (see {@link #line()}).
+	 *
+	 * @param line  the line
+	 */
+	public void setLine(int line) {
+		this.line = line;
 	}
 
 	private int endLine;

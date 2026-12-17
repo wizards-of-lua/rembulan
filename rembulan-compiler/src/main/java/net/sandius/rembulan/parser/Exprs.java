@@ -35,8 +35,8 @@ public abstract class Exprs {
 	}
 
 	public static FunctionDefExpr functionDef(SourceInfo src, FunctionDefExpr.Params params, Block block,
-			int endLine) {
-		return new FunctionDefExpr(attr(src), params, block, endLine);
+			int line, int endLine) {
+		return new FunctionDefExpr(attr(src), params, block, line, endLine);
 	}
 
 	public static TableConstructorExpr tableConstructor(SourceInfo src, List<TableConstructorExpr.FieldInitialiser> fields) {

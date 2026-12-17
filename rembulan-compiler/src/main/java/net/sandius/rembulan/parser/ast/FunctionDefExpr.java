@@ -24,6 +24,7 @@ public class FunctionDefExpr extends Expr {
 
 	private final Params params;
 	private final Block block;
+	private final int line;
 	private final int endLine;
 
 	/**
@@ -32,12 +33,14 @@ public class FunctionDefExpr extends Expr {
 	 * @param attr  its attributes
 	 * @param params  its parameters
 	 * @param block  its body
+	 * @param line  the line where it is defined (see {@link #line()}), 0 if not known
 	 * @param endLine  the line of its {@code end}, 0 if not known
 	 */
-	public FunctionDefExpr(Attributes attr, Params params, Block block, int endLine) {
+	public FunctionDefExpr(Attributes attr, Params params, Block block, int line, int endLine) {
 		super(attr);
 		this.params = Objects.requireNonNull(params);
 		this.block = Objects.requireNonNull(block);
+		this.line = line;
 		this.endLine = endLine;
 	}
 
@@ -47,6 +50,16 @@ public class FunctionDefExpr extends Expr {
 
 	public Block block() {
 		return block;
+	}
+
+	/**
+	 * Returns the line where the function is defined, as Lua gives it ({@code linedefined}): the
+	 * line of its parameter list, or of the keyword {@code function} in a function statement.
+	 *
+	 * @return  the line, 0 if not known
+	 */
+	public int line() {
+		return line;
 	}
 
 	/**
@@ -63,13 +76,13 @@ public class FunctionDefExpr extends Expr {
 			return this;
 		}
 		else {
-			return new FunctionDefExpr(attributes(), params, block, endLine);
+			return new FunctionDefExpr(attributes(), params, block, line, endLine);
 		}
 	}
 
 	public FunctionDefExpr withAttributes(Attributes attr) {
 		if (attributes().equals(attr)) return this;
-		else return new FunctionDefExpr(attr, params, block, endLine);
+		else return new FunctionDefExpr(attr, params, block, line, endLine);
 	}
 
 	public FunctionDefExpr with(Object o) {
