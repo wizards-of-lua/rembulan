@@ -79,8 +79,8 @@ class CodeTransformerVisitor extends CodeVisitor {
 		basicBlocks.add(block.equals(bb) ? block : bb);
 	}
 
-	protected @Nullable Label currentLabel() {
-		return label;
+	protected Label currentLabel() {
+		return Objects.requireNonNull(label);
 	}
 
 	protected void setLabel(Label l) {
@@ -88,12 +88,12 @@ class CodeTransformerVisitor extends CodeVisitor {
 		label = l;
 	}
 
-	protected @Nullable List<BodyNode> currentBody() {
-		return body;
+	protected List<BodyNode> currentBody() {
+		return Objects.requireNonNull(body);
 	}
 
-	protected @Nullable BlockTermNode currentEnd() {
-		return end;
+	protected BlockTermNode currentEnd() {
+		return Objects.requireNonNull(end);
 	}
 
 	protected void setEnd(BlockTermNode node) {

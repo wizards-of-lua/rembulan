@@ -1027,7 +1027,7 @@ public final class MathLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			State ss = (State) suspendedState;
+			State ss = (State) Objects.requireNonNull(suspendedState);
 
 			@Nullable Object[] args = ss.args;
 			int idx = ss.idx;

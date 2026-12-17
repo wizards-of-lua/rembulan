@@ -713,7 +713,7 @@ class IRTranslatorTransformer extends Transformer {
 
 		insns.atLine(e.line());
 
-		insns.add(new UnOp(TranslationUtils.uop(e.op()), dest, arg));
+		insns.add(new UnOp(Objects.requireNonNull(TranslationUtils.uop(e.op())), dest, arg));
 		return e;
 	}
 
@@ -893,7 +893,7 @@ class IRTranslatorTransformer extends Transformer {
 		return e;
 	}
 
-	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, @Nullable SourceInfo fnSource, String fnName,
+	private FunctionId nestedFunc(FunctionVarInfo fi, int idx, Block b, @Nullable SourceInfo fnSource, @Nullable String fnName,
 			int line, int endLine, boolean varargParameter) {
 		IRTranslatorTransformer visitor = new IRTranslatorTransformer(moduleBuilder, id.child(idx),
 				parserPositions, positions != null, declarations);

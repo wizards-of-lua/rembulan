@@ -30,7 +30,7 @@ public abstract class AbstractTokenizer<R> {
 	protected static final byte LINE_FEED = (byte) '\n';
 
 	protected final ByteBuffer byteBuffer;
-	protected @Nullable ByteArrayOutputStream output;
+	protected final ByteArrayOutputStream output = new ByteArrayOutputStream();
 	protected long skip;
 	private @Nullable WorkMeter meter;
 
@@ -49,7 +49,7 @@ public abstract class AbstractTokenizer<R> {
 
 	public final @Nullable R nextToken(SeekableByteChannel channel) throws IOException {
 		reset();
-		output = new ByteArrayOutputStream();
+		output.reset();
 
 		long mark = channel.position();
 		skip = 0;

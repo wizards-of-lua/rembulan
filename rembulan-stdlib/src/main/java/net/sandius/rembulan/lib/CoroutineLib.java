@@ -486,7 +486,7 @@ public final class CoroutineLib {
 				CallFrame caller = callers.isEmpty() ? null : callers.get(0);
 				if (caller != null && caller.chunkName != null && caller.line > 0) {
 					ByteString position = ByteString.of(caller.chunkName + ":" + caller.line + ": ");
-					return position.concat(Conversions.stringValueOf(error));
+					return position.concat(Objects.requireNonNull(Conversions.stringValueOf(error)));
 				}
 			}
 			return error;

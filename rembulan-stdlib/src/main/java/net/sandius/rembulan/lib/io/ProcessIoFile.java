@@ -74,18 +74,20 @@ public class ProcessIoFile extends IoFile {
 		}
 	}
 
-	private void checkReadable() throws IOException {
+	private ChannelReader reader() throws IOException {
 		checkClosed();
 		if (reader == null) {
 			throw new UnsupportedOperationException("Bad file descriptor");
 		}
+		return reader;
 	}
 
-	private void checkWritable() throws IOException {
+	private OutputStream out() throws IOException {
 		checkClosed();
 		if (out == null) {
 			throw new UnsupportedOperationException("Bad file descriptor");
 		}
+		return out;
 	}
 
 	/**
@@ -152,7 +154,7 @@ public class ProcessIoFile extends IoFile {
 				// the process has ended or closed its input: as a broken pipe, nothing more to write
 			}
 		}
-		else {
+		else if (channel != null) {
 			channel.close();
 		}
 	}
@@ -167,8 +169,7 @@ public class ProcessIoFile extends IoFile {
 
 	@Override
 	public void write(ByteString s) throws IOException {
-		checkWritable();
-		s.writeTo(out);
+		s.writeTo(out());
 		flushAfterWrite(s);
 	}
 
@@ -180,26 +181,22 @@ public class ProcessIoFile extends IoFile {
 
 	@Override
 	public @Nullable ByteString readLine(boolean returnEol) throws IOException {
-		checkReadable();
-		return reader.readLine(returnEol);
+		return reader().readLine(returnEol);
 	}
 
 	@Override
 	public @Nullable Number readNumber() throws IOException {
-		checkReadable();
-		return reader.readNumber();
+		return reader().readNumber();
 	}
 
 	@Override
 	public @Nullable ByteString readRestOfFile() throws IOException {
-		checkReadable();
-		return reader.readRestOfFile();
+		return reader().readRestOfFile();
 	}
 
 	@Override
 	public @Nullable ByteString readChunk(long len) throws IOException {
-		checkReadable();
-		return reader.readChunk(len);
+		return reader().readChunk(len);
 	}
 
 	@Override

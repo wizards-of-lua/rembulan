@@ -148,7 +148,7 @@ public class LuaCompiler {
 		}
 		catch (TokenMgrError ex) {
 			// another lexical error: the token manager keeps its line only in the message
-			String msg = ex.getMessage();
+			String msg = Objects.requireNonNull(ex.getMessage());
 			Matcher m = LEXICAL_ERROR_LINE.matcher(msg);
 			int line = m.find() ? Integer.parseInt(m.group(1)) : 0;
 			LexicalError unfinished = parser.token_source.unfinishedLongLiteral(line);
@@ -257,7 +257,7 @@ public class LuaCompiler {
 			if (!result.contains(pf)) {
 				result.add(pf);
 				for (FunctionId id : pf.deps.nestedRefs()) {
-					open.push(pfs.get(id));
+					open.push(Objects.requireNonNull(pfs.get(id)));
 				}
 			}
 		}
@@ -341,7 +341,7 @@ public class LuaCompiler {
 		}
 		String origin = fn.origin();
 		int bar = origin != null ? origin.indexOf('|') : -1;
-		String name = bar >= 0 ? origin.substring(bar + 1) : "";
+		String name = origin != null && bar >= 0 ? origin.substring(bar + 1) : "";
 		int line = functionLine(fn);
 		if (!name.isEmpty()) {
 			return "function '" + name + "'" + (line > 0 ? " (line " + line + ")" : "");

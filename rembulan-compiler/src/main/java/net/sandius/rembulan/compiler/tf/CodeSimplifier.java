@@ -122,7 +122,7 @@ public abstract class CodeSimplifier {
 		BasicBlock b = nextOrNull(it);
 
 		while (b != null) {
-			if (uses.get(b.label()) < 2) {
+			if (Objects.requireNonNull(uses.get(b.label())) < 2) {
 				BasicBlock ab = merge(a, b);
 				if (ab != null) {
 					a = ab;

@@ -73,16 +73,16 @@ public class LivenessAnalyser {
 			Label l = open.pop();
 
 			LivenessVisitor visitor = new LivenessVisitor(
-					endVarLiveIn.get(l),
-					endValLiveIn.get(l));
+					Objects.requireNonNull(endVarLiveIn.get(l)),
+					Objects.requireNonNull(endValLiveIn.get(l)));
 
 			processBlock(visitor, code.block(l));
 
-			for (Label inl : in.get(l)) {
+			for (Label inl : Objects.requireNonNull(in.get(l))) {
 				boolean changed = false;
 
-				changed |= endVarLiveIn.get(inl).addAll(visitor.currentVarLiveIn());
-				changed |= endValLiveIn.get(inl).addAll(visitor.currentValLiveIn());
+				changed |= Objects.requireNonNull(endVarLiveIn.get(inl)).addAll(visitor.currentVarLiveIn());
+				changed |= Objects.requireNonNull(endValLiveIn.get(inl)).addAll(visitor.currentValLiveIn());
 
 				if (changed) {
 					if (open.contains(inl)) {
@@ -108,8 +108,8 @@ public class LivenessAnalyser {
 		while (blockIterator.hasNext()) {
 			BasicBlock b = blockIterator.next();
 
-			Set<Var> varOut = CompactSets.copyOf(endVarLiveIn.get(b.label()));
-			Set<AbstractVal> valOut = CompactSets.copyOf(endValLiveIn.get(b.label()));
+			Set<Var> varOut = CompactSets.copyOf(Objects.requireNonNull(endVarLiveIn.get(b.label())));
+			Set<AbstractVal> valOut = CompactSets.copyOf(Objects.requireNonNull(endValLiveIn.get(b.label())));
 
 			LivenessVisitor visitor = new LivenessVisitor(varOut, valOut);
 

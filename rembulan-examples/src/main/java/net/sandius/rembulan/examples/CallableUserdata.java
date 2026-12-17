@@ -39,6 +39,7 @@ import net.sandius.rembulan.runtime.ResolvedControlThrowable;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 public class CallableUserdata {
 
@@ -74,7 +75,7 @@ public class CallableUserdata {
 
 			@Override
 			public void invoke(ExecutionContext context, @Nullable Object[] args) throws ResolvedControlThrowable {
-				AbstractCallableObject o = (AbstractCallableObject) args[0];
+				AbstractCallableObject o = (AbstractCallableObject) Objects.requireNonNull(args[0]);
 				@Nullable Object[] result = o.call(Arrays.copyOfRange(args, 1, args.length));
 				context.getReturnBuffer().setToContentsOf(result);
 			}

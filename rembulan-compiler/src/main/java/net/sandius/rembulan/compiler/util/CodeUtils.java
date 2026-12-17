@@ -66,7 +66,7 @@ public abstract class CodeUtils {
 				throw new NoSuchElementException();
 			}
 			else {
-				return blockNodeIterator.next();
+				return Objects.requireNonNull(blockNodeIterator).next();
 			}
 		}
 
@@ -161,7 +161,7 @@ public abstract class CodeUtils {
 
 			// add all incoming edges (m -> l)
 			for (Label m : code.block(l).end().nextLabels()) {
-				result.get(m).add(l);
+				Objects.requireNonNull(result.get(m)).add(l);
 
 				// continue to that block?
 				if (cont) {

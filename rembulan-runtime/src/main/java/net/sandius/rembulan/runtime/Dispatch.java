@@ -491,7 +491,7 @@ public final class Dispatch {
 		Arithmetic math = Arithmetic.of(na, nb);
 
 		if (math != null) {
-			context.getReturnBuffer().setTo(math.add(na, nb));
+			context.getReturnBuffer().setTo(math.add(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_ADD, a, b);
@@ -513,7 +513,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number add(Number a, Number b) {
-		return Arithmetic.of(a, b).add(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).add(a, b);
 	}
 
 	/**
@@ -539,7 +539,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.sub(na, nb));
+			context.getReturnBuffer().setTo(m.sub(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_SUB, a, b);
@@ -561,7 +561,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number sub(Number a, Number b) {
-		return Arithmetic.of(a, b).sub(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).sub(a, b);
 	}
 
 	/**
@@ -587,7 +587,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.mul(na, nb));
+			context.getReturnBuffer().setTo(m.mul(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_MUL, a, b);
@@ -609,7 +609,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number mul(Number a, Number b) {
-		return Arithmetic.of(a, b).mul(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).mul(a, b);
 	}
 
 	/**
@@ -635,7 +635,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.div(na, nb));
+			context.getReturnBuffer().setTo(m.div(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_DIV, a, b);
@@ -657,7 +657,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number div(Number a, Number b) {
-		return Arithmetic.of(a, b).div(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).div(a, b);
 	}
 
 	/**
@@ -683,7 +683,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.mod(na, nb));
+			context.getReturnBuffer().setTo(m.mod(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_MOD, a, b);
@@ -705,7 +705,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number mod(Number a, Number b) {
-		return Arithmetic.of(a, b).mod(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).mod(a, b);
 	}
 
 	/**
@@ -731,7 +731,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.idiv(na, nb));
+			context.getReturnBuffer().setTo(m.idiv(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_IDIV, a, b);
@@ -753,7 +753,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number idiv(Number a, Number b) {
-		return Arithmetic.of(a, b).idiv(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).idiv(a, b);
 	}
 
 	/**
@@ -779,7 +779,7 @@ public final class Dispatch {
 		Number nb = arithmeticValueOf(context, b);
 		Arithmetic m = Arithmetic.of(na, nb);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.pow(na, nb));
+			context.getReturnBuffer().setTo(m.pow(Objects.requireNonNull(na), Objects.requireNonNull(nb)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_POW, a, b);
@@ -801,7 +801,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number pow(Number a, Number b) {
-		return Arithmetic.of(a, b).pow(a, b);
+		return Objects.requireNonNull(Arithmetic.of(a, b)).pow(a, b);
 	}
 
 	private static void try_mt_bitwise(ExecutionContext context, ByteString event, @Nullable Object a, @Nullable Object b) throws UnresolvedControlThrowable {
@@ -996,7 +996,7 @@ public final class Dispatch {
 		Number no = arithmeticValueOf(context, o);
 		Arithmetic m = Arithmetic.of(no);
 		if (m != null) {
-			context.getReturnBuffer().setTo(m.unm(no));
+			context.getReturnBuffer().setTo(m.unm(Objects.requireNonNull(no)));
 		}
 		else {
 			try_mt_arithmetic(context, Metatables.MT_UNM, o);
@@ -1016,7 +1016,7 @@ public final class Dispatch {
 	 */
 	@SuppressWarnings("unused")
 	public static Number unm(Number n) {
-		return Arithmetic.of(n).unm(n);
+		return Objects.requireNonNull(Arithmetic.of(n)).unm(n);
 	}
 
 	/**
@@ -1287,7 +1287,7 @@ public final class Dispatch {
 
 		Ordering<Object> c = Ordering.of(a, b);
 		if (c != null) {
-			boolean result = c.lt(a, b);
+			boolean result = c.lt(Objects.requireNonNull(a), Objects.requireNonNull(b));
 			context.getReturnBuffer().setTo(result);
 		}
 		else {
@@ -1367,7 +1367,7 @@ public final class Dispatch {
 
 		Ordering<Object> c = Ordering.of(a, b);
 		if (c != null) {
-			boolean result = c.le(a, b);
+			boolean result = c.le(Objects.requireNonNull(a), Objects.requireNonNull(b));
 			context.getReturnBuffer().setTo(result);
 		}
 		else {

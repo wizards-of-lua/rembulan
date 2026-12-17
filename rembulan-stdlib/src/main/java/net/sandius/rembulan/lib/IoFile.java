@@ -591,7 +591,7 @@ public abstract class IoFile extends DefaultUserdata {
 			while (args.hasNext()) {
 				// as Lua 5.3: a float as %.14g, without the ".0" of tostring
 				final ByteString s = args.peek() instanceof Double
-						? LuaFormat.toWriteByteString((Double) args.nextAny())
+						? LuaFormat.toWriteByteString((Double) Objects.requireNonNull(args.nextAny()))
 						: args.nextString();
 				bytes.steps(s.lengthEstimate());
 				try {

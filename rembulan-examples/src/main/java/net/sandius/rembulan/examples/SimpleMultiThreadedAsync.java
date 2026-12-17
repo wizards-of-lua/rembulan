@@ -92,7 +92,7 @@ public class SimpleMultiThreadedAsync {
 		public void invoke(ExecutionContext context, @Nullable Object id, @Nullable Object arg2) throws ResolvedControlThrowable {
 
 			@SuppressWarnings("unchecked")
-			final BlockingQueue<Continuation> workQueue = (BlockingQueue<Continuation>) arg2;
+			final BlockingQueue<Continuation> workQueue = (BlockingQueue<Continuation>) Objects.requireNonNull(arg2);
 
 			System.out.println("[" + Thread.currentThread() + "]: Invoke " + id);
 
@@ -110,7 +110,7 @@ public class SimpleMultiThreadedAsync {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			Object[] a = (Object[]) suspendedState;
+			Object[] a = (Object[]) Objects.requireNonNull(suspendedState);
 			Object id = a[0];
 			AtomicInteger var = (AtomicInteger) a[1];
 			System.out.println("[" + Thread.currentThread() + "]: Resume " + id);
@@ -147,7 +147,7 @@ public class SimpleMultiThreadedAsync {
 		CallEventHandler handler = new CallEventHandler() {
 			@Override
 			public void returned(Object id, @Nullable Object[] result) {
-				sum.getAndAdd((Integer) result[0]);
+				sum.getAndAdd((Integer) Objects.requireNonNull(result[0]));
 				numLive.decrementAndGet();
 			}
 

@@ -19,6 +19,7 @@ package net.sandius.rembulan;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.Objects;
 
 /**
  * A representation of an ordering on values, allowing the comparison of values
@@ -155,7 +156,7 @@ public abstract class Ordering<T> implements Comparator<T> {
 			return Ordering.NUMERIC.eq((Number) a, (Number) b);
 		}
 		else if (LuaType.isString(a) && LuaType.isString(b)) {
-			return Ordering.STRING.eq(toByteString(a), toByteString(b));
+			return Ordering.STRING.eq(toByteString(a), toByteString(Objects.requireNonNull(b)));
 		}
 		else {
 			return a.equals(b);
@@ -395,7 +396,7 @@ public abstract class Ordering<T> implements Comparator<T> {
 
 	}
 
-	private static ByteString toByteString(@Nullable Object o) throws ClassCastException {
+	private static ByteString toByteString(Object o) throws ClassCastException {
 		if (o instanceof ByteString) return (ByteString) o;
 		else return ByteString.of((String) o);  // may throw a ClassCastException
 	}

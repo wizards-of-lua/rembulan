@@ -353,9 +353,9 @@ public final class TableLib {
 			public final long i;
 			public final long j;
 			public final long k;
-			public final ByteStringBuilder bld;
+			public final @Nullable ByteStringBuilder bld;
 
-			public SuspendedState(int state, @Nullable Object t, @Nullable ArgumentIterator args, @Nullable ByteString sep, long i, long j, long k, ByteStringBuilder bld) {
+			public SuspendedState(int state, @Nullable Object t, @Nullable ArgumentIterator args, @Nullable ByteString sep, long i, long j, long k, @Nullable ByteStringBuilder bld) {
 				this.state = state;
 				this.t = t;
 				this.args = args;
@@ -415,7 +415,7 @@ public final class TableLib {
 		private static final int STATE_BEFORE_LOOP = 2;
 		private static final int STATE_LOOP = 3;
 
-		private void run(ExecutionContext context, int state, @Nullable Object t, ArgumentIterator args, ByteString sep, long i, long j, long k, ByteStringBuilder bld)
+		private void run(ExecutionContext context, int state, @Nullable Object t, @Nullable ArgumentIterator args, @Nullable ByteString sep, long i, long j, long k, @Nullable ByteStringBuilder bld)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -437,7 +437,8 @@ public final class TableLib {
 						k = 0;  // clear k
 
 						// process arguments
-						sep = args.nextOptionalString(ByteString.empty());
+						Objects.requireNonNull(args);
+						sep = Objects.requireNonNull(args.nextOptionalString(ByteString.empty()));
 						args.goTo(2);
 						i = args.nextOptionalInteger(1);
 						args.goTo(3);
@@ -473,6 +474,10 @@ public final class TableLib {
 					}
 
 					case STATE_LOOP: {
+						// set in the states before
+						Objects.requireNonNull(sep);
+						Objects.requireNonNull(bld);
+
 						// charges its work, so that the scheduler can stop a call that takes too long
 						WorkMeter bytes = WorkMeter.forBytes(context);
 						while (true) {
@@ -534,7 +539,7 @@ public final class TableLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			run(context, ss.state, ss.t, ss.args, ss.sep, ss.i, ss.j, ss.k, ss.bld);
 		}
 
@@ -611,9 +616,9 @@ public final class TableLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			switch (ss.state >> PHASE_SHIFT) {
-				case _LEN:  _len(context, ss.state, ss.t, ss.args); break;
+				case _LEN:  _len(context, ss.state, ss.t, Objects.requireNonNull(ss.args)); break;
 				case _LOOP: _loop(context, ss.state, ss.t, ss.pos, ss.len, ss.value); break;
 				case _END:  _end(context, ss.state, ss.t, ss.pos, ss.value); break;
 				default: throw new IllegalStateException("Illegal state: " + ss.state);
@@ -930,7 +935,7 @@ public final class TableLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			if (ss.state == STATE_EQ) {
 				start(context, ss.a1, ss.a2, ss.f, ss.t, ss.num, Conversions.booleanValueOf(context.getReturnBuffer().get0()));
 			}
@@ -1054,9 +1059,9 @@ public final class TableLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			switch (ss.state >> PHASE_SHIFT) {
-				case _LEN:   _len(context, ss.state, ss.t, ss.args); break;
+				case _LEN:   _len(context, ss.state, ss.t, Objects.requireNonNull(ss.args)); break;
 				case _GET:   _get_result(context, ss.state, ss.t, ss.pos, ss.len); break;
 				case _LOOP:  _loop(context, ss.state, ss.t, ss.pos, ss.len, ss.result); break;
 				case _ERASE: _erase(context, ss.state, ss.t, 0, ss.result); break;  // index not needed any more when resuming
@@ -1394,7 +1399,7 @@ public final class TableLib {
 						? TableUtil.rawSequenceOrderingOf((Table) t, 1, len) : null;
 
 				if (rawOrdering != null) {
-					boolean strings = !(((Table) t).rawget(1) instanceof Number);
+					boolean strings = !(((Table) Objects.requireNonNull(t)).rawget(1) instanceof Number);
 					rawSort((Table) t, rawOrdering, 1, len, 0, WorkMeter.forSortSteps(context, strings));
 					context.getReturnBuffer().setTo();
 				}
@@ -1706,7 +1711,7 @@ public final class TableLib {
 			}
 		}
 
-		private static long rawPartition(Table t, Ordering<Object> ordering, long lo, long up, Object pivot, WorkMeter meter) {
+		private static long rawPartition(Table t, Ordering<Object> ordering, long lo, long up, @Nullable Object pivot, WorkMeter meter) {
 			long i = lo;
 			long j = up - 1;
 			while (true) {
@@ -1741,19 +1746,20 @@ public final class TableLib {
 		}
 
 		// a step for each comparison; strings are charged the bytes compared besides
-		private static boolean rawLt(Ordering<Object> ordering, Object a, Object b, WorkMeter meter) {
+		private static boolean rawLt(Ordering<Object> ordering, @Nullable Object a, @Nullable Object b, WorkMeter meter) {
 			meter.step();
 			if (a instanceof ByteString && b instanceof ByteString) {
 				return meter.compare((ByteString) a, (ByteString) b) < 0;
 			}
-			return ordering.lt(a, b);
+			// the sequence has no nil (rawSequenceOrderingOf)
+			return ordering.lt(Objects.requireNonNull(a), Objects.requireNonNull(b));
 		}
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			if (ss.state < STATE_LOOP) {
-				fetchLen(context, ss.state, ss.args, ss.t);
+				fetchLen(context, ss.state, Objects.requireNonNull(ss.args), ss.t);
 			}
 			else {
 				sort(context, ss.state, ss.t, ss.comp, ss.lo, ss.up, ss.rnd, ss.p, ss.i, ss.j, ss.pivot, ss.x, ss.y, ss.pending);
@@ -1777,9 +1783,9 @@ public final class TableLib {
 			public final long i;
 			public final long j;
 			public final long k;
-			public final ArrayList<Object> result;
+			public final @Nullable ArrayList<Object> result;
 
-			public SuspendedState(int state, @Nullable Object obj, long i, long j, long k, ArrayList<Object> result) {
+			public SuspendedState(int state, @Nullable Object obj, long i, long j, long k, @Nullable ArrayList<Object> result) {
 				this.state = state;
 				this.obj = obj;
 				this.i = i;
@@ -1819,7 +1825,7 @@ public final class TableLib {
 		private static final int STATE_BEFORE_LOOP = 2;
 		private static final int STATE_LOOP = 3;
 
-		private void run(ExecutionContext context, int state, @Nullable Object obj, long i, long j, long k, ArrayList<Object> result)
+		private void run(ExecutionContext context, int state, @Nullable Object obj, long i, long j, long k, @Nullable ArrayList<Object> result)
 				throws ResolvedControlThrowable {
 
 			try {
@@ -1866,6 +1872,9 @@ public final class TableLib {
 						}
 
 					case STATE_LOOP: {
+						// set in the state before
+						Objects.requireNonNull(result);
+
 						while (true) {
 							// k now points to the *next* item to retrieve; we've just processed
 							// (k - 1), need to add it to the results
@@ -1927,7 +1936,7 @@ public final class TableLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			run(context, ss.state, ss.obj, ss.i, ss.j, ss.k, ss.result);
 		}
 

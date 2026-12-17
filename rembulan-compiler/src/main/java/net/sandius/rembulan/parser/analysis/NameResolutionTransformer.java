@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 class NameResolutionTransformer extends Transformer {
 
@@ -43,12 +44,16 @@ class NameResolutionTransformer extends Transformer {
 		this.captureEnv = captureEnv;
 	}
 
+	private FunctionVarInfoBuilder fnScope() {
+		return Objects.requireNonNull(fnScope);
+	}
+
 	protected void enterFunction() {
 		fnScope = new FunctionVarInfoBuilder(fnScope);
 	}
 
 	protected FunctionVarInfo leaveFunction() {
-		FunctionVarInfoBuilder scope = fnScope;
+		FunctionVarInfoBuilder scope = fnScope();
 		fnScope = scope.parent();
 		return scope.toVarInfo();
 	}
@@ -63,9 +68,9 @@ class NameResolutionTransformer extends Transformer {
 
 	@Override
 	public Block transform(Block block) {
-		fnScope.enterBlock();
+		fnScope().enterBlock();
 		Block b = super.transform(block);
-		fnScope.leaveBlock();
+		fnScope().leaveBlock();
 		return b;
 	}
 
@@ -76,7 +81,7 @@ class NameResolutionTransformer extends Transformer {
 		List<Name> ns = transformNameList(node.names());
 		List<Variable> vs = new ArrayList<>();
 		for (Name n : ns) {
-			Variable v = fnScope.addLocal(n);
+			Variable v = fnScope().addLocal(n);
 			vs.add(v);
 		}
 		return node
@@ -92,11 +97,11 @@ class NameResolutionTransformer extends Transformer {
 		Expr limit = node.limit().accept(this);
 		Expr step = node.step() != null ? node.step().accept(this) : null;
 
-		fnScope.enterBlock();
-		Variable v = fnScope.addLocal(n);
+		fnScope().enterBlock();
+		Variable v = fnScope().addLocal(n);
 		node = node.update(n, init, limit, step, transform(node.block()));
 		node = node.with(new VarMapping(v));
-		fnScope.leaveBlock();
+		fnScope().leaveBlock();
 
 		return node;
 	}
@@ -108,25 +113,25 @@ class NameResolutionTransformer extends Transformer {
 
 		List<Variable> vs = new ArrayList<>();
 
-		fnScope.enterBlock();
+		fnScope().enterBlock();
 		for (Name n : ns) {
-			Variable v = fnScope.addLocal(n);
+			Variable v = fnScope().addLocal(n);
 			vs.add(v);
 		}
 		node = node.update(ns, es, transform(node.block()));
 		node = node.with(new VarMapping(Collections.unmodifiableList(vs)));
-		fnScope.leaveBlock();
+		fnScope().leaveBlock();
 
 		return node;
 	}
 
 	@Override
 	public BodyStatement transform(RepeatUntilStatement node) {
-		fnScope.enterBlock();
+		fnScope().enterBlock();
 		Block b = super.transform(node.block());
 		Expr c = node.condition().accept(this);
 		node = node.update(c, b);
-		fnScope.leaveBlock();
+		fnScope().leaveBlock();
 
 		return node;
 	}
@@ -136,21 +141,21 @@ class NameResolutionTransformer extends Transformer {
 	public FunctionDefExpr transform(FunctionDefExpr e) {
 		enterFunction();
 
-		fnScope.enterBlock();
+		fnScope().enterBlock();
 		FunctionDefExpr.Params ps = transform(e.params());
 		for (Name n : ps.names()) {
-			fnScope.addParam(n);
+			fnScope().addParam(n);
 		}
 
 		e = e.update(ps, transform(e.block()));
 		if (captureEnv) {
 			// last: the function's own upvalues keep their indices (the compiler hides an
 			// _ENV that the code does not use from the debug library)
-			fnScope.resolve(Variable.ENV_NAME);
+			fnScope().resolve(Variable.ENV_NAME);
 		}
-		fnScope.leaveBlock();
+		fnScope().leaveBlock();
 
-		int varargsLine = fnScope.firstVarargsLine();
+		int varargsLine = fnScope().firstVarargsLine();
 		FunctionVarInfo varInfo = leaveFunction();
 		e = e.with(varInfo);
 
@@ -167,13 +172,13 @@ class NameResolutionTransformer extends Transformer {
 			throw new IllegalStateException("variable already resolved: " + e.name() + " -> " + e.attributes().get(ResolvedVariable.class));
 		}
 
-		ResolvedVariable bound = fnScope.resolve(e.name());
+		ResolvedVariable bound = fnScope().resolve(e.name());
 		if (bound != null) {
 			return e.with(bound);
 		}
 		else {
 			// not resolved: translate to _ENV[name]
-			ResolvedVariable env = fnScope.resolve(Variable.ENV_NAME);
+			ResolvedVariable env = fnScope().resolve(Variable.ENV_NAME);
 
 			assert (env != null);
 
@@ -186,7 +191,7 @@ class NameResolutionTransformer extends Transformer {
 
 	@Override
 	public Expr transform(VarargsExpr e) {
-		fnScope.setVararg(e.line());
+		fnScope().setVararg(e.line());
 		return super.transform(e);
 	}
 

@@ -1013,7 +1013,7 @@ public final class BasicLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 			run(context, ss.state, ss.tostring, ss.args, ss.index);
 		}
 
@@ -1105,7 +1105,7 @@ public final class BasicLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			long index = (Long) suspendedState;
+			long index = (Long) Objects.requireNonNull(suspendedState);
 			Object result = context.getReturnBuffer().get0();
 			processResult(context, index, result);
 		}
@@ -1235,7 +1235,7 @@ public final class BasicLib {
 				case USERDATA:
 				case THREAD:
 					if (name instanceof ByteString || name instanceof String) {
-						return Conversions.stringValueOf(name).concat(String.format(": %#010x", o.hashCode()));
+						return Objects.requireNonNull(Conversions.stringValueOf(name)).concat(String.format(": %#010x", Objects.hashCode(o)));
 					}
 					// fall through
 				default:
@@ -1446,7 +1446,7 @@ public final class BasicLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			raise(context, (Pending) suspendedState);
+			raise(context, (Pending) Objects.requireNonNull(suspendedState));
 		}
 
 		private void raise(ExecutionContext context, Pending pending) {
@@ -1457,7 +1457,7 @@ public final class BasicLib {
 				DebugLib.Level level = levels.get((int) pending.level);
 				if (level.chunkName != null && level.line > 0) {
 					ByteString position = ByteString.of(level.chunkName + ":" + level.line + ": ");
-					message = position.concat(Conversions.stringValueOf(message));
+					message = position.concat(Objects.requireNonNull(Conversions.stringValueOf(message)));
 				}
 			}
 			throw LuaRuntimeException.ofErrorObject(message);
@@ -1639,7 +1639,7 @@ public final class BasicLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SavedState ss = (SavedState) suspendedState;
+			SavedState ss = (SavedState) Objects.requireNonNull(suspendedState);
 			if (ss.depth == 0) {
 				prependTrue(context);
 			}
@@ -1650,14 +1650,14 @@ public final class BasicLib {
 
 		@Override
 		public void resumeError(ExecutionContext context, @Nullable Object suspendedState, @Nullable Object error) throws ResolvedControlThrowable {
-			SavedState ss = (SavedState) suspendedState;
+			SavedState ss = (SavedState) Objects.requireNonNull(suspendedState);
 			handleError(context, ss.handler, ss.depth, error, null);
 		}
 
 		@Override
 		public void resumeException(ExecutionContext context, @Nullable Object suspendedState, Throwable exception)
 				throws ResolvedControlThrowable {
-			SavedState ss = (SavedState) suspendedState;
+			SavedState ss = (SavedState) Objects.requireNonNull(suspendedState);
 			handleError(context, ss.handler, ss.depth, Conversions.toErrorObject(exception), exception);
 		}
 
@@ -1853,7 +1853,7 @@ public final class BasicLib {
 				chunkName = chunkId(chunk instanceof ByteString ? (ByteString) chunk : DEFAULT_CHUNK_NAME);
 			}
 
-			final ByteString modeString = args.nextOptionalString(DEFAULT_MODE);
+			final ByteString modeString = Objects.requireNonNull(args.nextOptionalString(DEFAULT_MODE));
 			final Object env = args.nextOptionalAny(defaultEnv);
 
 			if (chunk instanceof ByteString) {
@@ -2024,7 +2024,7 @@ public final class BasicLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			State state = (State) suspendedState;
+			State state = (State) Objects.requireNonNull(suspendedState);
 			loadFromFunction(context, true, state.chunkName, state.modeString, state.env, state.bld, state.fn);
 		}
 
@@ -2058,7 +2058,7 @@ public final class BasicLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 
 			final ByteString fileName = args.nextOptionalString(null);
-			final ByteString modeString = args.nextOptionalString(Load.DEFAULT_MODE);
+			final ByteString modeString = Objects.requireNonNull(args.nextOptionalString(Load.DEFAULT_MODE));
 			final Object env = args.nextOptionalAny(defaultEnv);
 
 			boolean isStdin = fileName == null;
@@ -2070,8 +2070,8 @@ public final class BasicLib {
 			else {
 				final LuaFunction fn;
 				try {
-					fn = isStdin
-							? loadTextChunkFromStdin(context, in, loader, modeString, env)
+					fn = fileName == null
+							? loadTextChunkFromStdin(context, Objects.requireNonNull(in), loader, modeString, env)
 							: loadTextChunkFromFile(context, fileSystem, loader, fileName.toString(), modeString, env);
 				}
 				catch (LoaderException ex) {
@@ -2231,7 +2231,7 @@ public final class BasicLib {
 			try {
 				fn = fileName != null
 						? loadTextChunkFromFile(context, fileSystem, loader, fileName.toString(), Load.DEFAULT_MODE, env)
-						: loadTextChunkFromStdin(context, in, loader, Load.DEFAULT_MODE, env);
+						: loadTextChunkFromStdin(context, Objects.requireNonNull(in), loader, Load.DEFAULT_MODE, env);
 			}
 			catch (LoaderException ex) {
 				// the message has its position already (as lua_error in PUC-Lua's dofile)

@@ -39,7 +39,7 @@ public class NumberTokenizer extends AbstractTokenizer<Number> {
 		EXPONENT
 	}
 
-	private @Nullable State state;
+	private State state = State.SPACE;
 	private boolean hex;
 	private int digits;
 	private boolean tooLong;

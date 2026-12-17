@@ -1602,7 +1602,7 @@ public final class StringLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			SuspendedState ss = (SuspendedState) suspendedState;
+			SuspendedState ss = (SuspendedState) Objects.requireNonNull(suspendedState);
 
 			StringBuilder bld = new StringBuilder(ss.str);
 
@@ -1965,7 +1965,7 @@ public final class StringLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			State state = (State) suspendedState;
+			State state = (State) Objects.requireNonNull(suspendedState);
 			resumeReplace(context, state.bld, state.fullMatch);
 			// the suspended call replaced the match that ended at idx
 			run(context, state.str, state.idx, state.idx, state.bld, state.pat, state.count, state.num, state.repl);
@@ -2074,7 +2074,7 @@ public final class StringLib {
 				totalSize = checkedSize(totalSize, format.toAlign() + (long) size);
 				bytes.steps(format.toAlign());
 				padding(result, format.toAlign());
-				switch (format.kind()) {
+				switch (Objects.requireNonNull(format.kind())) {
 					case INT: {
 						requireValue(args, "number");
 						long n = args.nextInteger();
@@ -2231,7 +2231,7 @@ public final class StringLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString s = args.nextString();
 			long n = args.nextInteger();
-			ByteString sep = args.nextOptionalString(ByteString.empty());
+			ByteString sep = Objects.requireNonNull(args.nextOptionalString(ByteString.empty()));
 
 			final ByteString result;
 			if (n > 0 && (s.length() > 0 || sep.length() > 0)) {
@@ -2352,7 +2352,7 @@ public final class StringLib {
 				}
 				pos += format.toAlign();
 				bytes.steps(size);
-				switch (format.kind()) {
+				switch (Objects.requireNonNull(format.kind())) {
 					case INT:
 					case UINT:
 						result.add(unpackInteger(data, (int) pos, format.isLittleEndian(), size,

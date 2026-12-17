@@ -40,12 +40,6 @@
     <Bug pattern="SE_COMPARATOR_SHOULD_BE_SERIALIZABLE"/>
   </Match>
 
-  <!-- 'next' with a key that is not in the table -->
-  <Match>
-    <Class name="net.sandius.rembulan.impl.ImmutableTable"/>
-    <Bug pattern="DCN_NULLPOINTER_EXCEPTION"/>
-  </Match>
-
   <!-- unfinished parts of the type analysis, and kept for symmetry -->
   <Match>
     <Class name="net.sandius.rembulan.compiler.analysis.TyperVisitor"/>

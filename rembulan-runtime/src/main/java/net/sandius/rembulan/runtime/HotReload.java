@@ -817,7 +817,7 @@ public final class HotReload {
 			if (!nl.position.equals("0.0")) {
 				for (Local ol : oldLocals) {
 					if (!used.contains(ol) && ol.position.equals(nl.position)
-							&& mappedTo.get(ol.position) == 1) {
+							&& Objects.requireNonNull(mappedTo.get(ol.position)) == 1) {
 						from = ol;
 					}
 				}
@@ -827,7 +827,7 @@ public final class HotReload {
 				for (Local ol : oldLocals) {
 					if (!used.contains(ol) && ol.name.equals(nl.name)
 							&& (ol.position.equals("0.0") || !newPositions.contains(ol.position)
-									|| mappedTo.get(ol.position) > 1)) {
+									|| Objects.requireNonNull(mappedTo.get(ol.position)) > 1)) {
 						from = ol;
 					}
 				}
@@ -843,7 +843,7 @@ public final class HotReload {
 				regs[nl.register] = boxed ? value : new Variable(value);
 			}
 			else {
-				regs[nl.register] = boxed ? ((Variable) value).get() : value;
+				regs[nl.register] = boxed ? ((Variable) Objects.requireNonNull(value)).get() : value;
 			}
 		}
 
@@ -933,7 +933,7 @@ public final class HotReload {
 	public static boolean jump(Continuation continuation, int line, int column) {
 		Cons<Coroutine> cs = Call.coroutinesOf(continuation);
 		ResumeInfo f = cs != null ? innermost(cs.car) : null;
-		if (f == null) {
+		if (cs == null || f == null) {
 			return false;
 		}
 		Coroutine co = cs.car;
@@ -1235,7 +1235,7 @@ public final class HotReload {
 				Object v = from[i] != null ? from[i].get(old) : null;
 				args[i] = v instanceof Variable ? v : new Variable(null);
 			}
-			return constructor.newInstance(args);
+			return Objects.requireNonNull(constructor).newInstance(args);
 		}
 	}
 

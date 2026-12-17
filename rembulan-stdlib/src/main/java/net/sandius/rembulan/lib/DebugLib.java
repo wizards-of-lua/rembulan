@@ -904,10 +904,10 @@ public final class DebugLib {
 			final @Nullable Coroutine coroutine;
 			final boolean tailCall;
 			final long level;
-			final @Nullable ByteString options;
+			final ByteString options;
 			final int optionsArg;
 
-			Request(@Nullable Coroutine coroutine, boolean tailCall, long level, @Nullable ByteString options, int optionsArg) {
+			Request(@Nullable Coroutine coroutine, boolean tailCall, long level, ByteString options, int optionsArg) {
 				this.coroutine = coroutine;
 				this.tailCall = tailCall;
 				this.level = level;
@@ -922,12 +922,12 @@ public final class DebugLib {
 			int optionsArg = coroutine != null ? 3 : 2;
 			if (args.hasNext() && args.peek() instanceof LuaFunction) {
 				LuaFunction f = args.nextFunction();
-				ByteString options = args.nextOptionalString(ALL_OPTIONS);
+				ByteString options = Objects.requireNonNull(args.nextOptionalString(ALL_OPTIONS));
 				context.getReturnBuffer().setTo(info(context, Level.of(f, -1), options, optionsArg));
 			}
 			else {
 				Request request = new Request(coroutine, coroutine == null && calledByTailCall(),
-						args.nextInteger(), args.nextOptionalString(ALL_OPTIONS), optionsArg);
+						args.nextInteger(), Objects.requireNonNull(args.nextOptionalString(ALL_OPTIONS)), optionsArg);
 				if (coroutine == null) {
 					try {
 						context.unwind();
@@ -942,7 +942,7 @@ public final class DebugLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			answer(context, (Request) suspendedState);
+			answer(context, (Request) Objects.requireNonNull(suspendedState));
 		}
 
 		private void answer(ExecutionContext context, Request request) {
@@ -1361,7 +1361,7 @@ public final class DebugLib {
 
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
-			answer(context, (Request) suspendedState);
+			answer(context, (Request) Objects.requireNonNull(suspendedState));
 		}
 
 		private void answer(ExecutionContext context, Request request) {

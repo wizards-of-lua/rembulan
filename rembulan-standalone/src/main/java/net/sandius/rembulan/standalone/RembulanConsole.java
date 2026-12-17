@@ -291,19 +291,19 @@ public class RembulanConsole {
 				break;
 
 			case EXECUTE_STRING:
-				executeProgram(s.arg0(), s.arg1(), new String[0]);
+				executeProgram(Objects.requireNonNull(s.arg0()), Objects.requireNonNull(s.arg1()), new String[0]);
 				break;
 
 			case EXECUTE_FILE:
-				executeFile(s.arg0(), s.argArray());
+				executeFile(Objects.requireNonNull(s.arg0()), Objects.requireNonNull(s.argArray()));
 				break;
 
 			case EXECUTE_STDIN:
-				executeStdin(s.argArray());
+				executeStdin(Objects.requireNonNull(s.argArray()));
 				break;
 
 			case REQUIRE_MODULE:
-				requireModule(s.arg0());
+				requireModule(Objects.requireNonNull(s.arg0()));
 				break;
 
 		}
@@ -405,7 +405,7 @@ public class RembulanConsole {
 					}
 					catch (CallException ex) {
 						err.println("error calling 'print' ("
-								+ Conversions.toErrorMessage(ex.getCause())
+								+ Conversions.toErrorMessage(Objects.requireNonNull(ex.getCause()))
 								+ ")");
 					}
 				}
@@ -439,7 +439,7 @@ public class RembulanConsole {
 		}
 		catch (CallException ex) {
 			// error while retrieving _PROMPT or _PROMPT2
-			System.err.println(ex.getCause().getMessage());
+			System.err.println(Objects.requireNonNull(ex.getCause()).getMessage());
 			rc = 1;
 		}
 		catch (Exception ex) {

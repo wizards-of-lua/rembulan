@@ -517,7 +517,7 @@ public final class IoLib {
 		Objects.requireNonNull(filename);
 		Objects.requireNonNull(mode);
 
-		Path path = fileSystem.getPath(filename.toString());
+		Path path = Objects.requireNonNull(fileSystem).getPath(filename.toString());
 
 		switch (mode) {
 			case READ:
@@ -564,7 +564,7 @@ public final class IoLib {
 	}
 
 	private IoFile openTempFile() throws IOException {
-		SeekableByteChannel channel = tempFileFactory.newTempFile();
+		SeekableByteChannel channel = Objects.requireNonNull(tempFileFactory).newTempFile();
 		return track(ChannelIoFile.readWrite(channel, false, this.fileMetatable, null));
 	}
 
@@ -1088,7 +1088,7 @@ public final class IoLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 			String prog = args.nextString().toString();
-			String mode = args.nextOptionalString(ByteString.constOf("r")).toString();
+			String mode = Objects.requireNonNull(args.nextOptionalString(ByteString.constOf("r"))).toString();
 			if (!mode.equals("r") && !mode.equals("w")) {
 				// as Lua 5.3: only "r" and "w", without a 'b'
 				throw new BadArgumentException(2, name(), "invalid mode");

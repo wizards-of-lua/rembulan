@@ -220,13 +220,11 @@ public class ImmutableTable extends Table {
 	@Override
 	public @Nullable Object successorKeyOf(Object key) {
 		key = Conversions.normaliseKey(key);
-		try {
-			Entry e = entries.get(key);
-			return e.nextKey;
+		Entry e = entries.get(key);
+		if (e == null) {
+			throw new IllegalArgumentException("invalid key to 'next'");
 		}
-		catch (NullPointerException ex) {
-			throw new IllegalArgumentException("invalid key to 'next'", ex);
-		}
+		return e.nextKey;
 	}
 
 	@Override
@@ -241,10 +239,11 @@ public class ImmutableTable extends Table {
 
 		private final TraversableHashMap<Object, Object> entries;
 
-		private static void checkKey(@Nullable Object key) {
+		private static Object checkKey(@Nullable Object key) {
 			if (key == null || (key instanceof Double && Double.isNaN(((Double) key).doubleValue()))) {
 				throw new IllegalArgumentException("invalid table key: " + Conversions.toHumanReadableString(key));
 			}
+			return key;
 		}
 
 		private Builder(TraversableHashMap<Object, Object> entries) {
@@ -297,8 +296,7 @@ public class ImmutableTable extends Table {
 		 * @throws IllegalArgumentException  when {@code key} is {@code null} or a <i>NaN</i>
 		 */
 		public Builder add(Object key, @Nullable Object value) {
-			key = Conversions.normaliseKey(key);
-			checkKey(key);
+			key = checkKey(Conversions.normaliseKey(key));
 
 			if (value != null) {
 				entries.put(key, value);

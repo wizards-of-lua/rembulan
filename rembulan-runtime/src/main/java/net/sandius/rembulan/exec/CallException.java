@@ -66,7 +66,7 @@ public class CallException extends Exception {
 			ChunkClassLoader chunkClassLoader,
 			String @Nullable [] suppress) {
 
-		Throwable cause = this.getCause();
+		Throwable cause = Objects.requireNonNull(this.getCause());
 
 		StackTraceback traceback = StackTraceback.getStackTraceback(
 				cause, Thread.currentThread().getStackTrace(), chunkClassLoader, suppress);

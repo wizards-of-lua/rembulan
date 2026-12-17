@@ -554,7 +554,7 @@ public final class OsLib {
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
-			ByteString format = args.nextOptionalString(DEFAULT_FORMAT);
+			ByteString format = Objects.requireNonNull(args.nextOptionalString(DEFAULT_FORMAT));
 			java.time.Clock clock = checkEnvironment(runtimeEnvironment).wallClock();
 			long time = args.hasNext() && args.peek() != null
 					? args.nextInteger()
@@ -694,7 +694,7 @@ public final class OsLib {
 				throws ResolvedControlThrowable {
 			int status;
 			if (args.hasNext() && args.peek() instanceof Boolean) {
-				status = (Boolean) args.nextAny() ? 0 : 1; // EXIT_SUCCESS, EXIT_FAILURE
+				status = (Boolean) Objects.requireNonNull(args.nextAny()) ? 0 : 1; // EXIT_SUCCESS, EXIT_FAILURE
 			}
 			else {
 				status = (int) args.nextOptionalInteger(0);
@@ -802,7 +802,7 @@ public final class OsLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args)
 				throws ResolvedControlThrowable {
 			ByteString locale = args.nextOptionalString(null);
-			String category = args.nextOptionalString(CATEGORY_ALL).toString();
+			String category = Objects.requireNonNull(args.nextOptionalString(CATEGORY_ALL)).toString();
 			if (!CATEGORIES.contains(category)) {
 				throw new BadArgumentException(2, name(), "invalid option '" + category + "'");
 			}

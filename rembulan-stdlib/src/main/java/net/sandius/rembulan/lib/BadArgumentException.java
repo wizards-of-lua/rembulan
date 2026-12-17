@@ -98,7 +98,7 @@ public class BadArgumentException extends IllegalArgumentException {
 	}
 
 	/** The message of {@code cause}, without the position of the error (it is part of this one). */
-	private static String messageOf(Throwable cause) {
+	private static @Nullable String messageOf(Throwable cause) {
 		if (cause instanceof LuaRuntimeException) {
 			Object errorObject = ((LuaRuntimeException) cause).getErrorObjectWithoutPosition();
 			return Conversions.toHumanReadableString(errorObject).toString();

@@ -247,7 +247,7 @@ public final class Auxiliary {
 		@Override
 		public void resume(ExecutionContext context, @Nullable Object suspendedState) throws ResolvedControlThrowable {
 			Object target = context.getReturnBuffer().get0();
-			context.getReturnBuffer().setToCallWithContentsOf(target, (Object[]) suspendedState);
+			context.getReturnBuffer().setToCallWithContentsOf(target, (Object[]) Objects.requireNonNull(suspendedState));
 		}
 
 	}

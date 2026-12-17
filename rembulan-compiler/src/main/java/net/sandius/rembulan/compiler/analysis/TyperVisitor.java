@@ -113,12 +113,12 @@ class TyperVisitor extends CodeVisitor {
 		return ret != null ? ret : TypeSeq.vararg();
 	}
 
-	private static @Nullable Type joinTypes(Type a, Type b) {
+	private static @Nullable Type joinTypes(@Nullable Type a, @Nullable Type b) {
 		return a == null ? b : (b == null ? a : a.join(b));
 	}
 
-	private @Nullable VarState currentVarState() {
-		return currentVarState;
+	private VarState currentVarState() {
+		return Objects.requireNonNull(currentVarState);
 	}
 
 	private class VarState {
@@ -208,7 +208,7 @@ class TyperVisitor extends CodeVisitor {
 
 		// clear var state of all escaping local variables
 		// TODO: could be restricted for variables that escape but are read-only
-		currentVarState.clearReifiedVars();
+		currentVarState().clearReifiedVars();
 	}
 
 	private void mayCallMetamethod() {

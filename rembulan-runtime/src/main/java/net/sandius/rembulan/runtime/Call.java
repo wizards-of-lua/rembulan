@@ -581,7 +581,7 @@ class Call {
 			}
 			else {
 				try {
-					callStack = Coroutine._resume(prev, target, callStack);
+					callStack = Coroutine._resume(prev, target, Objects.requireNonNull(callStack));
 					resumed = true;
 				}
 				catch (IllegalCoroutineStateException ex) {
@@ -618,7 +618,7 @@ class Call {
 					}
 					else {
 						// top waited for the call that failed: no longer in the Java stack of the error
-						SuspendedCallers.add(error, top);
+						SuspendedCallers.add(Objects.requireNonNull(error), top);
 					}
 				}
 				catch (ResolvedControlThrowable ct) {

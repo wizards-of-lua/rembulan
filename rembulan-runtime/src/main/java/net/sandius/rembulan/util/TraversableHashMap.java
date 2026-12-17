@@ -150,7 +150,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 
 			// update the last entry
 			if (lastKey != null) {
-				entries.get(lastKey).setNextKey(key);
+				Objects.requireNonNull(entries.get(lastKey)).setNextKey(key);
 			}
 			lastKey = key;
 
@@ -180,7 +180,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 			K nextKey = e.getNextKey();
 
 			if (prevKey != null) {
-				entries.get(prevKey).setNextKey(nextKey);
+				Objects.requireNonNull(entries.get(prevKey)).setNextKey(nextKey);
 			}
 			else {
 				// this was the first entry
@@ -188,7 +188,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 			}
 
 			if (nextKey != null) {
-				entries.get(nextKey).setPreviousKey(prevKey);
+				Objects.requireNonNull(entries.get(nextKey)).setPreviousKey(prevKey);
 			}
 			else {
 				// this was the last entry
@@ -299,7 +299,7 @@ public class TraversableHashMap<K, V> implements Map<K, V> {
 
 			nextCalled = true;
 			key = e.getNextKey();
-			return get(k, e);
+			return get(Objects.requireNonNull(k), e);
 		}
 
 		@Override

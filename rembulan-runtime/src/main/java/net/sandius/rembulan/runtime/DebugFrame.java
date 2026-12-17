@@ -223,9 +223,10 @@ public final class DebugFrame {
 		if (register == null || regs == null || register >= regs.length) {
 			return false;
 		}
-		if (regs[register] instanceof Variable) {
+		Object current = regs[register];
+		if (current instanceof Variable) {
 			// a local that closures share
-			((Variable) regs[register]).set(value);
+			((Variable) current).set(value);
 		}
 		else {
 			regs[register] = value;
@@ -338,7 +339,7 @@ public final class DebugFrame {
 		if (p != null) {
 			@Nullable Object[] regs = state.registers();
 			for (Map.Entry<String, Integer> e : p.locals) {
-				Object value = e.getValue() < regs.length ? regs[e.getValue()] : null;
+				Object value = regs != null && e.getValue() < regs.length ? regs[e.getValue()] : null;
 				if (value instanceof Variable) {
 					value = ((Variable) value).get();
 				}

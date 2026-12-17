@@ -688,8 +688,8 @@ public final class ModuleLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			ByteString name = args.nextString();
 			ByteString path = args.nextString();
-			ByteString sep = args.nextOptionalString(DEFAULT_SEP);
-			ByteString rep = args.nextOptionalString(defaultDirSeparator);
+			ByteString sep = Objects.requireNonNull(args.nextOptionalString(DEFAULT_SEP));
+			ByteString rep = Objects.requireNonNull(args.nextOptionalString(defaultDirSeparator));
 
 			ByteStringBuilder msgBuilder = new ByteStringBuilder();
 
