@@ -22,6 +22,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 
@@ -45,6 +46,22 @@ class MethodSelector {
 		}
 
 		return result;
+	}
+
+	// a bridge method with the same parameters as a method that is not a bridge: it only
+	// narrows the return type of the method it bridges to. (A bridge method that is the only
+	// one with its parameters makes a method of a non-public superclass accessible.)
+	private static boolean isCovariantBridge(Method m, Method[] methods) {
+		if (m.isBridge()) {
+			for (Method other : methods) {
+				if (!other.isBridge()
+						&& other.getName().equals(m.getName())
+						&& Arrays.equals(other.getParameterTypes(), m.getParameterTypes())) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	public static <T> MappedConstructor<T> selectConstructor(Class<T> clazz, @Nullable Object[] arguments)
@@ -99,13 +116,15 @@ class MethodSelector {
 		int distance = Integer.MAX_VALUE;
 		List<MappedMethod> best = new ArrayList<>();
 
-		for (Method m : clazz.getMethods()) {
+		Method[] methods = clazz.getMethods();
+		for (Method m : methods) {
 			int mod = m.getModifiers();
 
 			// filter out non-matching methods
 			if (Modifier.isPublic(mod)
 					&& Modifier.isStatic(mod) == isStatic
-					&& m.getName().equals(methodName)) {
+					&& m.getName().equals(methodName)
+					&& !isCovariantBridge(m, methods)) {
 
 				MappedMethod invoker = MappedMethod.of(m);
 
