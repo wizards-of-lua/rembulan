@@ -39,8 +39,11 @@ There are also a few short texts in the `doc` folder:
 To build Rembulan, you will need the following:
 
  * a Java Development Kit (JDK) version 17 or higher to run Gradle (JDK 25 works)
- * a JDK 8: the code is compiled for Java 8 with a Gradle toolchain, and Gradle
-   finds an installed JDK 8 on its own
+ * a JDK 21: the main code is compiled for Java 8 by javac 21 (`--release 8`), as NullAway (see
+   "Code style") needs a newer javac than Java 8's
+ * a JDK 8: the tests run on Java 8
+
+Gradle finds the installed JDK 8 and 21 on its own (Gradle toolchains).
 
 You don't need to install Gradle: the Gradle wrapper (`gradlew`) downloads the right version
 (9.5.0). Gradle will pull in the remaining dependencies as part of the build process.
@@ -82,6 +85,13 @@ and `java.format.settings.profile` to `Rembulan`.
 A method that overrides or implements another has `@Override`. The build checks it with
 [PMD](https://pmd.github.io/) (`pmd-rules.xml`), and a missing one fails the build; in Eclipse,
 the module settings make it an error too.
+
+What may be `null` is marked `@Nullable` ([JSpecify](https://jspecify.dev/)), and every package
+is `@NullMarked`: a type without `@Nullable` is never `null`. Where a value can't be `null` by what
+the code did before (a key that is in a map, the state a function saved itself),
+`Objects.requireNonNull` says so. The build checks this with
+[NullAway](https://github.com/uber/NullAway) when it compiles the main code, and a finding fails
+the build. SpotBugs leaves `null` to NullAway.
 
 ### Using Rembulan from Gradle
 

@@ -3,6 +3,7 @@ plugins {
   id 'maven-publish'
   id 'eclipse'
   id 'com.github.spotbugs' version '6.5.15' apply false
+  id 'net.ltgt.errorprone' version '5.2.0' apply false
 }
 
 allprojects {
@@ -85,6 +86,37 @@ subprojects {
 
   tasks.matching { it.name == 'spotbugsTest' }.configureEach {
     enabled = false
+  }
+
+  // NullAway checks the main code by its @Nullable annotations (JSpecify) when it is compiled: a
+  // value that may be null where the code needs one that isn't fails the build. Error Prone, which
+  // runs it, needs a newer javac than Java 8, so the main code is compiled by javac 21 for Java 8
+  // (--release 8); the tests are compiled and run on Java 8.
+  apply plugin: 'net.ltgt.errorprone'
+
+  dependencies {
+    errorprone 'com.google.errorprone:error_prone_core:2.54.0'
+    errorprone 'com.uber.nullaway:nullaway:0.14.4'
+  }
+
+  tasks.named('compileJava', JavaCompile) {
+    javaCompiler = javaToolchains.compilerFor {
+      languageVersion = JavaLanguageVersion.of(21)
+    }
+    options.release = 8
+    options.compilerArgs += ['-Xlint:-options']
+  }
+
+  tasks.withType(JavaCompile).configureEach {
+    options.errorprone {
+      enabled = (name == 'compileJava')
+      disableAllChecks = true
+      check('NullAway', net.ltgt.gradle.errorprone.CheckSeverity.ERROR)
+      option('NullAway:OnlyNullMarked', 'true')
+      option('NullAway:JSpecifyMode', 'true')
+      option('NullAway:AssertsEnabled', 'true')
+      excludedPaths = '.*/build/generated/.*'
+    }
   }
 
   // PMD checks the main code and the tests by pmd-rules.xml: a method that overrides or
