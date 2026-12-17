@@ -273,7 +273,12 @@ object TableLibFragments extends FragmentBundle with FragmentExpectations with O
       program ("""table.move(nil, 1, 1)""") failsWith "bad argument #4 to 'move' (number expected, got no value)"
       program ("""table.move(nil, 1, 1, 1)""") failsWith "bad argument #1 to 'move' (table expected, got nil)"
       program ("""table.move({}, 1, 1, 1, "x")""") failsWith "bad argument #5 to 'move' (table expected, got string)"
-      program ("""table.move("x", 1, 1, 1, "y")""") failsWith "bad argument #5 to 'move' (table expected, got string)"
+      program ("""table.move("x", 1, 1, 1, "y")""") failsWith "bad argument #1 to 'move' (table expected, got string)"
+
+      in (FullContext) {
+        // strings have the __index metamethod: they can be read, but not written
+        program ("""table.move("hello", 1, 1, 1, "world")""") failsWith "bad argument #5 to 'move' (table expected, got string)"
+      }
 
       program ("""table.move({}, 1 << 63, (1 << 63) - 1, 0)""") failsWith "bad argument #3 to 'move' (too many elements to move)"
       program ("""table.move({}, 0, (1 << 63) - 1, 0)""") failsWith "bad argument #3 to 'move' (too many elements to move)"

@@ -808,6 +808,9 @@ public final class TableLib {
 			}
 		}
 
+		// suspended in the comparison of a1 and a2, before the loop
+		private static final int STATE_EQ = 4;
+
 		@Override
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			if (args.size() < 2) {
@@ -818,11 +821,13 @@ public final class TableLib {
 			long e = args.nextInteger();
 			long t = args.nextInteger();
 
-			final Object dest = args.hasNext() && args.peek() != null ? nextTableLike(context, args, TAB_W) : null;
+			// the destination: a1 unless given
+			final boolean other = args.hasNext() && args.peek() != null;
 
 			args.goTo(0);
-			final Object a1 = nextTableLike(context, args, dest != null ? TAB_R : TAB_RW);
-			final Object a2 = dest != null ? dest : a1;
+			final Object a1 = nextTableLike(context, args, TAB_R);
+			args.goTo(other ? 4 : 0);
+			final Object a2 = nextTableLike(context, args, TAB_W);
 
 			checkValidArgs(f, e, t);
 
@@ -830,41 +835,61 @@ public final class TableLib {
 				long num = e - f + 1;
 				assert (num > 0);
 
-				boolean overlap = a1 == a2 && (f < t && t <= e);
-
-				if (a1 instanceof Table && a2 instanceof Table
-						&& !TableUtil.hasIndexMetamethod((Table) a1) && !TableUtil.hasNewIndexMetamethod((Table) a2)) {
-					// raw case; the meter charges the work, so that the scheduler can stop
-					// a call that takes too long
-					Table src = (Table) a1;
-					Table dst = (Table) a2;
-					WorkMeter meter = WorkMeter.forTableMoves(context);
-					if (overlap) {
-						// same destination, range overlap
-						for (long idx = num - 1; idx >= 0; idx--) {
-							meter.step();
-							dst.rawset(t + idx, src.rawget(f + idx));
-						}
+				if (t > e || t <= f) {
+					// no range overlap
+					start(context, a1, a2, f, t, num, false);
+				}
+				else if (other) {
+					// the ranges overlap if a2 equals a1, by __eq too
+					try {
+						Dispatch.eq(context, a1, a2);
 					}
-					else {
-						// different destination, or no range overlap
-						for (long idx = 0; idx < num; idx++) {
-							meter.step();
-							dst.rawset(t + idx, src.rawget(f + idx));
-						}
+					catch (UnresolvedControlThrowable ct) {
+						throw ct.resolve(this, new SuspendedState(STATE_EQ, a1, a2, f, t, 0, num, true));
 					}
-
-					// done
-					context.getReturnBuffer().setTo(a2);
+					start(context, a1, a2, f, t, num, Conversions.booleanValueOf(context.getReturnBuffer().get0()));
 				}
 				else {
-					long idx = overlap ? num - 1 : 0;
-					_run(context, 0, a1, a2, f, t, idx, num, !overlap);
+					start(context, a1, a2, f, t, num, true);
 				}
 			}
 			else {
 				// no work: done
 				context.getReturnBuffer().setTo(a2);
+			}
+		}
+
+		private void start(ExecutionContext context, Object a1, Object a2, long f, long t, long num, boolean overlap)
+				throws ResolvedControlThrowable {
+
+			if (a1 instanceof Table && a2 instanceof Table
+					&& !TableUtil.hasIndexMetamethod((Table) a1) && !TableUtil.hasNewIndexMetamethod((Table) a2)) {
+				// raw case; the meter charges the work, so that the scheduler can stop
+				// a call that takes too long
+				Table src = (Table) a1;
+				Table dst = (Table) a2;
+				WorkMeter meter = WorkMeter.forTableMoves(context);
+				if (overlap) {
+					// same destination, range overlap
+					for (long idx = num - 1; idx >= 0; idx--) {
+						meter.step();
+						dst.rawset(t + idx, src.rawget(f + idx));
+					}
+				}
+				else {
+					// different destination, or no range overlap
+					for (long idx = 0; idx < num; idx++) {
+						meter.step();
+						dst.rawset(t + idx, src.rawget(f + idx));
+					}
+				}
+
+				// done
+				context.getReturnBuffer().setTo(a2);
+			}
+			else {
+				long idx = overlap ? num - 1 : 0;
+				_run(context, 0, a1, a2, f, t, idx, num, !overlap);
 			}
 		}
 
@@ -908,7 +933,12 @@ public final class TableLib {
 		@Override
 		public void resume(ExecutionContext context, Object suspendedState) throws ResolvedControlThrowable {
 			SuspendedState ss = (SuspendedState) suspendedState;
-			_run(context, ss.state, ss.a1, ss.a2, ss.f, ss.t, ss.idx, ss.num, ss.asc);
+			if (ss.state == STATE_EQ) {
+				start(context, ss.a1, ss.a2, ss.f, ss.t, ss.num, Conversions.booleanValueOf(context.getReturnBuffer().get0()));
+			}
+			else {
+				_run(context, ss.state, ss.a1, ss.a2, ss.f, ss.t, ss.idx, ss.num, ss.asc);
+			}
 		}
 
 	}
