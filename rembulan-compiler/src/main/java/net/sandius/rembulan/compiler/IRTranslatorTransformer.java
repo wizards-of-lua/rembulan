@@ -923,7 +923,7 @@ class IRTranslatorTransformer extends Transformer {
 		FunctionVarInfo info = TranslationUtils.funcVarInfo(e);
 
 		FunctionId id = nestedFunc(info, nextNestedFnIdx++, e.block(), e.sourceInfo(), functionNames.get(e),
-				e.line(), e.endLine(), e.params().isVararg());
+				e.lineDefined(), e.endLine(), e.params().isVararg());
 
 		Val dest = newVal();
 		if (positions != null) {

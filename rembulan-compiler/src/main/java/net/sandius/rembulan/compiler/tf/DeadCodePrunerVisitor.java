@@ -31,6 +31,7 @@ import net.sandius.rembulan.compiler.ir.VarStore;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -55,8 +56,18 @@ public class DeadCodePrunerVisitor extends CodeTransformerVisitor {
 	protected void postVisit(BasicBlock block) {
 		// removed all at once: one at a time would take time quadratic in the size of the block
 		if (!skipped.isEmpty()) {
-			currentBody().removeAll(skipped);
-			skipped.clear();
+			List<BodyNode> body = currentBody();
+			int kept = 0;
+			for (int i = 0; i < body.size(); i++) {
+				BodyNode node = body.get(i);
+				if (!skipped.remove(node)) {
+					body.set(kept++, node);
+				}
+			}
+			body.subList(kept, body.size()).clear();
+			if (!skipped.isEmpty()) {
+				throw new IllegalStateException("Node not found: " + skipped.iterator().next());
+			}
 		}
 	}
 

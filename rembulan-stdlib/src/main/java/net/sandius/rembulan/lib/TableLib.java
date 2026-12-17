@@ -317,11 +317,8 @@ public final class TableLib {
 	private static final int TAB_L = 4;  // length: __len
 	private static final int TAB_RW = TAB_R | TAB_W;
 
-	/**
-	 * Returns the argument at the current position of {@code args} if it is a table, or if
-	 * its metatable has the fields given by {@code what}, and advances the current position.
-	 * Otherwise, throws a {@link BadArgumentException} (table expected).
-	 */
+	// the next argument if it is a table, or if its metatable has the fields given by what;
+	// else a BadArgumentException (table expected)
 	private static Object nextTableLike(ExecutionContext context, ArgumentIterator args, int what) {
 		// no value counts as nil
 		Object o = args.hasNext() ? args.peek() : null;

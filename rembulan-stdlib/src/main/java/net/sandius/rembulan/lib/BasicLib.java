@@ -1898,10 +1898,10 @@ public final class BasicLib {
 			while (length < source.length() && source.byteAt(length) != 0) {
 				length++;
 			}
-			if (length > 0 && source.byteAt(0) == '=') {
+			if (source.startsWith((byte) '=')) {
 				return source.substring(1, Math.min(length, ID_SIZE + 1)).toString();
 			}
-			if (length > 0 && source.byteAt(0) == '@') {
+			if (source.startsWith((byte) '@')) {
 				return length <= ID_SIZE + 1
 						? source.substring(1, length).toString()
 						: "..." + source.substring(length - (ID_SIZE - 3), length);

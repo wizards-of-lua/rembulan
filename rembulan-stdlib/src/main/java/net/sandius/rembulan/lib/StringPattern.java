@@ -559,7 +559,7 @@ public class StringPattern {
 		private final int[] capBegin;
 		private final Object[] cap;
 		private final WorkMeter meter;
-		/** The nested matches it is in, as Lua counts them (see {@link #nextNested(int)}). */
+		// the nested matches it is in, as Lua counts them (see nextNested)
 		private final int depth;
 
 		MatchState(int piIdx, List<PI> pis, String str, int strIdx, int[] capBegin, Object[] cap,
@@ -600,13 +600,8 @@ public class StringPattern {
 			}
 		}
 
-		/**
-		 * Goes on with the next item at {@code strIdx}, after an item that matches in one way only.
-		 * As in Lua, that takes no nested match: the item returns the value of this method, and
-		 * the loop of {@link #matchItems()} goes on with the next item.
-		 */
 		public int next(int strIdx) {
-			return continueAt(strIdx);
+			return continueCode(strIdx);
 		}
 
 		/**
@@ -639,7 +634,7 @@ public class StringPattern {
 					return result;
 				}
 				meter.steps(1);
-				int strIdx = continuedAt(result);
+				int strIdx = strIdxOf(result);
 				ms = ms.nextState(strIdx, ms.depth);
 				if (ms == null) {
 					return strIdx;
@@ -662,7 +657,8 @@ public class StringPattern {
 		/**
 		 * Matches this item, and the rest of the pattern after it, at the position of {@code ms}.
 		 * Returns the end of the match, {@code NO_MATCH}, or, if this item has matched in one way
-		 * only, the value of {@link MatchState#next(int)} for the position after it.
+		 * only, the value of {@link MatchState#next(int)} for the position after it: as in Lua, the
+		 * loop of {@code matchItems} then goes on with the next item, without a nested match.
 		 */
 		public abstract int match(MatchState ms);
 
@@ -671,12 +667,13 @@ public class StringPattern {
 	private static final int NO_MATCH = -1;
 
 	// what MatchState.next(int) returns for strIdx: a value below NO_MATCH
-	private static int continueAt(int strIdx) {
+	private static int continueCode(int strIdx) {
 		return NO_MATCH - 1 - strIdx;
 	}
 
-	private static int continuedAt(int result) {
-		return NO_MATCH - 1 - result;
+	// the strIdx of a continueCode
+	private static int strIdxOf(int code) {
+		return NO_MATCH - 1 - code;
 	}
 
 	/** As Lua's {@code MAXCCALLS}: the nested matches of a match. */
@@ -1146,7 +1143,7 @@ public class StringPattern {
 			else {
 				// not escaped
 				char c = next();
-				// As in Lua, a '-' is a range only if the range ends before the set does.
+				// as in Lua, a '-' is a range only if the range ends before the set does
 				if (index + 1 < end && peek() == '-') {
 					// it's a range
 					consume("-");
@@ -1173,11 +1170,8 @@ public class StringPattern {
 			return new CharacterSet(Collections.unmodifiableList(elems));
 		}
 
-		/**
-		 * The index of the {@code ']'} that ends the set body that begins here, found as Lua does:
-		 * the first character of a set belongs to it, even a {@code ']'}, and so does an escaped
-		 * one.
-		 */
+		// the index of the ']' that ends the set body that begins here, as Lua finds it: the
+		// first character of a set belongs to it, even a ']', and so does an escaped one
 		private int setEnd() {
 			int i = index;
 			do {

@@ -48,7 +48,7 @@ public class StringLiteral extends Literal {
 		return i < bytes.length ? hexValueOf(bytes[i]) : -1;
 	}
 
-	/** As Lua's {@code lisspace}: the space and the characters from {@code \t} to {@code \r}. */
+	// as Lua's lisspace: the space and the characters from \t to \r
 	private static boolean isSpace(int c) {
 		return c == ' ' || (c >= '\t' && c <= '\r');
 	}
@@ -57,10 +57,7 @@ public class StringLiteral extends Literal {
 		return c == '\n' || c == '\r';
 	}
 
-	/**
-	 * Returns the index after the line break at {@code i}: {@code \n\r} and {@code \r\n} are
-	 * one line break, as in Lua.
-	 */
+	// the index after the line break at i: \n\r and \r\n are one, as in Lua
 	private static int skipNewline(byte[] bytes, int i) {
 		byte c = bytes[i++];
 		if (i < bytes.length && isNewline(bytes[i]) && bytes[i] != c) {
@@ -69,10 +66,7 @@ public class StringLiteral extends Literal {
 		return i;
 	}
 
-	/**
-	 * Appends the UTF-8 sequence of {@code x} (0 to 0x10FFFF) as PUC-Lua 5.3's {@code luaO_utf8esc}
-	 * makes it: surrogates, which aren't Unicode characters, are encoded as they are.
-	 */
+	// as PUC-Lua 5.3's luaO_utf8esc, which encodes surrogates as they are
 	private static void appendUtf8Escape(ByteStringBuilder builder, int x) {
 		if (x < 0x80) {
 			builder.append((byte) x);
@@ -136,10 +130,7 @@ public class StringLiteral extends Literal {
 
 	}
 
-	/**
-	 * Returns the value of the string literal {@code s}, read as PUC-Lua's lexer reads it: from
-	 * the opening quotation mark to the closing one.
-	 */
+	// read as PUC-Lua's lexer reads it
 	private static ByteString stringValueOf(ByteString s) {
 		byte[] bytes = s.getBytes();
 		if (bytes.length == 0) throw new IllegalArgumentException("string is empty");
@@ -231,7 +222,7 @@ public class StringLiteral extends Literal {
 				bld.append(bytes[i++]);
 				int digit;
 				while ((digit = hexValueAt(bytes, i)) != -1) {
-					// as in PUC-Lua 5.3: values up to 0x10FFFF (5.4 allows up to 0x7FFFFFFF)
+					// as in PUC-Lua 5.3: up to 0x10FFFF
 					value = (value << 4) + digit;
 					if (value > 0x10FFFF) {
 						throw escapeError("UTF-8 value too large", bld, bytes, i, lines);
@@ -296,10 +287,7 @@ public class StringLiteral extends Literal {
 		return bld.toByteString().substring(1, bld.length());
 	}
 
-	/**
-	 * Returns the exception for an escape sequence that is not valid at the index {@code i}: as in
-	 * PUC-Lua, the message shows the text read, the character at {@code i} included.
-	 */
+	// as in PUC-Lua, the message shows the text read, the character at i included
 	private static InvalidLiteralException escapeError(String message, ByteStringBuilder bld, byte[] bytes,
 			int i, int lines) {
 

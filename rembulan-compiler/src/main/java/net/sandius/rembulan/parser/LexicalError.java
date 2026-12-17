@@ -40,7 +40,7 @@ public class LexicalError extends TokenMgrError {
 		this.atEndOfInput = near == null;
 	}
 
-	/** The text as PUC-Lua's message shows it: up to the first zero byte. */
+	// as PUC-Lua's message shows it: up to the first zero byte
 	private static String text(ByteString s) {
 		int end = 0;
 		while (end < s.length() && s.byteAt(end) != 0) {

@@ -54,9 +54,11 @@ import static org.objectweb.asm.Opcodes.PUTSTATIC;
 /**
  * The static method that gives a closure of a function with upvalues: the closure it gave
  * last if that closure's upvalues are the given ones, a new closure otherwise, as Lua 5.3
- * caches the last closure of each prototype. The last closure is held by a weak reference
- * ({@link ASMBytecodeEmitter#cacheFieldName()}), so the cache keeps nothing alive. It is not
- * synchronised: a race between threads can only make a closure new.
+ * caches the last closure of each prototype. The class is the only object per prototype, so
+ * the cache is a static field that is not final ({@link ASMBytecodeEmitter#cacheFieldName()}).
+ * That is safe: it holds the closure by a weak reference, so it keeps nothing alive; it gives
+ * a closure again only for the very same upvalues; and a race between threads, as it is not
+ * synchronised, can only make a closure new.
  */
 class ClosureMethod {
 

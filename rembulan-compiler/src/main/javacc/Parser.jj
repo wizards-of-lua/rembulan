@@ -20,6 +20,7 @@ import net.sandius.rembulan.ByteString;
 import net.sandius.rembulan.LuaFormat;
 import net.sandius.rembulan.parser.ast.*;
 
+import java.io.IOException;
 import java.util.*;
 
 import static java.util.Collections.*;
@@ -204,7 +205,7 @@ TOKEN_MGR_DECLS: {
 
 	int longLiteralLevel;
 
-	/** The line where the long string or comment being read begins. */
+	// the line where the long string or comment being read begins
 	int longLiteralLine;
 
 	/**
@@ -231,36 +232,27 @@ TOKEN_MGR_DECLS: {
 		return new LexicalError("unfinished long " + what + " (starting at line " + longLiteralLine + ")", null, line);
 	}
 
-	/**
-	 * Called after a closing long bracket of another level than the opening one: the long string
-	 * or comment goes on, so if the input ends here, it is unfinished, a lexical error as when the
-	 * input ends anywhere else in it.
-	 */
+	// after a closing long bracket of another level than the opening one: the long string or
+	// comment goes on, so if the input ends here, it is unfinished
 	void checkNotAtEndOfInput() {
 		try {
 			input_stream.readChar();
 			input_stream.backup(1);
 		}
-		catch (java.io.IOException ex) {
-			throw new TokenMgrError(true, curLexState, input_stream.getEndLine(), input_stream.getEndColumn(),
-					"", 0, TokenMgrError.LEXICAL_ERROR);
+		catch (IOException ex) {
+			throw unfinishedLongLiteral(input_stream.getEndLine());
 		}
 	}
 
-	/**
-	 * Checks the numeral {@code t}, as PUC-Lua does once it has read it: if it is not a valid
-	 * numeral, it is a malformed number.
-	 */
+	// as PUC-Lua once it has read a numeral: if it is not a valid one, it is a malformed number
 	void checkNumeral(Token t) {
 		if (LuaFormat.tryParseNumeral(t.image) == null) {
 			throw new LexicalError("malformed number", ByteString.fromRaw(t.image), t.beginLine);
 		}
 	}
 
-	/**
-	 * Checks the string literal {@code t}, which may be unfinished, as PUC-Lua does while it
-	 * reads it: a lexical error at the line of the escape sequence or the end that is not valid.
-	 */
+	// as PUC-Lua while it reads a string literal, which may be unfinished: a lexical error at the
+	// line of the escape sequence or the end that is not valid
 	void checkString(Token t) {
 		try {
 			// the source is the raw form of the chunk's bytes: a character per byte
@@ -665,7 +657,7 @@ List<BodyStatement> BodyStatement() :
 			namePositions.put(src(t), pps);
 
 			// re-instantiate with adjusted param list and source information
-			fb = Exprs.functionDef(src(t), params, blk, fb.line(), fb.endLine());
+			fb = Exprs.functionDef(src(t), params, blk, fb.lineDefined(), fb.endLine());
 		}
 
 		return one(Statements.assignStatement(src(t), fnb.get(), fb));
@@ -680,7 +672,7 @@ List<BodyStatement> BodyStatement() :
 				Statements.assignStatement(src(t),
 						Collections.<LValueExpr>singletonList(Exprs.var(sn.sourceInfo(), sn.element())),
 						Collections.<Expr>singletonList(
-								Exprs.functionDef(src(u), fb.params(), fb.block(), fb.line(), fb.endLine()))));
+								Exprs.functionDef(src(u), fb.params(), fb.block(), fb.lineDefined(), fb.endLine()))));
 	}
 
 	// locals declaration
@@ -729,7 +721,7 @@ Expr SimpleExpr() :
 |	t=<VARARGS>  { return Exprs.varargs(src(t)); }
 |	t=<FUNCTION> fn=FunctionBody(0)  {
 		namePositions.put(src(t), lastParams);
-		return Exprs.functionDef(src(t), fn.params(), fn.block(), fn.line(), fn.endLine());
+		return Exprs.functionDef(src(t), fn.params(), fn.block(), fn.lineDefined(), fn.endLine());
 	}
 |	e=PrefixExpr()  { return e; }
 |	e=TableConstructor()  { return e; }

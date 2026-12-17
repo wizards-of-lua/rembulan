@@ -439,7 +439,7 @@ public class DefaultTable extends Table {
 
 	/**
 	 * Returns a border of this table: if the array part ends with <b>nil</b>, a border in
-	 * the array part (by binary search), otherwise the first border after it.
+	 * the array part (by binary search), otherwise a border after it (by unbound search).
 	 *
 	 * @return  a border of this table
 	 */

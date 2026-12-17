@@ -80,12 +80,15 @@ public class ConstFolderVisitor extends CodeTransformerVisitor {
 		if (!replacements.isEmpty()) {
 			ListIterator<BodyNode> it = currentBody().listIterator();
 			while (it.hasNext()) {
-				BodyNode newNode = replacements.get(it.next());
+				BodyNode newNode = replacements.remove(it.next());
 				if (newNode != null) {
 					it.set(newNode);
 				}
 			}
-			replacements.clear();
+			if (!replacements.isEmpty()) {
+				throw new IllegalStateException("Body node not found in current block: "
+						+ replacements.keySet().iterator().next());
+			}
 		}
 	}
 

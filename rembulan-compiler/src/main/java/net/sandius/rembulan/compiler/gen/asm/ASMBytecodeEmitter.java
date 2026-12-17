@@ -278,7 +278,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 				null);
 	}
 
-	/** The last closure of a function with upvalues, held weakly ({@link ClosureMethod}). */
+	// the last closure of a function with upvalues, held weakly (ClosureMethod)
 	static String cacheFieldName() {
 		return "$cache";
 	}
@@ -310,16 +310,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 	/** Where the function is defined, and its parameters ({@link FunctionDefinition#FIELD_NAME}). */
 	private String definition() {
 		int line = fn.id().isRoot() ? 0 : fn.line();
-		String origin = fn.origin();
-		if (line == 0 && origin != null && !fn.id().isRoot()) {
-			int dot = origin.indexOf('.');
-			try {
-				line = Integer.parseInt(origin.substring(0, dot > 0 ? dot : origin.length()));
-			}
-			catch (NumberFormatException ex) {
-				// not known
-			}
-		}
 		return line + ":" + (fn.id().isRoot() ? 0 : fn.endLine()) + ":" + fn.params().size() + ":"
 				+ (fn.hasVarargParameter() ? 1 : 0);
 	}
