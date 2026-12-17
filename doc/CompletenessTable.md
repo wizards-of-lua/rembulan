@@ -24,13 +24,13 @@ Statuses:
 | --- | :---: | --- |
 | [`assert`](http://www.lua.org/manual/5.3/manual.html#pdf-assert) | ![complete](img/complete.png) | |
 | [`collectgarbage`](http://www.lua.org/manual/5.3/manual.html#pdf-collectgarbage) | ![not implemented](img/not-implemented.png) | raises an error: the JVM manages the memory |
-| [`dofile`](http://www.lua.org/manual/5.3/manual.html#pdf-dofile) | ![partial](img/partial.png) | binary chunks not supported, stdin mode not supported |
+| [`dofile`](http://www.lua.org/manual/5.3/manual.html#pdf-dofile) | ![partial](img/partial.png) | binary chunks not supported |
 | [`error`](http://www.lua.org/manual/5.3/manual.html#pdf-error) | ![complete](img/complete.png) | |
 | [`_G`](http://www.lua.org/manual/5.3/manual.html#pdf-_G) | ![complete](img/complete.png) | |
 | [`getmetatable`](http://www.lua.org/manual/5.3/manual.html#pdf-getmetatable) | ![complete](img/complete.png) | |
 | [`ipairs`](http://www.lua.org/manual/5.3/manual.html#pdf-ipairs) | ![complete](img/complete.png) | the `__ipairs` metamethod (deprecated) only with the compatibility with Lua 5.2, see below |
 | [`load`](http://www.lua.org/manual/5.3/manual.html#pdf-load) | ![partial](img/partial.png) | binary chunks not supported |
-| [`loadfile`](http://www.lua.org/manual/5.3/manual.html#pdf-loadfile) | ![partial](img/partial.png) | binary chunks not supported, stdin mode not supported |
+| [`loadfile`](http://www.lua.org/manual/5.3/manual.html#pdf-loadfile) | ![partial](img/partial.png) | binary chunks not supported |
 | [`next`](http://www.lua.org/manual/5.3/manual.html#pdf-next) | ![complete](img/complete.png)| |
 | [`pairs`](http://www.lua.org/manual/5.3/manual.html#pdf-pairs) | ![complete](img/complete.png) | |
 | [`pcall`](http://www.lua.org/manual/5.3/manual.html#pdf-pcall) | ![complete](img/complete.png)| |

@@ -242,7 +242,29 @@ public final class BasicLib {
 	 *     the Lua 5.3 Reference Manual entry for <code>dofile</code></a>
 	 */
 	public static LuaFunction dofile(Object env, ChunkLoader loader, FileSystem fileSystem) {
-		return new DoFile(fileSystem, loader, env);
+		return dofile(env, loader, fileSystem, null);
+	}
+
+	/**
+	 * Returns a {@code dofile} function that uses the specified chunk loader {@code loader}
+	 * and {@code env} as the default global environment for loaded chunks, opens files
+	 * in the specified {@code fileSystem}, and reads the standard input from {@code in}.
+	 * If {@code in} is {@code null}, this is the function of
+	 * {@link #dofile(Object, ChunkLoader, FileSystem)}.
+	 *
+	 * @param env  the default global environment for loaded chunks, may be {@code null}
+	 * @param loader  the chunk loader to use, must not be {@code null}
+	 * @param fileSystem  the file system to use, must not be {@code null}
+	 * @param in  the standard input, may be {@code null}
+	 * @return  the {@code dofile} function
+	 *
+	 * @throws NullPointerException  if {@code fileSystem} or {@code loader} is {@code null}
+	 *
+	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-dofile">
+	 *     the Lua 5.3 Reference Manual entry for <code>dofile</code></a>
+	 */
+	public static LuaFunction dofile(Object env, ChunkLoader loader, FileSystem fileSystem, InputStream in) {
+		return new DoFile(fileSystem, loader, env, in);
 	}
 
 	/**
@@ -403,7 +425,29 @@ public final class BasicLib {
 	 *     the Lua 5.3 Reference Manual entry for <code>loadfile</code></a>
 	 */
 	public static LuaFunction loadfile(Object env, ChunkLoader loader, FileSystem fileSystem) {
-		return new LoadFile(fileSystem, loader, env);
+		return loadfile(env, loader, fileSystem, null);
+	}
+
+	/**
+	 * Returns a {@code loadfile} function that uses the specified chunk loader {@code loader}
+	 * and {@code env} as the default global environment for loaded chunks, opens files
+	 * in the specified {@code fileSystem}, and reads the standard input from {@code in}.
+	 * If {@code in} is {@code null}, this is the function of
+	 * {@link #loadfile(Object, ChunkLoader, FileSystem)}.
+	 *
+	 * @param env  the default global environment for loaded chunks, may be {@code null}
+	 * @param loader  the chunk loader to use, must not be {@code null}
+	 * @param fileSystem  the file system to use, must not be {@code null}
+	 * @param in  the standard input, may be {@code null}
+	 * @return  the {@code loadfile} function
+	 *
+	 * @throws NullPointerException  if {@code fileSystem} or {@code loader} is {@code null}
+	 *
+	 * @see <a href="http://www.lua.org/manual/5.3/manual.html#pdf-loadfile">
+	 *     the Lua 5.3 Reference Manual entry for <code>loadfile</code></a>
+	 */
+	public static LuaFunction loadfile(Object env, ChunkLoader loader, FileSystem fileSystem, InputStream in) {
+		return new LoadFile(fileSystem, loader, env, in);
 	}
 
 	/**
@@ -806,6 +850,9 @@ public final class BasicLib {
 	 *       && runtimeEnvironment.standardOutput() != null};</li>
 	 * </ul>
 	 *
+	 * <p>{@code dofile} and {@code loadfile} load from the standard input only if
+	 * {@code runtimeEnvironment.standardInput() != null}.</p>
+	 *
 	 * <p>If {@code env.package.loaded} is a table, adds {@code env} to it with the key
 	 * {@code "_G"}, using raw access.</p>
 	 *
@@ -820,18 +867,19 @@ public final class BasicLib {
 		Objects.requireNonNull(context);  // not needed, but included for consistency
 		Objects.requireNonNull(env);
 
+		InputStream in = runtimeEnvironment != null ? runtimeEnvironment.standardInput() : null;
 		OutputStream out = runtimeEnvironment != null ? runtimeEnvironment.standardOutput() : null;
 		FileSystem fileSystem = runtimeEnvironment != null ? runtimeEnvironment.fileSystem() : null;
 
 		env.rawset("assert", assertFn());
 		env.rawset("collectgarbage", collectgarbage());
-		if (loader != null && fileSystem != null) env.rawset("dofile", dofile(env, loader, fileSystem));
+		if (loader != null && fileSystem != null) env.rawset("dofile", dofile(env, loader, fileSystem, in));
 		env.rawset("error", error());
 		env.rawset("_G", env);
 		env.rawset("getmetatable", getmetatable());
 		env.rawset("ipairs", ipairs());
 		if (loader != null) env.rawset("load", load(env, loader));
-		if (loader != null && fileSystem != null) env.rawset("loadfile", loadfile(env, loader, fileSystem));
+		if (loader != null && fileSystem != null) env.rawset("loadfile", loadfile(env, loader, fileSystem, in));
 		env.rawset("next", next());
 		env.rawset("pairs", pairs());
 		env.rawset("pcall", pcall());
@@ -1991,11 +2039,13 @@ public final class BasicLib {
 		private final FileSystem fileSystem;
 		private final ChunkLoader loader;
 		private final Object defaultEnv;
+		private final InputStream in;
 
-		public LoadFile(FileSystem fileSystem, ChunkLoader loader, Object defaultEnv) {
+		public LoadFile(FileSystem fileSystem, ChunkLoader loader, Object defaultEnv, InputStream in) {
 			this.fileSystem = Objects.requireNonNull(fileSystem);
 			this.loader = Objects.requireNonNull(loader);
 			this.defaultEnv = defaultEnv;
+			this.in = in;
 		}
 
 		@Override
@@ -2012,17 +2062,16 @@ public final class BasicLib {
 
 			boolean isStdin = fileName == null;
 
-			// chunk name
-			final String chunkName = isStdin ? "stdin" : fileName.toString();
-
-			if (isStdin) {
+			if (isStdin && in == null) {
 				context.getReturnBuffer().setTo(null, "not supported: loadfile from stdin");
 				return;
 			}
 			else {
 				final LuaFunction fn;
 				try {
-					fn = loadTextChunkFromFile(context, fileSystem, loader, chunkName, modeString, env);
+					fn = isStdin
+							? loadTextChunkFromStdin(context, in, loader, modeString, env)
+							: loadTextChunkFromFile(context, fileSystem, loader, fileName.toString(), modeString, env);
 				}
 				catch (LoaderException ex) {
 					context.getReturnBuffer().setTo(null, ex.getLuaStyleErrorMessage());
@@ -2051,6 +2100,29 @@ public final class BasicLib {
 
 		// FIXME: this is extremely wasteful!
 		byte[] bytes = readChunkFile(fileSystem, fileName);
+		return loadTextChunk(context, loader, ByteString.of("@" + fileName), bytes, modeString, env);
+	}
+
+	private static final ByteString STDIN_SOURCE = ByteString.constOf("=stdin");
+
+	// loadfile and dofile without a file name: as in Lua, the chunk is the rest of the standard
+	// input, which stays open
+	private static LuaFunction loadTextChunkFromStdin(ExecutionContext context, InputStream in, ChunkLoader loader,
+			ByteString modeString, Object env) throws LoaderException {
+
+		final byte[] bytes;
+		try {
+			bytes = readFully(in);
+		}
+		catch (IOException ex) {
+			throw fileError("read", "stdin", ex);
+		}
+		return loadTextChunk(context, loader, STDIN_SOURCE, bytes, modeString, env);
+	}
+
+	private static LuaFunction loadTextChunk(ExecutionContext context, ChunkLoader loader, ByteString source,
+			byte[] bytes, ByteString modeString, Object env) throws LoaderException {
+
 		ByteString chunkText = fileChunkText(bytes);
 
 		ByteString modeError = Load.modeError(chunkText, modeString);
@@ -2058,7 +2130,7 @@ public final class BasicLib {
 			throw new LoaderException(LuaRuntimeException.ofErrorObject(modeError.toString()), null);
 		}
 
-		String chunkName = Load.chunkId(ByteString.of("@" + fileName));
+		String chunkName = Load.chunkId(source);
 		final LuaFunction fn;
 		try {
 			fn = loader.loadTextChunk(new Variable(env), chunkName, chunkText);
@@ -2084,17 +2156,21 @@ public final class BasicLib {
 			throw fileError("open", fileName, ex);
 		}
 		try (InputStream stream = in) {
-			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-			byte[] buffer = new byte[8192];
-			int n;
-			while ((n = stream.read(buffer)) >= 0) {
-				bytes.write(buffer, 0, n);
-			}
-			return bytes.toByteArray();
+			return readFully(stream);
 		}
 		catch (IOException ex) {
 			throw fileError("read", fileName, ex);
 		}
+	}
+
+	private static byte[] readFully(InputStream in) throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		byte[] buffer = new byte[8192];
+		int n;
+		while ((n = in.read(buffer)) >= 0) {
+			bytes.write(buffer, 0, n);
+		}
+		return bytes.toByteArray();
 	}
 
 	private static LoaderException fileError(String what, String fileName, Exception ex) {
@@ -2126,11 +2202,13 @@ public final class BasicLib {
 		private final FileSystem fileSystem;
 		private final ChunkLoader loader;
 		private final Object env;
+		private final InputStream in;
 
-		public DoFile(FileSystem fileSystem, ChunkLoader loader, Object env) {
+		public DoFile(FileSystem fileSystem, ChunkLoader loader, Object env, InputStream in) {
 			this.fileSystem = Objects.requireNonNull(fileSystem);
 			this.loader = Objects.requireNonNull(loader);
 			this.env = env;
+			this.in = in;
 		}
 
 		@Override
@@ -2142,7 +2220,7 @@ public final class BasicLib {
 		protected void invoke(ExecutionContext context, ArgumentIterator args) throws ResolvedControlThrowable {
 			final ByteString fileName = args.nextOptionalString(null);
 
-			if (fileName == null) {
+			if (fileName == null && in == null) {
 				throw new UnsupportedOperationException("not supported: 'dofile' from stdin");
 			}
 
@@ -2150,7 +2228,9 @@ public final class BasicLib {
 
 			final LuaFunction fn;
 			try {
-				fn = loadTextChunkFromFile(context, fileSystem, loader, fileName.toString(), Load.DEFAULT_MODE, env);
+				fn = fileName != null
+						? loadTextChunkFromFile(context, fileSystem, loader, fileName.toString(), Load.DEFAULT_MODE, env)
+						: loadTextChunkFromStdin(context, in, loader, Load.DEFAULT_MODE, env);
 			}
 			catch (LoaderException ex) {
 				// the message has its position already (as lua_error in PUC-Lua's dofile)
