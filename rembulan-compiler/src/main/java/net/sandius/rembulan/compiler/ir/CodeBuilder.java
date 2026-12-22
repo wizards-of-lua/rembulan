@@ -156,16 +156,6 @@ public class CodeBuilder {
 	}
 
 	/**
-	 * Returns the first block of the statement whose blocks start now
-	 * ({@link #setBlockAnchor(Origin)}).
-	 *
-	 * @return  the block, or {@code null}
-	 */
-	public @Nullable Origin blockAnchor() {
-		return blockAnchor;
-	}
-
-	/**
 	 * Code compiled with debug hooks: the end of a function without a return statement, a place
 	 * where a debugger may resume the code.
 	 */
