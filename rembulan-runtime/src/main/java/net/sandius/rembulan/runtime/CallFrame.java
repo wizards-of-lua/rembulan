@@ -116,7 +116,7 @@ public final class CallFrame {
 		for (Cons<ResumeInfo> cs = stack; cs != null; cs = cs.cdr) {
 			ResumeInfo ri = cs.car;
 			// not: what starts a coroutine, the runtime's own steps, a deleted function
-			if (ri.resumable instanceof LuaFunction && !HotReload.returnsNothing(ri)) {
+			if (ri.resumable instanceof LuaFunction && !FrameMover.returnsNothing(ri)) {
 				StackTraceElement elem = SuspendedCallers.elementOf(ri);
 				result.add(new CallFrame((LuaFunction) ri.resumable, ri.savedState,
 						elem.getFileName(), elem.getLineNumber()));

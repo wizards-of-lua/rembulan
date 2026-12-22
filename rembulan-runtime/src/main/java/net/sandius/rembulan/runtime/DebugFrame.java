@@ -364,7 +364,7 @@ public final class DebugFrame {
 		List<DebugFrame> result = new ArrayList<>();
 		for (Cons<Coroutine> cs = Call.coroutinesOf(continuation); cs != null; cs = cs.cdr) {
 			for (Cons<ResumeInfo> fs = cs.car.pausedCallStack(); fs != null; fs = fs.cdr) {
-				if (!HotReload.returnsNothing(fs.car)) {
+				if (!FrameMover.returnsNothing(fs.car)) {
 					result.add(frameOf(cs.car, fs.car));
 				}
 			}

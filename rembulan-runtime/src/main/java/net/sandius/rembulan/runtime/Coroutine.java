@@ -88,7 +88,7 @@ public final class Coroutine {
 			return false;
 		}
 		generation = g;
-		Cons<ResumeInfo> rebuilt = HotReload.rebuild(this, callStack, report);
+		Cons<ResumeInfo> rebuilt = new FrameMover(report).move(this, callStack);
 		boolean changed = rebuilt != callStack;
 		if (changed) {
 			// the frames go on in the new code, without the error (the statement runs again)

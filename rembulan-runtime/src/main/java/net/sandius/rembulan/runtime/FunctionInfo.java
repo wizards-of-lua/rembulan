@@ -51,6 +51,18 @@ public final class FunctionInfo {
 			return new Upvalue(s.substring(0, eq), LocalInfo.parse(s.substring(eq + 1)));
 		}
 
+		// null if the class has none
+		@Nullable Field fieldIn(Class<?> type) {
+			try {
+				Field f = type.getDeclaredField(field);
+				f.setAccessible(true);
+				return f;
+			}
+			catch (NoSuchFieldException ex) {
+				return null;
+			}
+		}
+
 		// kept for a hot reload only: the code doesn't use it
 		boolean isKept() {
 			return field.startsWith("$");

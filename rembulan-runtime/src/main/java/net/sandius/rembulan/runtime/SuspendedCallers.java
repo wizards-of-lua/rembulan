@@ -118,7 +118,7 @@ public final class SuspendedCallers extends Throwable {
 
 	/** Adds a waiting caller that an error passes, outside of those it passed before. */
 	static void add(Throwable error, ResumeInfo caller) {
-		if (HotReload.returnsNothing(caller) || Coroutine.isBootstrap(caller)) {
+		if (FrameMover.returnsNothing(caller) || Coroutine.isBootstrap(caller)) {
 			return;  // what a paused call of a deleted function became; what calls a coroutine's body
 		}
 		SuspendedCallers callers = in(error);

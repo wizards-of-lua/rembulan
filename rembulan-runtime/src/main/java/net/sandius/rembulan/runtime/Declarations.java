@@ -23,9 +23,7 @@ import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.exec.Continuation;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -112,7 +110,7 @@ final class Declarations {
 	// runs the declarations without side effects that the frame has passed in the new version,
 	// but not in the old one; report (if any) gets the new locals declared and the fields that
 	// could not be set
-	static void declare(HotReload.Target t, Class<?> from, Object function, HotReload.Swap s,
+	static void declare(FrameMover.Target t, Class<?> from, Object function, Swap s,
 			@Nullable Report report) {
 		FunctionInfo fn = FunctionInfo.of(function.getClass());
 		if (fn == null || fn.declarations.isEmpty()) {
@@ -159,7 +157,7 @@ final class Declarations {
 	// false if the block of the statement has ended before at (it may not have run), a table on
 	// the way is missing, the table has a __newindex, or the value can't be made
 	private static boolean setField(Declaration d, Declaration.FieldPath field, Position at,
-			HotReload.Target t, Object function) {
+			FrameMover.Target t, Object function) {
 		List<String> keys = field.keys;
 		if (d.blockEnd.compareTo(at) < 0 || keys.isEmpty()) {
 			return false;
@@ -197,7 +195,7 @@ final class Declarations {
 	}
 
 	// what the register of a local holds at the place of t; null if it is not in scope there
-	private static @Nullable Object local(LocalInfo local, HotReload.Target t) {
+	private static @Nullable Object local(LocalInfo local, FrameMover.Target t) {
 		DebugInfo.Register r = t.point.registerOf(local);
 		return r != null && r.index < t.registers.length ? t.registers[r.index] : null;
 	}
@@ -211,12 +209,11 @@ final class Declarations {
 		for (FunctionInfo.Upvalue u : fn.upvalues) {
 			if (u.local.equals(local)) {
 				try {
-					Field f = function.getClass().getDeclaredField(u.field);
-					f.setAccessible(true);
-					Object v = f.get(function);
+					Field f = u.fieldIn(function.getClass());
+					Object v = f != null ? f.get(function) : null;
 					return v instanceof Variable ? (Variable) v : null;
 				}
-				catch (ReflectiveOperationException ex) {
+				catch (IllegalAccessException ex) {
 					return null;
 				}
 			}
@@ -224,7 +221,7 @@ final class Declarations {
 		return null;
 	}
 
-	private static @Nullable Object value(Declaration.Value value, HotReload.Target t, Object function) {
+	private static @Nullable Object value(Declaration.Value value, FrameMover.Target t, Object function) {
 		if (value.function != null) {
 			return closure(value.function, t, function);
 		}
@@ -232,7 +229,7 @@ final class Declarations {
 	}
 
 	// with the variables of the frame and the upvalues of function; null if one is missing
-	private static @Nullable Object closure(Position position, HotReload.Target t, Object function) {
+	private static @Nullable Object closure(Position position, FrameMover.Target t, Object function) {
 		for (Class<?> c : FunctionInfo.nested(function.getClass())) {
 			FunctionInfo fn = FunctionInfo.of(c);
 			if (fn == null || !fn.position.equals(position)) {
@@ -249,25 +246,11 @@ final class Declarations {
 				args[i] = v;
 			}
 			try {
-				if (args.length == 0) {
-					for (Field f : c.getDeclaredFields()) {
-						if (Modifier.isStatic(f.getModifiers()) && f.getType() == c) {
-							f.setAccessible(true);
-							return f.get(null);
-						}
-					}
-				}
-				for (Constructor<?> ctor : c.getDeclaredConstructors()) {
-					if (ctor.getParameterTypes().length == args.length) {
-						ctor.setAccessible(true);
-						return ctor.newInstance(args);
-					}
-				}
+				return new ClosureFactory(c, args.length).newClosure(args);
 			}
 			catch (ReflectiveOperationException ex) {
 				return null;
 			}
-			return null;
 		}
 		return null;
 	}
