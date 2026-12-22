@@ -16,31 +16,6 @@
 
 package net.sandius.rembulan.compiler.ir;
 
-import org.jspecify.annotations.Nullable;
-
-import java.util.Objects;
-
 public abstract class AbstractVal {
-
-	private @Nullable String origin;
-
-	/**
-	 * Code compiled with debug hooks: what this value is, for a debugger that carries it over to
-	 * another version of the code (such as the subexpression it holds); {@code null} if unknown.
-	 *
-	 * @return  the origin, or {@code null}
-	 */
-	public @Nullable String origin() {
-		return origin;
-	}
-
-	/**
-	 * Sets the origin (see {@link #origin()}).
-	 *
-	 * @param origin  the origin
-	 */
-	public void setOrigin(String origin) {
-		this.origin = Objects.requireNonNull(origin);
-	}
 
 }

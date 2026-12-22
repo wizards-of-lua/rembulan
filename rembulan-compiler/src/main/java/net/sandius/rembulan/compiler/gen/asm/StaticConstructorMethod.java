@@ -56,7 +56,7 @@ class StaticConstructorMethod {
 
 	public boolean isEmpty() {
 		return context.hasUpvalues() && runMethod.constants().isEmpty()
-				&& !context.debugInfo().hasResumptionLines()
+				&& context.debugInfo().resumptionLines().isEmpty()
 				&& !context.compilerSettings.debugHooks();
 	}
 
@@ -91,9 +91,9 @@ class StaticConstructorMethod {
 
 		il.add(runMethod.constants().instantiateInsns());
 
-		if (context.debugInfo().hasResumptionLines()) {
+		if (!context.debugInfo().resumptionLines().isEmpty()) {
 			// the line of each resumption point (SuspendedCallers)
-			il.add(longString(context.debugInfo().encodeResumptionLines()));
+			il.add(longString(SuspendedCallers.encodeLines(context.debugInfo().resumptionLines())));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
@@ -103,13 +103,13 @@ class StaticConstructorMethod {
 
 		if (context.compilerSettings.debugHooks()) {
 			// the debug info and the function's description
-			il.add(longString(context.debugInfo().encode()));
+			il.add(longString(context.debugInfo().build().encode()));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),
 					DebugFrame.DEBUG_FIELD_NAME,
 					Type.getDescriptor(String.class)));
-			il.add(longString(context.debugInfo().function()));
+			il.add(longString(context.functionInfo().encode()));
 			il.add(new FieldInsnNode(
 					PUTSTATIC,
 					context.thisClassType().getInternalName(),

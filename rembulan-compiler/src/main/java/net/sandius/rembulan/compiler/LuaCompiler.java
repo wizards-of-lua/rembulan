@@ -321,17 +321,7 @@ public class LuaCompiler {
 
 	/** The line of the {@code function} keyword of a function; 0 for the main chunk. */
 	private static int functionLine(IRFunc fn) {
-		String origin = fn.origin();
-		if (origin == null || fn.id().isRoot()) {
-			return 0;
-		}
-		int dot = origin.indexOf('.');
-		try {
-			return Integer.parseInt(origin.substring(0, dot > 0 ? dot : origin.length()));
-		}
-		catch (NumberFormatException ex) {
-			return 0;
-		}
+		return fn.id().isRoot() ? 0 : fn.source().position().line();
 	}
 
 	/** A function in an error message: the main chunk, its name, or its line. */
@@ -339,9 +329,7 @@ public class LuaCompiler {
 		if (fn.id().isRoot()) {
 			return "the main chunk";
 		}
-		String origin = fn.origin();
-		int bar = origin != null ? origin.indexOf('|') : -1;
-		String name = origin != null && bar >= 0 ? origin.substring(bar + 1) : "";
+		String name = fn.source().name();
 		int line = functionLine(fn);
 		if (!name.isEmpty()) {
 			return "function '" + name + "'" + (line > 0 ? " (line " + line + ")" : "");

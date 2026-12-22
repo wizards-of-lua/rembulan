@@ -21,6 +21,7 @@ import net.sandius.rembulan.Table;
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.compiler.CompilerSettings;
 import net.sandius.rembulan.compiler.FunctionId;
+import net.sandius.rembulan.compiler.FunctionSource;
 import net.sandius.rembulan.compiler.analysis.SlotAllocInfo;
 import net.sandius.rembulan.compiler.analysis.TypeInfo;
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
@@ -33,7 +34,11 @@ import net.sandius.rembulan.compiler.gen.asm.helpers.TableMethods;
 import net.sandius.rembulan.compiler.gen.asm.helpers.VariableMethods;
 import net.sandius.rembulan.compiler.ir.*;
 import net.sandius.rembulan.runtime.DebugHooks;
+import net.sandius.rembulan.runtime.DebugInfo;
 import net.sandius.rembulan.runtime.ExecutionContext;
+import net.sandius.rembulan.runtime.LocalInfo;
+import net.sandius.rembulan.runtime.Origin;
+import net.sandius.rembulan.runtime.Position;
 import net.sandius.rembulan.runtime.ReturnBuffer;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -82,17 +87,17 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 * Code compiled with debug hooks: the anchor of the block being emitted (that of its first
 	 * line with one), for a pause at its start (CPU accounting); or {@code null}.
 	 */
-	private @Nullable String blockAnchor;
+	private @Nullable Origin blockAnchor;
 	/**
-	 * Code compiled with debug hooks: the position of the statement being emitted,
-	 * {@code <line>.<column>}, {@code Z} (the end of the function) or empty if unknown.
+	 * Code compiled with debug hooks: the position of the statement being emitted, or the end of
+	 * the function.
 	 */
-	private String statement = "";
+	private Position statement = Position.UNKNOWN;
 
 	// with debug hooks: where the code stops at an error, by the anchor of the statement or loop
 	// head; the same in the order they were made; per place, the start of its statement, where
 	// it runs again
-	private final Map<String, ResumptionPoint> errorPlaces;
+	private final Map<Origin, ResumptionPoint> errorPlaces;
 	private final List<ResumptionPoint> errorPlaceList;
 	private final Map<ResumptionPoint, LabelNode> errorRetries;
 	// the code emitted so far, in ranges with the error place of their statement; the place of
@@ -113,26 +118,6 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		}
 	}
 
-	/** The statement position in an anchor ({@code S1.2}, {@code W1.2#...}, {@code Z}...). */
-	private static String statementOf(String anchor) {
-		if (anchor == null || anchor.isEmpty()) {
-			return "";
-		}
-		char kind = anchor.charAt(0);
-		if (kind == 'Z') {
-			return "Z";
-		}
-		if (kind == 'S' || kind == 'H' || kind == 'W' || kind == 'B') {
-			int end = 1;
-			while (end < anchor.length()
-					&& (Character.isDigit(anchor.charAt(end)) || anchor.charAt(end) == '.')) {
-				end++;
-			}
-			return anchor.substring(1, end);
-		}
-		return "";
-	}
-
 	@Override
 	public void visit(BasicBlock block) {
 		// a pause at the start of the block (CPU accounting) is in the block's line
@@ -146,7 +131,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		for (IRNode n : block.body()) {
 			if (n instanceof Line && ((Line) n).anchor() != null) {
 				blockAnchor = ((Line) n).anchor();
-				statement = statementOf(blockAnchor);
+				statement = blockAnchor.position();
 				break;
 			}
 		}
@@ -339,19 +324,20 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	/**
 	 * A new resumption point with its line; with debug hooks, its debug info.
 	 *
-	 * @param kind  the kind of place (see {@link DebugInfoBuilder})
+	 * @param kind  the kind of place
 	 * @param column  the column of the statement or call, or 0
 	 * @param anchor  which statement, loop, call or operation it is, or {@code null}
 	 * @param after  {@code true} if the place is after the current node (the registers live
 	 *               after it, but its result), else before it
 	 */
-	protected ResumptionPoint newResumptionPoint(char kind, int column, @Nullable String anchor, boolean after) {
+	protected ResumptionPoint newResumptionPoint(DebugInfo.Kind kind, int column, @Nullable Origin anchor,
+			boolean after) {
 		return newResumptionPoint(kind, currentLine, column, anchor, after);
 	}
 
-	/** Like {@link #newResumptionPoint(char, int, String, boolean)}, in another line. */
-	private ResumptionPoint newResumptionPoint(char kind, int line, int column, @Nullable String anchor,
-			boolean after) {
+	/** Like {@link #newResumptionPoint(DebugInfo.Kind, int, Origin, boolean)}, in another line. */
+	private ResumptionPoint newResumptionPoint(DebugInfo.Kind kind, int line, int column,
+			@Nullable Origin anchor, boolean after) {
 		int idx = resumptionPoints.size();
 		ResumptionPoint rp = new ResumptionPoint(idx);
 		resumptionPoints.add(rp.label());
@@ -363,15 +349,13 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		return rp;
 	}
 
-	/**
-	 * The registers in use at {@code node} (before it, or after it without its result), for the
-	 * debug info ({@link DebugInfoBuilder}): what each holds, by its index in the saved state
-	 * ({@code DefaultSavedState.registers()}: the varargs first, if any). In code compiled with
-	 * debug hooks, a local holds its value to the end of its scope (see {@link Line#inScope()}).
-	 * Empty for a node without liveness info (code added when a large function is split).
-	 */
-	private List<String> registers(@Nullable IRNode node, boolean after) {
-		List<String> result = new ArrayList<>();
+	// the registers in use at the node (before it, or after it without its result), for the debug
+	// info: what each holds, by its index in the saved state (DefaultSavedState.registers(): the
+	// varargs first, if any). With debug hooks, a local holds its value to the end of its scope
+	// (Line.inScope()). Empty for a node without liveness info (code added when a large function
+	// is split).
+	private List<DebugInfo.Register> registers(@Nullable IRNode node, boolean after) {
+		List<DebugInfo.Register> result = new ArrayList<>();
 		if (node == null || !context.liveness().has(node)) {
 			return result;
 		}
@@ -392,26 +376,25 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			}
 		});
 		int offset = context.isVararg() ? 1 : 0;
-		TreeMap<Integer, String> others = new TreeMap<>();
+		FunctionSource source = context.fn.source();
+		TreeMap<Integer, DebugInfo.Register> others = new TreeMap<>();
 		for (Var v : vars) {
-			String what;
+			int index = offset + slots.slotOf(v);
 			if (v.name() != null) {
-				what = "L" + v.name() + "@" + (v.origin() != null ? v.origin() : "0.0")
-						+ (types.isReified(v) ? "*" : "");
-				result.add((offset + slots.slotOf(v)) + "=" + what);
+				result.add(new DebugInfo.Register(index, new LocalInfo(v.name(), source.positionOf(v)),
+						types.isReified(v)));
 			}
 			else {
-				others.put(offset + slots.slotOf(v), v.origin() != null ? v.origin() : "?");
+				others.put(index, new DebugInfo.Register(index, source.originOf(v)));
 			}
 		}
 		for (AbstractVal v : after ? context.liveness().liveOutVals(node) : context.liveness().liveInVals(node)) {
 			if (!defined.contains(v)) {
-				others.put(offset + slots.slotOf(v), v.origin() != null ? v.origin() : "?");
+				int index = offset + slots.slotOf(v);
+				others.put(index, new DebugInfo.Register(index, source.originOf(v)));
 			}
 		}
-		for (Map.Entry<Integer, String> e : others.entrySet()) {
-			result.add(e.getKey() + "=" + e.getValue());
-		}
+		result.addAll(others.values());
 		return result;
 	}
 
@@ -624,14 +607,15 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		}
 	}
 
-	/** The anchor of an operation that may call a metamethod: its result's origin, or null. */
-	private static @Nullable String operationAnchor(AbstractVal dest) {
-		return dest.origin() != null ? "E" + dest.origin() : null;
+	// the place of an operation that may call a metamethod, with its result (or null)
+	private ResumptionPoint newOperationPoint(@Nullable AbstractVal dest) {
+		return newResumptionPoint(DebugInfo.Kind.OPERATION, 0,
+				dest != null ? context.fn.source().originOf(dest) : null, true);
 	}
 
 	@Override
 	public void visit(BinOp node) {
-		ResumptionPoint rp = newResumptionPoint('E', 0, operationAnchor(node.dest()), true);
+		ResumptionPoint rp = newOperationPoint(node.dest());
 		il.add(rp.save());
 
 		il.add(loadExecutionContext());
@@ -654,7 +638,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			il.add(BoxedPrimitivesMethods.box(Type.BOOLEAN_TYPE, Type.getType(Boolean.class)));
 		}
 		else {
-			ResumptionPoint rp = newResumptionPoint('E', 0, operationAnchor(node.dest()), true);
+			ResumptionPoint rp = newOperationPoint(node.dest());
 			il.add(rp.save());
 
 			il.add(loadExecutionContext());
@@ -677,7 +661,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(TabGet node) {
-		ResumptionPoint rp = newResumptionPoint('E', 0, operationAnchor(node.dest()), true);
+		ResumptionPoint rp = newOperationPoint(node.dest());
 		il.add(rp.save());
 
 		il.add(loadExecutionContext());
@@ -692,7 +676,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 	@Override
 	public void visit(TabSet node) {
-		ResumptionPoint rp = newResumptionPoint('E', 0, null, true);
+		ResumptionPoint rp = newOperationPoint(null);
 		il.add(rp.save());
 
 		il.add(loadExecutionContext());
@@ -957,8 +941,8 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 		il.add(notTail);
 		il.add(ASMUtils.frameSame());
-		ResumptionPoint rp = newResumptionPoint('C', node.line() > 0 ? node.line() : currentLine,
-				node.column(), node.site(), true);
+		ResumptionPoint rp = newResumptionPoint(DebugInfo.Kind.CALL,
+				node.line() > 0 ? node.line() : currentLine, node.column(), node.site(), true);
 		il.add(rp.save());
 		il.add(loadExecutionContext());
 		il.add(new VarInsnNode(ALOAD, slot(node.target())));  // call target
@@ -971,8 +955,8 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	@Override
 	public void visit(Call node) {
 		// a frame that waits in the call shows where the call starts
-		ResumptionPoint rp = newResumptionPoint('C', node.line() > 0 ? node.line() : currentLine,
-				node.column(), node.site(), true);
+		ResumptionPoint rp = newResumptionPoint(DebugInfo.Kind.CALL,
+				node.line() > 0 ? node.line() : currentLine, node.column(), node.site(), true);
 		il.add(rp.save());
 
 		il.add(loadExecutionContext());
@@ -987,7 +971,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			// wait in the return buffer), right after its arguments: the hook, then a pause; only
 			// while it steps
 			int line = node.endLine() > 0 ? node.endLine() : currentLine;
-			ResumptionPoint after = newResumptionPoint('A', line,
+			ResumptionPoint after = newResumptionPoint(DebugInfo.Kind.AFTER_CALL, line,
 					node.endLine() > 0 ? node.endColumn() : node.column(), node.site(), true);
 			LabelNode skip = new LabelNode();
 			il.add(new FieldInsnNode(
@@ -1225,7 +1209,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 			case IN_EVERY_BASIC_BLOCK: {
 				// a pause at the start of a block: which block, from the block's first line
-				ResumptionPoint rp = newResumptionPoint('P', 0, blockAnchor, false);
+				ResumptionPoint rp = newResumptionPoint(DebugInfo.Kind.BLOCK_START, 0, blockAnchor, false);
 				il.add(rp.save());
 
 				il.add(loadExecutionContext());
@@ -1260,16 +1244,16 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		il.add(l);
 		il.add(new LineNumberNode(node.lineNumber(), l));
 
-		char kind = node.anchor() != null ? node.anchor().charAt(0) : 'O';
-		if (node.anchor() != null) {
-			statement = statementOf(node.anchor());
+		Origin anchor = node.anchor();
+		DebugInfo.Kind kind = kindOf(anchor);
+		if (anchor != null) {
+			statement = anchor.position();
 		}
 		ResumptionPoint start = null;
-		if (context.compilerSettings.debugHooks() && !node.hook() && node.anchor() != null
-				&& kind != 'W') {
+		if (context.compilerSettings.debugHooks() && !node.hook() && kind != DebugInfo.Kind.OTHER) {
 			// a statement starts, a block ends...: a place where a debugger may resume the
-			// code, no code (a block start inside a statement only names the block)
-			ResumptionPoint rp = newResumptionPoint(kind, node.column(), node.anchor(), false);
+			// code, no code
+			ResumptionPoint rp = newResumptionPoint(kind, node.column(), anchor, false);
 			il.add(rp.resume());
 			start = rp;
 		}
@@ -1277,7 +1261,7 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		if (context.compilerSettings.debugHooks() && node.hook()) {
 			// a debugger may stop here: the hook, then a pause like the CPU accounting's; only
 			// while a debugger steps or the line has a breakpoint
-			ResumptionPoint rp = newResumptionPoint(kind, node.column(), node.anchor(), false);
+			ResumptionPoint rp = newResumptionPoint(kind, node.column(), anchor, false);
 			LabelNode hook = new LabelNode();
 			il.add(new FieldInsnNode(
 					GETSTATIC,
@@ -1308,12 +1292,13 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			start = rp;
 		}
 
-		if (context.compilerSettings.debugHooks() && node.anchor() != null) {
+		if (context.compilerSettings.debugHooks() && anchor != null) {
 			// an error raised from here on stops at the error place of the statement
-			ResumptionPoint place = errorPlaces.get(errorPlaceKey(node.anchor()));
-			if (place == null && start != null && (kind == 'S' || kind == 'H')) {
-				place = newResumptionPoint('X', node.column(), node.anchor(), false);
-				errorPlaces.put(node.anchor(), place);
+			ResumptionPoint place = errorPlaces.get(errorPlaceKey(anchor));
+			if (place == null && start != null
+					&& (kind == DebugInfo.Kind.STATEMENT || kind == DebugInfo.Kind.LOOP_HEAD)) {
+				place = newResumptionPoint(DebugInfo.Kind.ERROR, node.column(), anchor, false);
+				errorPlaces.put(anchor, place);
 				errorPlaceList.add(place);
 				errorRetries.put(place, start.label());
 			}
@@ -1326,18 +1311,32 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		}
 	}
 
+	// OTHER if a line is no place to resume the code at (a block start inside a statement only
+	// names the block)
+	private static DebugInfo.Kind kindOf(@Nullable Origin anchor) {
+		if (anchor == null) {
+			return DebugInfo.Kind.OTHER;
+		}
+		switch (anchor.kind()) {
+			case STATEMENT: return DebugInfo.Kind.STATEMENT;
+			case LOOP: return DebugInfo.Kind.LOOP_HEAD;
+			case BLOCK_END: return DebugInfo.Kind.BLOCK_END;
+			case FUNCTION_END: return DebugInfo.Kind.FUNCTION_END;
+			default: return DebugInfo.Kind.OTHER;
+		}
+	}
+
 	// a block inside a statement belongs to the statement; null for the end of a block or of the
 	// function (the code before goes on)
-	private static @Nullable String errorPlaceKey(String anchor) {
-		char kind = anchor.charAt(0);
-		if (kind == 'S' || kind == 'H') {
-			return anchor;
-		}
-		else if (kind == 'W') {
-			return "S" + statementOf(anchor);
-		}
-		else {
-			return null;
+	private static @Nullable Origin errorPlaceKey(Origin anchor) {
+		switch (anchor.kind()) {
+			case STATEMENT:
+			case LOOP:
+				return anchor;
+			case BLOCK:
+				return Origin.statement(anchor.position());
+			default:
+				return null;
 		}
 	}
 

@@ -25,14 +25,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeMap;
 
 /**
  * A frame of a paused Lua call, for a debugger: the function, and, if it was compiled with debug
@@ -44,7 +42,7 @@ public final class DebugFrame {
 
 	/**
 	 * The name of the static string field of a function compiled with debug hooks that holds its
-	 * debug info: its lines, statements, calls and locals.
+	 * debug info ({@link DebugInfo#encode()}): its lines, statements, calls and locals.
 	 */
 	public static final String DEBUG_FIELD_NAME = "$debug";
 
@@ -96,13 +94,13 @@ public final class DebugFrame {
 		/** a function without debug info */
 		UNKNOWN;
 
-		static Place of(char kind) {
+		static Place of(DebugInfo.Kind kind) {
 			switch (kind) {
-				case 'S': return STATEMENT;
-				case 'H': return LOOP_HEAD;
-				case 'C': return CALL;
-				case 'A': return AFTER_CALL;
-				case 'X': return ERROR;
+				case STATEMENT: return STATEMENT;
+				case LOOP_HEAD: return LOOP_HEAD;
+				case CALL: return CALL;
+				case AFTER_CALL: return AFTER_CALL;
+				case ERROR: return ERROR;
 				default: return OTHER;
 			}
 		}
@@ -129,18 +127,18 @@ public final class DebugFrame {
 	private final Coroutine coroutine;
 	/** This frame on that stack (replaced when a local changes). */
 	private ResumeInfo resumeInfo;
-	private final Info info;
+	private final @Nullable DebugInfo info;
 
 	private DebugFrame(Object function, @Nullable String chunkName, int line, int column, Place place,
-			Map<String, Object> locals, Coroutine coroutine, ResumeInfo resumeInfo, Info info) {
+			Map<String, Object> locals, Coroutine coroutine, ResumeInfo resumeInfo, @Nullable DebugInfo info) {
 		this.function = function;
 		this.chunkName = chunkName;
 		this.line = line;
 		this.column = column;
 		this.place = place;
-		HotReload.Fn fn = info != null ? HotReload.fn(function.getClass()) : null;
+		FunctionInfo fn = info != null ? FunctionInfo.of(function.getClass()) : null;
 		this.functionName = fn != null ? fn.name : "";
-		this.mainChunk = fn != null && fn.position.equals("0.0");
+		this.mainChunk = fn != null && fn.isMainChunk();
 		this.localValues = locals;
 		this.locals = Collections.unmodifiableMap(locals);
 		this.upvalueValues = upvaluesOf(function, UPVALUE_FIELDS);
@@ -177,13 +175,13 @@ public final class DebugFrame {
 	}
 
 	/** The register of the local that {@link #locals} shows under this name, or {@code null}. */
-	private @Nullable Integer register(DefaultSavedState state, String name) {
-		Point p = info.points.get(state.resumptionPoint());
+	private static @Nullable Integer register(DebugInfo info, DefaultSavedState state, String name) {
+		DebugInfo.Point p = info.point(state.resumptionPoint());
 		Integer register = null;
 		if (p != null) {
-			for (Map.Entry<String, Integer> e : p.locals) {
-				if (e.getKey().equals(name)) {
-					register = e.getValue(); // the last one: it shadows the others
+			for (DebugInfo.Register r : p.registers) {
+				if (r.local != null && r.local.name().equals(name)) {
+					register = r.index; // the last one: it shadows the others
 				}
 			}
 		}
@@ -196,7 +194,7 @@ public final class DebugFrame {
 			return null;
 		}
 		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
-		Integer register = register(state, name);
+		Integer register = register(info, state, name);
 		@Nullable Object[] regs = state.registers();
 		if (register == null || regs == null || register >= regs.length) {
 			return null;
@@ -238,7 +236,7 @@ public final class DebugFrame {
 			return false;
 		}
 		DefaultSavedState state = (DefaultSavedState) resumeInfo.savedState;
-		Integer register = register(state, name);
+		Integer register = register(info, state, name);
 		@Nullable Object[] regs = state.registers(); // a copy
 		if (register == null || regs == null || register >= regs.length) {
 			return false;
@@ -376,107 +374,34 @@ public final class DebugFrame {
 
 	private static DebugFrame frameOf(Coroutine coroutine, ResumeInfo ri) {
 		Object fn = ri.resumable;
-		Info info = INFO.get(fn.getClass());
+		DebugInfo info = DebugInfo.of(fn.getClass());
+		FunctionDefinition definition = info != null ? FunctionDefinition.of(fn.getClass()) : null;
+		String chunkName = definition != null ? definition.chunkName : null;
 		if (info == null || !(ri.savedState instanceof DefaultSavedState)) {
-			return new DebugFrame(fn, info != null ? info.chunkName : null, 0, 0, Place.UNKNOWN,
+			return new DebugFrame(fn, chunkName, 0, 0, Place.UNKNOWN,
 					new LinkedHashMap<>(), coroutine, ri, info);
 		}
 		DefaultSavedState state = (DefaultSavedState) ri.savedState;
-		Point p = info.points.get(state.resumptionPoint());
+		DebugInfo.Point p = info.point(state.resumptionPoint());
 		Map<String, Object> locals = new LinkedHashMap<>();
 		if (p != null) {
 			@Nullable Object[] regs = state.registers();
-			for (Map.Entry<String, Integer> e : p.locals) {
-				Object value = regs != null && e.getValue() < regs.length ? regs[e.getValue()] : null;
+			for (DebugInfo.Register r : p.registers) {
+				if (r.local == null) {
+					continue;
+				}
+				Object value = regs != null && r.index < regs.length ? regs[r.index] : null;
 				if (value instanceof Variable) {
 					value = ((Variable) value).get();
 				}
 				// a later local of the same name shadows the earlier one
-				locals.remove(e.getKey());
-				locals.put(e.getKey(), value);
+				locals.remove(r.local.name());
+				locals.put(r.local.name(), value);
 			}
 		}
 		return p != null
-				? new DebugFrame(fn, info.chunkName, p.line, p.column, p.place, locals, coroutine, ri, info)
-				: new DebugFrame(fn, info.chunkName, 0, 0, Place.UNKNOWN, locals, coroutine, ri, info);
+				? new DebugFrame(fn, chunkName, p.line, p.column, Place.of(p.kind), locals, coroutine, ri, info)
+				: new DebugFrame(fn, chunkName, 0, 0, Place.UNKNOWN, locals, coroutine, ri, info);
 	}
-
-	/** The debug info of a resumption point. */
-	static final class Point {
-		final int state;
-		final int line;
-		final int column;
-		final char kind;
-		final Place place;
-		final String anchor;
-		/** The position of the statement, {@code Z} (the end of the function) or empty. */
-		final String statement;
-		/** The registers in use, by register: what each holds (see {@code DebugInfoBuilder}). */
-		final Map<Integer, String> registers = new LinkedHashMap<>();
-		/** The named locals, in the order of their declaration, with their registers. */
-		final List<Map.Entry<String, Integer>> locals = new ArrayList<>();
-
-		Point(String encoded) {
-			// <state>:<line>:<column>:<kind>:<anchor>:<statement>:<registers>
-			String[] parts = encoded.split(":", 7);
-			state = Integer.parseInt(parts[0]);
-			line = Integer.parseInt(parts[1]);
-			column = Integer.parseInt(parts[2]);
-			kind = parts[3].isEmpty() ? 'O' : parts[3].charAt(0);
-			place = Place.of(kind);
-			anchor = parts[4];
-			statement = parts[5];
-			if (!parts[6].isEmpty()) {
-				for (String r : parts[6].split(",")) {
-					int eq = r.indexOf('=');
-					int register = Integer.parseInt(r.substring(0, eq));
-					String what = r.substring(eq + 1);
-					registers.put(register, what);
-					if (what.startsWith("L")) {
-						int at = what.indexOf('@');
-						locals.add(new AbstractMap.SimpleImmutableEntry<>(
-								what.substring(1, at), register));
-					}
-				}
-			}
-		}
-	}
-
-	/** The decoded debug info of a compiled function class. */
-	static final class Info {
-		final String chunkName;
-		/** The resumption points, by state. */
-		final Map<Integer, Point> points = new TreeMap<>();
-
-		Info(String chunkName, String encoded) {
-			this.chunkName = Objects.requireNonNull(chunkName);
-			if (encoded.isEmpty()) {
-				return;
-			}
-			for (String entry : encoded.split(";")) {
-				int state = Integer.parseInt(entry.substring(0, entry.indexOf(':')));
-				points.put(state, new Point(entry));
-			}
-		}
-	}
-
-	/** The debug info of a compiled function class, or {@code null} if it has none. */
-	static Info info(Class<?> type) {
-		return INFO.get(type);
-	}
-
-	private static final ClassValue<Info> INFO = new ClassValue<Info>() {
-		@Override
-		protected @Nullable Info computeValue(Class<?> type) {
-			try {
-				Field debug = type.getField(DEBUG_FIELD_NAME);
-				Field chunk = type.getField(CHUNK_FIELD_NAME);
-				return new Info((String) chunk.get(null), (String) debug.get(null));
-			}
-			catch (NoSuchFieldException | IllegalAccessException ex) {
-				return null;
-			}
-		}
-	};
 
 }

@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import net.sandius.rembulan.runtime.Origin;
 import net.sandius.rembulan.util.Check;
 import org.jspecify.annotations.Nullable;
 
@@ -37,19 +38,17 @@ public class Line extends BodyNode {
 	private final List<Var> inScope;
 	private final boolean hook;
 	private final int column;
-	private final @Nullable String anchor;
+	private final @Nullable Origin anchor;
 
 	/**
 	 * @param lineNumber  the line
 	 * @param inScope  the local variables in scope (code compiled with debug hooks)
 	 * @param hook  whether the line hook is called here
 	 * @param column  the column of the statement that starts here, or 0
-	 * @param anchor  code compiled with debug hooks: the statement that starts here
-	 *                ({@code S<line>.<column>} of its first token) or the loop whose head this
-	 *                is ({@code H<line>.<column>}), where the code can be resumed; or
-	 *                {@code null}
+	 * @param anchor  code compiled with debug hooks: which place this is (see {@link #anchor()}),
+	 *                or {@code null}
 	 */
-	public Line(int lineNumber, List<Var> inScope, boolean hook, int column, @Nullable String anchor) {
+	public Line(int lineNumber, List<Var> inScope, boolean hook, int column, @Nullable Origin anchor) {
 		this.lineNumber = Check.positive(lineNumber);
 		this.inScope = Objects.requireNonNull(inScope);
 		this.hook = hook;
@@ -72,14 +71,13 @@ public class Line extends BodyNode {
 	}
 
 	/**
-	 * Code compiled with debug hooks: the statement that starts here or the loop whose head this
-	 * is, where the code can be resumed (a debugger moves a paused frame there); {@code null} if
-	 * this line is neither.
+	 * Returns which place this is, in code compiled with debug hooks: the start of a statement,
+	 * the head of a loop, the end of a block or of the function, where the code can be resumed
+	 * (a debugger moves a paused frame there), or the start of a block in a statement.
 	 *
-	 * @return  {@code S<line>.<column>} or {@code H<line>.<column>} of the statement's first
-	 *          token, or {@code null}
+	 * @return  the place, or {@code null} if this line is none of them
 	 */
-	public @Nullable String anchor() {
+	public @Nullable Origin anchor() {
 		return anchor;
 	}
 

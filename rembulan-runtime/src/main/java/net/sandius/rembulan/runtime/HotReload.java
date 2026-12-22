@@ -39,8 +39,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Hot code reloading for code compiled with debug hooks ({@code CompilerSettings.debugHooks()}):
@@ -68,19 +66,8 @@ import java.util.regex.Pattern;
 public final class HotReload {
 
 	/**
-	 * The name of the static string field that describes a function compiled with debug hooks:
-	 * {@code <origin>;<vararg 0|1>;<registers>;<upvalues>;<nested functions>;<declarations>}:
-	 * the origin {@code <pos of function keyword>|<name>} ({@code 0.0|} for a chunk), the length
-	 * of the saved state's register array, the upvalues {@code <field>@<pos>} in the
-	 * constructor's order, the class names of the functions defined in it, its declarations
-	 * without side effects; lists separated by {@code ','}. A declaration is
-	 * {@code L<pos>:<value>} (the local declared there gets the value) or
-	 * {@code A<statement pos>:<block end>:<variable>/<key>...:<value>} (the statement there,
-	 * in a block that ends at {@code <block end>}, {@code Z} with the function, assigns the
-	 * value to a field: of the local {@code L<name>@<pos>} or the upvalue
-	 * {@code U<name>@<pos>}, through the keys). A value is {@code f<pos>} (the function defined
-	 * there), {@code b0}, {@code b1}, {@code i<integer>}, {@code d<hex of the float's bits>},
-	 * {@code s<hex of the bytes>} or {@code t} (an empty table).
+	 * The name of the static string field that describes a function compiled with debug hooks
+	 * ({@link FunctionInfo#encode()}).
 	 */
 	public static final String FUNCTION_FIELD_NAME = "$fn";
 	/** The name of the static field a hot reload sets in an old version (code redirects). */
@@ -233,14 +220,14 @@ public final class HotReload {
 		public final int line;
 		/** The name of the local variable. */
 		public final String name;
-		// where the variable is declared, <line>.<column> in the new text
-		final String position;
+		// where the variable is declared, in the new text
+		final Position position;
 
-		NewUpvalue(String function, int line, String name, String position) {
-			this.function = Objects.requireNonNull(function);
-			this.line = line;
-			this.name = Objects.requireNonNull(name);
-			this.position = Objects.requireNonNull(position);
+		NewUpvalue(FunctionInfo function, LocalInfo local) {
+			this.function = function.name;
+			this.line = function.position.line();
+			this.name = local.name();
+			this.position = local.position();
 		}
 
 		@Override
@@ -314,7 +301,7 @@ public final class HotReload {
 	 */
 	public static synchronized Result swap(Class<?> oldMain, Class<?> newMain, Positions positions) {
 		Objects.requireNonNull(positions);
-		if (FN.get(oldMain) == null || FN.get(newMain) == null) {
+		if (FunctionInfo.of(oldMain) == null || FunctionInfo.of(newMain) == null) {
 			throw new IllegalArgumentException("not compiled with debug hooks");
 		}
 		if (swapOf(oldMain) != null || DELETED.containsKey(oldMain)) {
@@ -360,7 +347,7 @@ public final class HotReload {
 	 * @return  {@code true} if it can be swapped
 	 */
 	public static boolean isSwappable(Class<?> type) {
-		return FN.get(type) != null && SWAP_FIELD.get(type) != null;
+		return FunctionInfo.of(type) != null && SWAP_FIELD.get(type) != null;
 	}
 
 	// outer gets the functions around each new version (around: those of newClass), the innermost
@@ -373,18 +360,18 @@ public final class HotReload {
 		List<Class<?>> inner = new ArrayList<>();
 		inner.add(newClass);
 		inner.addAll(around);
-		List<Class<?>> olds = nested(oldClass);
-		List<Class<?>> news = new ArrayList<>(nested(newClass));
+		List<Class<?>> olds = FunctionInfo.nested(oldClass);
+		List<Class<?>> news = FunctionInfo.nested(newClass);
 		Map<Class<?>, Class<?>> found = new HashMap<>();
 		// by the position of the function keyword
 		for (Class<?> o : olds) {
-			Fn of = FN.get(o);
-			if (of == null || of.position.equals("0.0")) {
+			FunctionInfo of = FunctionInfo.of(o);
+			if (of == null || of.isMainChunk()) {
 				continue;
 			}
-			String mapped = mapPosition(of.position, positions);
+			Position mapped = of.position.map(positions);
 			for (Class<?> n : news) {
-				Fn nf = FN.get(n);
+				FunctionInfo nf = FunctionInfo.of(n);
 				if (nf != null && nf.position.equals(mapped)) {
 					found.put(o, n);
 					news.remove(n);
@@ -394,12 +381,12 @@ public final class HotReload {
 		}
 		// else by name
 		for (Class<?> o : olds) {
-			Fn of = FN.get(o);
+			FunctionInfo of = FunctionInfo.of(o);
 			if (found.containsKey(o) || of == null || of.name.isEmpty()) {
 				continue;
 			}
 			for (Class<?> n : news) {
-				Fn nf = FN.get(n);
+				FunctionInfo nf = FunctionInfo.of(n);
 				if (nf != null && nf.name.equals(of.name)) {
 					found.put(o, n);
 					news.remove(n);
@@ -420,27 +407,9 @@ public final class HotReload {
 
 	private static void deleteAll(Class<?> c, List<Class<?>> deleted) {
 		deleted.add(c);
-		for (Class<?> n : nested(c)) {
+		for (Class<?> n : FunctionInfo.nested(c)) {
 			deleteAll(n, deleted);
 		}
-	}
-
-	/** The classes of the functions defined in a function. */
-	static List<Class<?>> nested(Class<?> c) {
-		List<Class<?>> result = new ArrayList<>();
-		Fn fn = FN.get(c);
-		if (fn == null) {
-			return result;
-		}
-		for (String name : fn.nested) {
-			try {
-				result.add(Class.forName(name, false, c.getClassLoader()));
-			}
-			catch (ClassNotFoundException ex) {
-				// not loaded: left out
-			}
-		}
-		return result;
 	}
 
 	// ---------------------------------------------------------------- calls
@@ -629,7 +598,7 @@ public final class HotReload {
 	private static int debugFrames(List<ResumeInfo> frames, int from) {
 		int n = 0;
 		for (int i = from; i < frames.size(); i++) {
-			if (DebugFrame.info(frames.get(i).resumable.getClass()) != null) {
+			if (DebugInfo.of(frames.get(i).resumable.getClass()) != null) {
 				n++;
 			}
 		}
@@ -688,18 +657,18 @@ public final class HotReload {
 	private static @Nullable ResumeInfo moveAfterCall(ResumeInfo f,
 			Declarations.@Nullable Report report) {
 		Class<?> type = f.resumable.getClass();
-		DebugFrame.Info info = DebugFrame.info(type);
+		DebugInfo info = DebugInfo.of(type);
 		if (info == null || !(f.savedState instanceof DefaultSavedState)) {
 			return null;
 		}
 		DefaultSavedState state = (DefaultSavedState) f.savedState;
-		DebugFrame.Point p = info.points.get(state.resumptionPoint());
-		if (p == null || p.kind != 'C' || p.anchor.isEmpty()) {
+		DebugInfo.Point p = info.point(state.resumptionPoint());
+		if (p == null || p.kind != DebugInfo.Kind.CALL || p.origin == null) {
 			return null;
 		}
-		DebugFrame.Point a = null;
-		for (DebugFrame.Point q : info.points.values()) {
-			if (q.kind == 'A' && q.anchor.equals(p.anchor)) {
+		DebugInfo.Point a = null;
+		for (DebugInfo.Point q : info.points()) {
+			if (q.kind == DebugInfo.Kind.AFTER_CALL && p.origin.equals(q.origin)) {
 				a = q;
 			}
 		}
@@ -730,13 +699,13 @@ public final class HotReload {
 	// where a frame goes in a version: the place, its registers, an exact match?; the registers
 	// of the locals new there, by the positions of their declarations
 	static final class Target {
-		final DebugFrame.Point point;
+		final DebugInfo.Point point;
 		final @Nullable Object[] registers;
 		final boolean exact;
-		final Map<String, Integer> newLocals;
+		final Map<Position, Integer> newLocals;
 
-		Target(DebugFrame.Point point, @Nullable Object[] registers, boolean exact,
-				Map<String, Integer> newLocals) {
+		Target(DebugInfo.Point point, @Nullable Object[] registers, boolean exact,
+				Map<Position, Integer> newLocals) {
 			this.point = point;
 			this.registers = registers;
 			this.exact = exact;
@@ -754,18 +723,18 @@ public final class HotReload {
 		Positions positions = s.positions;
 		Class<?> to = s.next;
 		Class<?> from = f.resumable.getClass();
-		DebugFrame.Info oldInfo = DebugFrame.info(from);
-		DebugFrame.Info newInfo = DebugFrame.info(to);
+		DebugInfo oldInfo = DebugInfo.of(from);
+		DebugInfo newInfo = DebugInfo.of(to);
 		if (oldInfo == null || newInfo == null || !(f.savedState instanceof DefaultSavedState)) {
 			return null;
 		}
 		DefaultSavedState state = (DefaultSavedState) f.savedState;
-		DebugFrame.Point p = oldInfo.points.get(state.resumptionPoint());
+		DebugInfo.Point p = oldInfo.point(state.resumptionPoint());
 		if (p == null) {
 			return null;
 		}
 		boolean exact = true;
-		DebugFrame.Point np = samePlace(p, positions, newInfo);
+		DebugInfo.Point np = samePlace(p, positions, newInfo);
 		if (np == null && byPosition) {
 			np = atPosition(p, positions, newInfo);
 		}
@@ -776,139 +745,95 @@ public final class HotReload {
 		if (np == null) {
 			return null;
 		}
-		Map<String, Integer> newLocals = new HashMap<>();
-		@Nullable Object[] regs = registers(p, state.registers(), FN.get(from), np, FN.get(to),
-				positions, s.generation, newLocals);
+		Map<Position, Integer> newLocals = new HashMap<>();
+		@Nullable Object[] regs = registers(p, state.registers(), FunctionInfo.of(from), np,
+				FunctionInfo.of(to), positions, s.generation, newLocals);
 		return new Target(np, regs, exact, newLocals);
 	}
 
-	/**
-	 * The same place in another version: same kind, same anchor; or {@code null}. If the anchor
-	 * isn't there, the one whose statement starts where text was inserted in front of the old
-	 * statement start (the statement {@code f(x)} became {@code local r = f(x)}).
-	 */
-	private static DebugFrame.@Nullable Point samePlace(DebugFrame.Point p, Positions positions,
-			DebugFrame.Info info) {
-		DebugFrame.Point q = withAnchor(p, mapPositions(p.anchor, positions), info);
+	// the same place in another version: same kind, same origin; or null. If the origin isn't
+	// there, the one whose statement starts where text was inserted in front of the old statement
+	// start (the statement f(x) became local r = f(x)).
+	private static DebugInfo.@Nullable Point samePlace(DebugInfo.Point p, Positions positions,
+			DebugInfo info) {
+		if (p.origin == null || p.kind == DebugInfo.Kind.OTHER) {
+			return null;
+		}
+		DebugInfo.Point q = withOrigin(p, p.origin.map(positions), info);
 		if (q == null) {
-			String before = mapStatementBefore(p.anchor, positions);
+			Origin before = p.origin.mapBefore(positions);
 			if (before != null) {
-				q = withAnchor(p, before, info);
+				q = withOrigin(p, before, info);
 			}
 		}
 		return q;
 	}
 
-	/** The place of {@code p}'s kind at its mapped line and column, or {@code null}. */
-	private static DebugFrame.@Nullable Point atPosition(DebugFrame.Point p, Positions positions,
-			DebugFrame.Info info) {
+	// the place of p's kind at its mapped line and column, or null
+	private static DebugInfo.@Nullable Point atPosition(DebugInfo.Point p, Positions positions,
+			DebugInfo info) {
 		if (p.line <= 0 || p.column <= 0) {
 			return null;
 		}
-		long at = positions.map(p.line, p.column);
-		for (DebugFrame.Point q : info.points.values()) {
-			if (q.kind == p.kind && position(q.line, q.column) == at) {
+		Position at = new Position(p.line, p.column).map(positions);
+		for (DebugInfo.Point q : info.points()) {
+			if (q.kind == p.kind && at.equals(new Position(q.line, q.column))) {
 				return q;
 			}
 		}
 		return null;
 	}
 
-	/** The place of {@code p}'s kind with an anchor (mapped already), or {@code null}. */
-	private static DebugFrame.@Nullable Point withAnchor(DebugFrame.Point p, String anchor,
-			DebugFrame.Info info) {
-		if (p.kind == 'Z') {
-			for (DebugFrame.Point q : info.points.values()) {
-				if (q.kind == 'Z') {
-					return q;
-				}
-			}
-			return null;
-		}
-		if (p.anchor.isEmpty() || p.kind == 'O') {
-			return null;
-		}
-		for (DebugFrame.Point q : info.points.values()) {
-			if (q.kind == p.kind && q.anchor.equals(anchor)) {
+	// the place of p's kind with an origin (mapped already), or null
+	private static DebugInfo.@Nullable Point withOrigin(DebugInfo.Point p, Origin origin,
+			DebugInfo info) {
+		for (DebugInfo.Point q : info.points()) {
+			if (q.kind == p.kind && origin.equals(q.origin)) {
 				return q;
 			}
 		}
 		return null;
 	}
 
-	/**
-	 * An anchor that starts with the position of a statement ({@code S}, {@code H}, {@code W},
-	 * a call), mapped with that position before text inserted there; else {@code null}.
-	 */
-	static @Nullable String mapStatementBefore(String anchor, Positions positions) {
-		if (anchor.isEmpty() || positions == IDENTITY) {
-			return null;
-		}
-		char c = anchor.charAt(0);
-		int start = c == 'S' || c == 'H' || c == 'W' ? 1 : Character.isDigit(c) ? 0 : -1;
-		if (start < 0) {
-			return null;
-		}
-		int end = start;
-		while (end < anchor.length()
-				&& (Character.isDigit(anchor.charAt(end)) || anchor.charAt(end) == '.')) {
-			end++;
-		}
-		String pos = anchor.substring(start, end);
-		if (pos.indexOf('.') < 0) {
-			return null;
-		}
-		return anchor.substring(0, start) + mapPositionBefore(pos, positions)
-				+ mapPositions(anchor.substring(end), positions);
-	}
-
-	/**
-	 * The start of the statement of a place in another version: the statement at the mapped
-	 * position, else one that starts where text was inserted in front of it, else the first
-	 * statement or block end after it, else the end of the function.
-	 */
-	private static DebugFrame.@Nullable Point statementStart(DebugFrame.Point p, Positions positions,
-			DebugFrame.Info info) {
-		long at;
-		long atBefore = Long.MIN_VALUE;
-		if (p.statement.equals("Z")) {
-			at = Long.MAX_VALUE;
-		}
-		else if (!p.statement.isEmpty()) {
-			at = parseMapped(p.statement, positions);
-			atBefore = parsePosition(mapPositionBefore(p.statement, positions));
-		}
-		else {
-			at = positions.map(p.line, 1);
-		}
-		DebugFrame.Point best = null;
-		long bestAt = Long.MAX_VALUE;
-		DebugFrame.Point before = null;
-		DebugFrame.Point end = null;
-		DebugFrame.Point last = null;
-		long lastAt = Long.MIN_VALUE;
-		for (DebugFrame.Point q : info.points.values()) {
-			if (q.kind == 'Z') {
+	// the start of the statement of a place in another version: the statement at the mapped
+	// position, else one that starts where text was inserted in front of it, else the first
+	// statement or block end after it, else the end of the function.
+	private static DebugInfo.@Nullable Point statementStart(DebugInfo.Point p, Positions positions,
+			DebugInfo info) {
+		Position at = p.statement.isKnown()
+				? p.statement.map(positions)
+				: new Position(p.line, 1).map(positions);
+		Position atBefore = p.statement.isKnown() ? p.statement.mapBefore(positions) : null;
+		DebugInfo.Point best = null;
+		Position bestAt = Position.END;
+		DebugInfo.Point before = null;
+		DebugInfo.Point end = null;
+		DebugInfo.Point last = null;
+		Position lastAt = Position.UNKNOWN;
+		for (DebugInfo.Point q : info.points()) {
+			if (q.kind == DebugInfo.Kind.FUNCTION_END) {
 				end = q;
 				continue;
 			}
-			if (q.kind != 'S' && q.kind != 'B') {
+			boolean statement = q.kind == DebugInfo.Kind.STATEMENT;
+			if (!statement && q.kind != DebugInfo.Kind.BLOCK_END) {
 				continue;
 			}
-			long qAt = parsePosition(q.anchor.substring(1));
-			if (q.kind == 'S' && qAt > lastAt) {
+			Position qAt = q.statement;
+			if (statement && qAt.compareTo(lastAt) > 0) {
 				last = q;
 				lastAt = qAt;
 			}
-			if (q.kind == 'S' && qAt == atBefore) {
+			if (statement && qAt.equals(atBefore)) {
 				before = q;
 			}
-			if (qAt >= at && (qAt < bestAt || (qAt == bestAt && q.kind == 'S'))) {
+			if (qAt.compareTo(at) >= 0
+					&& (qAt.compareTo(bestAt) < 0 || (qAt.equals(bestAt) && statement))) {
 				best = q;
 				bestAt = qAt;
 			}
 		}
-		if (best != null && (bestAt == at || before == null)) {
+		if (best != null && (bestAt.equals(at) || before == null)) {
 			return best;
 		}
 		if (before != null) {
@@ -919,12 +844,12 @@ public final class HotReload {
 
 	// in a swap (generation), a new local that closures share gets the variable of the call
 	// (NewLocals); newLocals gets the registers of the new locals
-	private static @Nullable Object[] registers(DebugFrame.Point p, @Nullable Object @Nullable [] old, Fn oldFn,
-			DebugFrame.Point np, Fn newFn, Positions positions, Declarations.@Nullable Generation generation,
-			Map<String, Integer> newLocals) {
+	private static @Nullable Object[] registers(DebugInfo.Point p, @Nullable Object @Nullable [] old,
+			@Nullable FunctionInfo oldFn, DebugInfo.Point np, @Nullable FunctionInfo newFn, Positions positions,
+			Declarations.@Nullable Generation generation, Map<Position, Integer> newLocals) {
 		int size = newFn != null ? newFn.registers : 0;
-		for (Integer r : np.registers.keySet()) {
-			size = Math.max(size, r + 1);
+		for (DebugInfo.Register r : np.registers) {
+			size = Math.max(size, r.index + 1);
 		}
 		@Nullable Object[] regs = new Object[size];
 		if (old == null) {
@@ -936,55 +861,57 @@ public final class HotReload {
 		}
 
 		// the old registers, by what they hold (positions mapped)
-		Map<String, Integer> byWhat = new HashMap<>();
-		List<Local> oldLocals = new ArrayList<>();
-		for (Map.Entry<Integer, String> e : p.registers.entrySet()) {
-			String what = e.getValue();
-			if (what.startsWith("L")) {
-				Local l = Local.parse(what, e.getKey());
-				l.position = mapPosition(l.position, positions);
-				oldLocals.add(l);
+		Map<Origin, Integer> byOrigin = new HashMap<>();
+		List<DebugInfo.Register> oldLocals = new ArrayList<>();
+		for (DebugInfo.Register r : p.registers) {
+			DebugInfo.Register mapped = r.map(positions);
+			if (mapped.local != null) {
+				oldLocals.add(mapped);
 			}
-			else if (!what.equals("?")) {
-				byWhat.put(mapPositions(what, positions), e.getKey());
+			else if (mapped.origin != null) {
+				byOrigin.put(mapped.origin, mapped.index);
 			}
 		}
-		List<Local> locals = new ArrayList<>();
-		Set<String> newPositions = new HashSet<>();
-		for (Map.Entry<Integer, String> e : np.registers.entrySet()) {
-			if (e.getValue().startsWith("L")) {
-				Local l = Local.parse(e.getValue(), e.getKey());
-				locals.add(l);
-				newPositions.add(l.position);
+		Set<Position> newPositions = new HashSet<>();
+		for (DebugInfo.Register r : np.registers) {
+			if (r.local != null) {
+				newPositions.add(r.local.position());
 			}
 		}
 
 		// a position that two old locals map to (one edit replaced both) tells no rename
-		Map<String, Integer> mappedTo = new HashMap<>();
-		for (Local ol : oldLocals) {
-			Integer n = mappedTo.get(ol.position);
-			mappedTo.put(ol.position, n == null ? 1 : n + 1);
+		Set<Position> mappedTo = new HashSet<>();
+		Set<Position> ambiguous = new HashSet<>();
+		for (DebugInfo.Register r : oldLocals) {
+			Position at = Objects.requireNonNull(r.local).position();
+			if (!mappedTo.add(at)) {
+				ambiguous.add(at);
+			}
 		}
-		Set<Local> used = new HashSet<>();
+		Set<DebugInfo.Register> used = new HashSet<>();
 		List<Variable> call = new ArrayList<>();
-		for (Local nl : locals) {
-			Local from = null;
+		for (DebugInfo.Register nr : np.registers) {
+			LocalInfo nl = nr.local;
+			if (nl == null) {
+				continue;
+			}
+			DebugInfo.Register from = null;
 			// the same declaration (also renamed)
-			if (!nl.position.equals("0.0")) {
-				for (Local ol : oldLocals) {
-					if (!used.contains(ol) && ol.position.equals(nl.position)
-							&& Objects.requireNonNull(mappedTo.get(ol.position)) == 1) {
-						from = ol;
+			if (nl.position().isKnown() && !ambiguous.contains(nl.position())) {
+				for (DebugInfo.Register or : oldLocals) {
+					if (!used.contains(or) && Objects.requireNonNull(or.local).position().equals(nl.position())) {
+						from = or;
 					}
 				}
 			}
 			// else by name: an old local not declared at a new one's place, the innermost
 			if (from == null) {
-				for (Local ol : oldLocals) {
-					if (!used.contains(ol) && ol.name.equals(nl.name)
-							&& (ol.position.equals("0.0") || !newPositions.contains(ol.position)
-									|| Objects.requireNonNull(mappedTo.get(ol.position)) > 1)) {
-						from = ol;
+				for (DebugInfo.Register or : oldLocals) {
+					LocalInfo ol = Objects.requireNonNull(or.local);
+					if (!used.contains(or) && ol.name().equals(nl.name())
+							&& (!ol.position().isKnown() || !newPositions.contains(ol.position())
+									|| ambiguous.contains(ol.position()))) {
+						from = or;
 					}
 				}
 			}
@@ -992,68 +919,45 @@ public final class HotReload {
 			boolean boxed = false;
 			if (from != null) {
 				used.add(from);
-				value = from.register < old.length ? old[from.register] : null;
-				boxed = from.boxed && value instanceof Variable;
+				value = from.index < old.length ? old[from.index] : null;
+				boxed = from.shared && value instanceof Variable;
 			}
-			else if (!nl.position.equals("0.0")) {
-				newLocals.put(nl.position, nl.register);
+			else if (nl.position().isKnown()) {
+				newLocals.put(nl.position(), nr.index);
 			}
-			if (nl.boxed && boxed) {
+			if (nr.shared && boxed) {
 				call.add((Variable) Objects.requireNonNull(value));
 			}
-			if (nl.boxed) {
-				regs[nl.register] = boxed ? value : new Variable(value);
+			if (nr.shared) {
+				regs[nr.index] = boxed ? value : new Variable(value);
 			}
 			else {
-				regs[nl.register] = boxed ? ((Variable) Objects.requireNonNull(value)).get() : value;
+				regs[nr.index] = boxed ? ((Variable) Objects.requireNonNull(value)).get() : value;
 			}
 		}
 
-		for (Map.Entry<Integer, String> e : np.registers.entrySet()) {
-			String what = e.getValue();
-			if (what.startsWith("L") || what.equals("?")) {
+		for (DebugInfo.Register nr : np.registers) {
+			if (nr.origin == null) {
 				continue;
 			}
-			Integer from = byWhat.get(what);
+			Integer from = byOrigin.get(nr.origin);
 			if (from != null && from < old.length) {
-				regs[e.getKey()] = old[from];
+				regs[nr.index] = old[from];
 			}
-			else if (what.startsWith("N")) {
+			else if (nr.origin.kind() == Origin.Kind.TABLE) {
 				// a table constructor new around the place: an empty table, never nil
-				regs[e.getKey()] = tableFactory.newTable();
+				regs[nr.index] = tableFactory.newTable();
 			}
 		}
 		if (generation != null && !newLocals.isEmpty()) {
 			Declarations.NewLocals nls = generation.newLocals(call);
-			for (Map.Entry<String, Integer> e : newLocals.entrySet()) {
+			for (Map.Entry<Position, Integer> e : newLocals.entrySet()) {
 				if (regs[e.getValue()] instanceof Variable) {
 					regs[e.getValue()] = nls.variable(e.getKey());
 				}
 			}
 		}
 		return regs;
-	}
-
-	/** A local in the debug info: {@code L<name>@<pos>[*]}. */
-	static final class Local {
-		final String name;
-		String position;
-		final boolean boxed;
-		final int register;
-
-		private Local(String name, String position, boolean boxed, int register) {
-			this.name = name;
-			this.position = position;
-			this.boxed = boxed;
-			this.register = register;
-		}
-
-		static Local parse(String what, int register) {
-			boolean boxed = what.endsWith("*");
-			String s = boxed ? what.substring(0, what.length() - 1) : what;
-			int at = s.indexOf('@');
-			return new Local(s.substring(1, at), s.substring(at + 1), boxed, register);
-		}
 	}
 
 	// ---------------------------------------------------------------- jumping
@@ -1074,12 +978,12 @@ public final class HotReload {
 		List<Integer> result = new ArrayList<>();
 		Cons<Coroutine> cs = Call.coroutinesOf(continuation);
 		ResumeInfo top = cs != null ? innermost(cs.car) : null;
-		DebugFrame.Info info = top != null ? DebugFrame.info(top.resumable.getClass()) : null;
+		DebugInfo info = top != null ? DebugInfo.of(top.resumable.getClass()) : null;
 		if (info == null) {
 			return result;
 		}
-		for (DebugFrame.Point p : info.points.values()) {
-			if (p.kind == 'S' && p.line == line && !result.contains(p.column)) {
+		for (DebugInfo.Point p : info.points()) {
+			if (p.kind == DebugInfo.Kind.STATEMENT && p.line == line && !result.contains(p.column)) {
 				result.add(p.column);
 			}
 		}
@@ -1107,28 +1011,28 @@ public final class HotReload {
 			return false;
 		}
 		Coroutine co = cs.car;
-		DebugFrame.Info info = DebugFrame.info(f.resumable.getClass());
+		DebugInfo info = DebugInfo.of(f.resumable.getClass());
 		if (info == null || !(f.savedState instanceof DefaultSavedState)) {
 			return false;
 		}
 		DefaultSavedState state = (DefaultSavedState) f.savedState;
-		DebugFrame.Point p = info.points.get(state.resumptionPoint());
+		DebugInfo.Point p = info.point(state.resumptionPoint());
 		if (p == null) {
 			return false;
 		}
-		DebugFrame.Point to = null;
-		for (DebugFrame.Point q : info.points.values()) {
-			if (q.kind == 'S' && q.line == line && (column <= 0 || q.column == column)
-					&& (to == null || q.column < to.column)) {
+		DebugInfo.Point to = null;
+		for (DebugInfo.Point q : info.points()) {
+			if (q.kind == DebugInfo.Kind.STATEMENT && q.line == line
+					&& (column <= 0 || q.column == column) && (to == null || q.column < to.column)) {
 				to = q;
 			}
 		}
 		if (to == null) {
 			return false;
 		}
-		Fn fn = FN.get(f.resumable.getClass());
+		FunctionInfo fn = FunctionInfo.of(f.resumable.getClass());
 		@Nullable Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY, null,
-				new HashMap<String, Integer>());
+				new HashMap<Position, Integer>());
 		// (a frame above, of a deleted function, is dropped: the call is over)
 		if (!co.replacePausedFrame(f, new ResumeInfo(f.resumable,
 				new DefaultSavedState(to.state, regs)), true)) {
@@ -1138,146 +1042,7 @@ public final class HotReload {
 		return true;
 	}
 
-	// ---------------------------------------------------------------- positions
-
-	private static final Pattern POSITION = Pattern.compile("(\\d+)\\.(\\d+)");
-
-	/** Maps every position in a description ({@code <line>.<column>}, not {@code 0.0}). */
-	static String mapPositions(String s, Positions positions) {
-		if (positions == IDENTITY || s.indexOf('.') < 0) {
-			return s;
-		}
-		Matcher m = POSITION.matcher(s);
-		StringBuffer sb = new StringBuffer();
-		while (m.find()) {
-			m.appendReplacement(sb, mapPosition(m.group(), positions));
-		}
-		m.appendTail(sb);
-		return sb.toString();
-	}
-
-	/** Maps a position {@code <line>.<column>} ({@code 0.0} stays). */
-	static String mapPosition(String pos, Positions positions) {
-		if (pos.equals("0.0") || positions == IDENTITY) {
-			return pos;
-		}
-		int dot = pos.indexOf('.');
-		if (dot < 0) {
-			return pos;
-		}
-		try {
-			long p = positions.map(Integer.parseInt(pos.substring(0, dot)),
-					Integer.parseInt(pos.substring(dot + 1)));
-			return (p >>> 32) + "." + (int) p;
-		}
-		catch (NumberFormatException ex) {
-			return pos;
-		}
-	}
-
-	/** Maps a position {@code <line>.<column>} with {@link Positions#mapBefore(int, int)}. */
-	static String mapPositionBefore(String pos, Positions positions) {
-		if (pos.equals("0.0") || positions == IDENTITY) {
-			return pos;
-		}
-		int dot = pos.indexOf('.');
-		if (dot < 0) {
-			return pos;
-		}
-		try {
-			long p = positions.mapBefore(Integer.parseInt(pos.substring(0, dot)),
-					Integer.parseInt(pos.substring(dot + 1)));
-			return (p >>> 32) + "." + (int) p;
-		}
-		catch (NumberFormatException ex) {
-			return pos;
-		}
-	}
-
-	private static long parseMapped(String pos, Positions positions) {
-		return parsePosition(mapPosition(pos, positions));
-	}
-
-	static long parsePosition(String pos) {
-		int end = 0;
-		while (end < pos.length() && (Character.isDigit(pos.charAt(end)) || pos.charAt(end) == '.')) {
-			end++;
-		}
-		String s = pos.substring(0, end);
-		int dot = s.indexOf('.');
-		if (dot < 0) {
-			return Long.MAX_VALUE;
-		}
-		return position(Integer.parseInt(s.substring(0, dot)), Integer.parseInt(s.substring(dot + 1)));
-	}
-
-	// ---------------------------------------------------------------- class info
-
-	/** The description of a compiled function ({@link #FUNCTION_FIELD_NAME}). */
-	static final class Fn {
-		final String position;
-		final String name;
-		final boolean vararg;
-		final int registers;
-		/** The upvalues in the constructor's order: field, name, declaration position. */
-		final List<String[]> upvalues = new ArrayList<>();
-		final List<String> nested = new ArrayList<>();
-		final List<Declarations.Declaration> declarations = new ArrayList<>();
-
-		Fn(String encoded) {
-			// <origin>;<vararg>;<registers>;<upvalues>;<nested>;<declarations>: the name in the
-			// origin may have a ';' (t["a;b"] = function ... end), the other parts have none
-			String[] parts = new String[6];
-			int end = encoded.length();
-			for (int i = 5; i > 0; i--) {
-				int semicolon = encoded.lastIndexOf(';', end - 1);
-				parts[i] = encoded.substring(semicolon + 1, end);
-				end = semicolon;
-			}
-			parts[0] = encoded.substring(0, end);
-			String origin = parts[0];
-			int bar = origin.indexOf('|');
-			position = bar >= 0 ? origin.substring(0, bar) : origin;
-			name = bar >= 0 ? origin.substring(bar + 1) : "";
-			vararg = parts[1].equals("1");
-			registers = Integer.parseInt(parts[2]);
-			if (!parts[3].isEmpty()) {
-				for (String u : parts[3].split(",")) {
-					int eq = u.indexOf('=');
-					int at = u.lastIndexOf('@');
-					upvalues.add(new String[] {
-							u.substring(0, eq), u.substring(eq + 1, at), u.substring(at + 1) });
-				}
-			}
-			if (!parts[4].isEmpty()) {
-				Collections.addAll(nested, parts[4].split(","));
-			}
-			if (!parts[5].isEmpty()) {
-				for (String d : parts[5].split(",")) {
-					declarations.add(new Declarations.Declaration(d));
-				}
-			}
-		}
-	}
-
-	/** The class info of a function compiled with debug hooks, or {@code null}. */
-	static Fn fn(Class<?> type) {
-		return FN.get(type);
-	}
-
-	private static final ClassValue<Fn> FN = new ClassValue<Fn>() {
-		@Override
-		protected @Nullable Fn computeValue(Class<?> type) {
-			try {
-				Field f = type.getField(FUNCTION_FIELD_NAME);
-				Object v = f.get(null);
-				return v instanceof String ? new Fn((String) v) : null;
-			}
-			catch (NoSuchFieldException | IllegalAccessException | RuntimeException ex) {
-				return null;
-			}
-		}
-	};
+	// ---------------------------------------------------------------- versions
 
 	private static final ClassValue<Field> SWAP_FIELD = new ClassValue<Field>() {
 		@Override
@@ -1338,7 +1103,7 @@ public final class HotReload {
 		final Declarations.Generation generation;
 		// the functions around the new version, the innermost first
 		private final List<Class<?>> outer;
-		private final Fn newFn;
+		private final FunctionInfo newFn;
 		/** Per upvalue of the new version: the old version's field that holds it, or null. */
 		private final @Nullable Field[] from;
 		private final @Nullable Constructor<?> constructor;
@@ -1350,33 +1115,31 @@ public final class HotReload {
 			this.positions = Objects.requireNonNull(positions);
 			this.generation = Objects.requireNonNull(generation);
 			this.outer = Objects.requireNonNull(outer);
-			Fn oldFn = FN.get(old);
-			Fn newFn = FN.get(next);
-			this.newFn = newFn;
+			FunctionInfo oldFn = Objects.requireNonNull(FunctionInfo.of(old));
+			this.newFn = Objects.requireNonNull(FunctionInfo.of(next));
 			from = new Field[newFn.upvalues.size()];
 			boolean[] taken = new boolean[oldFn.upvalues.size()];
 			for (int i = 0; i < from.length; i++) {
-				String[] nu = newFn.upvalues.get(i);
+				LocalInfo nl = newFn.upvalues.get(i).local;
 				int match = -1;
 				// the same declaration (also renamed)
-				if (!nu[2].equals("0.0")) {
+				if (nl.position().isKnown()) {
 					for (int j = 0; j < oldFn.upvalues.size() && match < 0; j++) {
-						String[] ou = oldFn.upvalues.get(j);
-						if (!taken[j] && mapPosition(ou[2], positions).equals(nu[2])) {
+						if (!taken[j]
+								&& oldFn.upvalues.get(j).local.position().map(positions).equals(nl.position())) {
 							match = j;
 						}
 					}
 				}
 				// else by name (_ENV too)
 				for (int j = 0; j < oldFn.upvalues.size() && match < 0; j++) {
-					String[] ou = oldFn.upvalues.get(j);
-					if (!taken[j] && ou[1].equals(nu[1])) {
+					if (!taken[j] && oldFn.upvalues.get(j).local.name().equals(nl.name())) {
 						match = j;
 					}
 				}
 				if (match >= 0) {
 					taken[match] = true;
-					from[i] = field(old, oldFn.upvalues.get(match)[0]);
+					from[i] = field(old, oldFn.upvalues.get(match).field);
 				}
 			}
 			Constructor<?> ctor = null;
@@ -1408,13 +1171,9 @@ public final class HotReload {
 		// ones)
 		void addNewUpvalues(List<NewUpvalue> result) {
 			for (int i = 0; i < from.length; i++) {
-				String field = newFn.upvalues.get(i)[0];
-				String name = newFn.upvalues.get(i)[1];
-				if (from[i] == null && !field.startsWith("$") && !name.equals("_ENV")) {
-					String p = newFn.position;
-					int dot = p.indexOf('.');
-					int line = Integer.parseInt(dot >= 0 ? p.substring(0, dot) : p);
-					result.add(new NewUpvalue(newFn.name, line, name, newFn.upvalues.get(i)[2]));
+				FunctionInfo.Upvalue u = newFn.upvalues.get(i);
+				if (from[i] == null && !u.isKept() && !u.local.name().equals("_ENV")) {
+					result.add(new NewUpvalue(newFn, u.local));
 				}
 			}
 		}
@@ -1445,16 +1204,17 @@ public final class HotReload {
 		// a local new in an enclosing function is the one of the call the old closure was made in
 		// (NewLocals, found through the locals of that call that it has); else a new one
 		private Variable newVariable(Object old, int index) throws IllegalAccessException {
-			String position = newFn.upvalues.get(index)[2];
-			if (!position.equals("0.0")) {
+			Position position = newFn.upvalues.get(index).local.position();
+			if (position.isKnown()) {
 				for (Class<?> c : outer) {
-					Set<String> locals = Declarations.LOCALS.get(c);
-					if (locals.contains(position)) {
+					DebugInfo info = DebugInfo.of(c);
+					if (info != null && info.locals().contains(position)) {
 						List<Variable> call = new ArrayList<>();
 						for (int i = 0; i < from.length; i++) {
 							Field f = from[i];
 							Object v = f != null ? f.get(old) : null;
-							if (v instanceof Variable && locals.contains(newFn.upvalues.get(i)[2])) {
+							if (v instanceof Variable
+									&& info.locals().contains(newFn.upvalues.get(i).local.position())) {
 								call.add((Variable) v);
 							}
 						}
@@ -1465,6 +1225,5 @@ public final class HotReload {
 			return new Variable(null);
 		}
 	}
-
 
 }

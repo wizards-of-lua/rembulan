@@ -27,8 +27,8 @@ import java.lang.reflect.Field;
 public final class FunctionDefinition {
 
 	/**
-	 * The name of the constant string field of a compiled function that holds its definition:
-	 * {@code <line>:<last line>:<parameters>:<vararg>}, {@code vararg} {@code 1} or {@code 0}.
+	 * The name of the constant string field of a compiled function that holds its definition
+	 * ({@link #encode(int, int, int, boolean)}).
 	 */
 	public static final String FIELD_NAME = "$defined";
 
@@ -53,6 +53,20 @@ public final class FunctionDefinition {
 		this.lastLine = Integer.parseInt(parts[1]);
 		this.params = Integer.parseInt(parts[2]);
 		this.vararg = parts[3].equals("1");
+	}
+
+	/**
+	 * Returns the definition of a function as a string:
+	 * {@code <line>:<last line>:<parameters>:<vararg>}, {@code vararg} {@code 1} or {@code 0}.
+	 *
+	 * @param line  the line where it is defined, 0 for a main chunk
+	 * @param lastLine  the line of its {@code end}, 0 for a main chunk
+	 * @param params  the number of its parameters
+	 * @param vararg  whether it takes a variable number of arguments
+	 * @return  the string
+	 */
+	public static String encode(int line, int lastLine, int params, boolean vararg) {
+		return line + ":" + lastLine + ":" + params + ":" + (vararg ? 1 : 0);
 	}
 
 	/**

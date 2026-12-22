@@ -48,7 +48,7 @@ public final class SuspendedCallers extends Throwable {
 
 	/**
 	 * The name of the static string field of a compiled function with the line of each of its
-	 * resumption points: {@code <state>:<line>}, separated by {@code ';'}.
+	 * resumption points ({@link #encodeLines(Map)}).
 	 */
 	public static final String LINES_FIELD_NAME = "$resumeLines";
 
@@ -153,6 +153,21 @@ public final class SuspendedCallers extends Throwable {
 				: null;
 		return new StackTraceElement(type.getName(), "run", lines.chunkName,
 				line != null ? line : -1);
+	}
+
+	/**
+	 * Returns the lines of the resumption points of a compiled function as a string:
+	 * {@code <state>:<line>}, separated by {@code ';'}.
+	 *
+	 * @param lines  the line of each resumption point, by its state
+	 * @return  the string
+	 */
+	public static String encodeLines(Map<Integer, Integer> lines) {
+		StringBuilder sb = new StringBuilder();
+		for (Map.Entry<Integer, Integer> e : lines.entrySet()) {
+			sb.append(sb.length() > 0 ? ";" : "").append(e.getKey()).append(':').append(e.getValue());
+		}
+		return sb.toString();
 	}
 
 	/** The chunk and the lines of the resumption points of a compiled function. */

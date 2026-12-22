@@ -16,6 +16,7 @@
 
 package net.sandius.rembulan.compiler.ir;
 
+import net.sandius.rembulan.runtime.Origin;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -28,7 +29,7 @@ public class Call extends BodyNode {
 
 	private final int line;
 	private final int column;
-	private final @Nullable String site;
+	private final @Nullable Origin site;
 	private final int endLine;
 	private final int endColumn;
 
@@ -45,7 +46,7 @@ public class Call extends BodyNode {
 	 * @param column  the column where the call starts, or 0
 	 * @param site  which call of its statement this is (see below), or {@code null}
 	 */
-	public Call(MultiVal dest, Val fn, VList args, int column, @Nullable String site) {
+	public Call(MultiVal dest, Val fn, VList args, int column, @Nullable Origin site) {
 		this(dest, fn, args, 0, column, site, 0, 0);
 	}
 
@@ -64,7 +65,7 @@ public class Call extends BodyNode {
 	 *                 a debugger stops after the call has returned), or 0 if unknown
 	 * @param endColumn  the column right after the arguments, or 0
 	 */
-	public Call(MultiVal dest, Val fn, VList args, int line, int column, @Nullable String site, int endLine,
+	public Call(MultiVal dest, Val fn, VList args, int line, int column, @Nullable Origin site, int endLine,
 			int endColumn) {
 		this.dest = Objects.requireNonNull(dest);
 		this.fn = Objects.requireNonNull(fn);
@@ -120,7 +121,7 @@ public class Call extends BodyNode {
 	 *
 	 * @return  the call site, or {@code null}
 	 */
-	public @Nullable String site() {
+	public @Nullable Origin site() {
 		return site;
 	}
 

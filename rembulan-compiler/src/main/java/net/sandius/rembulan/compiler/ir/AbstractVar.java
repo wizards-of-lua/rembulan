@@ -16,33 +16,6 @@
 
 package net.sandius.rembulan.compiler.ir;
 
-import org.jspecify.annotations.Nullable;
-
-import java.util.Objects;
-
 public abstract class AbstractVar {
-
-	private @Nullable String origin;
-
-	/**
-	 * Code compiled with debug hooks: where the local this variable stands for is declared
-	 * ({@code <line>.<column>} of its name; for an upvalue, of the local it captures), or what
-	 * a hidden variable is (such as the counter of a loop), for a debugger that carries it over
-	 * to another version of the code; {@code null} if unknown.
-	 *
-	 * @return  the origin, or {@code null}
-	 */
-	public @Nullable String origin() {
-		return origin;
-	}
-
-	/**
-	 * Sets the origin (see {@link #origin()}).
-	 *
-	 * @param origin  the origin
-	 */
-	public void setOrigin(String origin) {
-		this.origin = Objects.requireNonNull(origin);
-	}
 
 }

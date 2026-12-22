@@ -41,7 +41,9 @@ import net.sandius.rembulan.impl.DefaultSavedState;
 import net.sandius.rembulan.runtime.DebugFrame;
 import net.sandius.rembulan.runtime.DebugHooks;
 import net.sandius.rembulan.runtime.FunctionDefinition;
+import net.sandius.rembulan.runtime.FunctionInfo;
 import net.sandius.rembulan.runtime.HotReload;
+import net.sandius.rembulan.runtime.LocalInfo;
 import net.sandius.rembulan.runtime.SuspendedCallers;
 import net.sandius.rembulan.util.ByteVector;
 import org.jspecify.annotations.Nullable;
@@ -306,17 +308,17 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 
 	/** Where the function is defined, and its parameters ({@link FunctionDefinition#FIELD_NAME}). */
 	private String definition() {
-		int line = fn.id().isRoot() ? 0 : fn.line();
-		return line + ":" + (fn.id().isRoot() ? 0 : fn.endLine()) + ":" + fn.params().size() + ":"
-				+ (fn.hasVarargParameter() ? 1 : 0);
+		boolean root = fn.id().isRoot();
+		return FunctionDefinition.encode(root ? 0 : fn.source().line(), root ? 0 : fn.source().endLine(),
+				fn.params().size(), fn.source().hasVarargParameter());
 	}
 
 	/** The description of the function for a hot reload ({@link HotReload#FUNCTION_FIELD_NAME}). */
-	private void describeFunction() {
-		List<String> upvalues = new ArrayList<>();
+	FunctionInfo functionInfo() {
+		List<FunctionInfo.Upvalue> upvalues = new ArrayList<>();
 		for (UpVar uv : fn.upvals()) {
-			upvalues.add(getUpvalueFieldName(uv) + "=" + uv.name().value() + "@"
-					+ (uv.origin() != null ? uv.origin() : "0.0"));
+			upvalues.add(new FunctionInfo.Upvalue(getUpvalueFieldName(uv),
+					new LocalInfo(uv.name().value(), fn.source().positionOf(uv))));
 		}
 		List<String> nested = new ArrayList<>();
 		for (Iterator<BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
@@ -329,8 +331,8 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 				}
 			}
 		}
-		debugInfo.function(fn.origin() != null ? fn.origin() : "0.0|", fn.isVararg(),
-				slots.numSlots() + (fn.isVararg() ? 1 : 0), upvalues, nested, fn.declarations());
+		return new FunctionInfo(fn.source().position(), fn.source().name(), fn.isVararg(),
+				slots.numSlots() + (fn.isVararg() ? 1 : 0), upvalues, nested, fn.source().declarations());
 	}
 
 	private static String preferredUpvalueName(UpVar uv) {
@@ -406,7 +408,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 				Type.getDescriptor(String.class),
 				null,
 				definition()));
-		if (debugInfo.hasResumptionLines()) {
+		if (!debugInfo.resumptionLines().isEmpty()) {
 			// set in the static initialiser: it may be longer than a constant string can be
 			classNode.fields.add(new FieldNode(
 					ACC_PUBLIC + ACC_FINAL + ACC_STATIC,
@@ -449,7 +451,6 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 					Type.getDescriptor(Object.class),
 					null,
 					null));
-			describeFunction();
 		}
 
 		ConstructorMethod ctor = new ConstructorMethod(this);

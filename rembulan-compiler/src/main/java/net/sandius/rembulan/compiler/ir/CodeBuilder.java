@@ -17,6 +17,8 @@
 package net.sandius.rembulan.compiler.ir;
 
 import net.sandius.rembulan.parser.util.Util;
+import net.sandius.rembulan.runtime.Origin;
+import net.sandius.rembulan.runtime.Position;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -120,9 +122,9 @@ public class CodeBuilder {
 	 *
 	 * @param label  the label
 	 * @param column  the column of the loop statement
-	 * @param anchor  the loop, {@code H<line>.<column>}
+	 * @param anchor  the loop
 	 */
-	public void addLoopHead(Label label, int column, String anchor) {
+	public void addLoopHead(Label label, int column, Origin anchor) {
 		pendingColumn = column;
 		pendingAnchor = Objects.requireNonNull(anchor);
 		try {
@@ -135,42 +137,43 @@ public class CodeBuilder {
 	}
 
 	private int pendingColumn;
-	private @Nullable String pendingAnchor;
+	private @Nullable Origin pendingAnchor;
 
 	/** Code compiled with debug hooks: the statement whose blocks start now, or null. */
-	private @Nullable String blockAnchor;
+	private @Nullable Origin blockAnchor;
 	/** How many blocks each statement has started. */
-	private final Map<String, Integer> blockCounts = new HashMap<>();
+	private final Map<Origin, Integer> blockCounts = new HashMap<>();
 
 	/**
-	 * Code compiled with debug hooks: the blocks that start from now on are in this statement
-	 * (their lines get the anchor {@code <statement>~<n>}, for the n-th block), until it is set
-	 * again.
+	 * Code compiled with debug hooks: the blocks that start from now on are in the statement of
+	 * this one (their lines get the anchor {@code first.at(n)}, for the n-th block), until it is
+	 * set again.
 	 *
-	 * @param statement  {@code W<line>.<column>#<shape>} of the statement, or {@code null}
+	 * @param first  the first block of the statement, or {@code null}
 	 */
-	public void setBlockAnchor(@Nullable String statement) {
-		this.blockAnchor = statement;
+	public void setBlockAnchor(@Nullable Origin first) {
+		this.blockAnchor = first;
 	}
 
 	/**
-	 * Returns the statement whose blocks start now ({@link #setBlockAnchor(String)}).
+	 * Returns the first block of the statement whose blocks start now
+	 * ({@link #setBlockAnchor(Origin)}).
 	 *
-	 * @return  the statement, or {@code null}
+	 * @return  the block, or {@code null}
 	 */
-	public @Nullable String blockAnchor() {
+	public @Nullable Origin blockAnchor() {
 		return blockAnchor;
 	}
 
 	/**
 	 * Code compiled with debug hooks: the end of a function without a return statement, a place
-	 * where a debugger may resume the code (anchor {@code Z}).
+	 * where a debugger may resume the code.
 	 */
 	public void atFunctionEnd() {
 		if (scope == null || currentLine <= 0) {
 			return;
 		}
-		pendingAnchor = "Z";
+		pendingAnchor = Origin.FUNCTION_END;
 		try {
 			addLine(currentLine, false);
 		}
@@ -181,8 +184,7 @@ public class CodeBuilder {
 
 	/**
 	 * Code compiled with debug hooks: the end of a block, a place where a debugger may resume
-	 * the code (anchor {@code B<line>.<column>}, the position of the token that ends the block).
-	 * Doesn't change the current line.
+	 * the code. Doesn't change the current line.
 	 *
 	 * @param line  the line of the token that ends the block
 	 * @param column  its column
@@ -192,7 +194,7 @@ public class CodeBuilder {
 			return;
 		}
 		pendingColumn = column;
-		pendingAnchor = "B" + line + "." + column;
+		pendingAnchor = Origin.blockEnd(new Position(line, column));
 		try {
 			add(new Line(line, Collections.unmodifiableList(new ArrayList<>(scope.get())), false,
 					pendingColumn, pendingAnchor));
@@ -235,7 +237,7 @@ public class CodeBuilder {
 				Integer n = blockCounts.get(blockAnchor);
 				int k = n != null ? n : 0;
 				blockCounts.put(blockAnchor, k + 1);
-				pendingAnchor = blockAnchor + "~" + k;
+				pendingAnchor = blockAnchor.at(k);
 				try {
 					addLine(currentLine, false);
 				}
@@ -250,7 +252,7 @@ public class CodeBuilder {
 
 		if (firstRound != null) {
 			// a block of its own (like any block in a statement), without the head's anchor
-			String anchor = pendingAnchor;
+			Origin anchor = pendingAnchor;
 			int column = pendingColumn;
 			pendingAnchor = null;
 			pendingColumn = 0;
@@ -312,7 +314,7 @@ public class CodeBuilder {
 			return;
 		}
 		pendingColumn = column;
-		pendingAnchor = "S" + line + "." + column;
+		pendingAnchor = Origin.statement(new Position(line, column));
 		try {
 			boolean newLine = line != currentLine;
 			currentLine = line;
