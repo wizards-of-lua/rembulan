@@ -192,9 +192,10 @@ public class RegisterLimitTest {
 			String message = ex.getLuaStyleErrorMessage();
 			assertFalse(ex.isPartialInputError());
 			// register 253 (the limit 252 of a function, plus one) is first needed by a local in
-			// line 3 + 252 - 1: t and v1..v251 fill registers 1..252 (t: line 3, v<i>: line 3 + i)
+			// line 3 + 252 - 1: t and v1..v251 fill registers 1..252 (t: line 3, v<i>: line 3 + i);
+			// 302 in all: the locals are in scope at the return statement, which needs one more
 			assertTrue(message, message.startsWith("big.lua:" + (3 + 252 - 1 + 1) + ": too many local variables "
-					+ "in function 'M.big' (line 2) for debugging (301 registers, limit is 252)"));
+					+ "in function 'M.big' (line 2) for debugging (302 registers, limit is 252)"));
 		}
 	}
 

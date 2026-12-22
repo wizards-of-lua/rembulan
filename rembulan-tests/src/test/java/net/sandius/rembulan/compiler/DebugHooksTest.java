@@ -244,6 +244,26 @@ public class DebugHooksTest extends TestBase {
 	}
 
 	@Test
+	public void test_c2_the_locals_of_a_block_are_in_scope_at_its_return_statement()
+			throws Exception {
+		LuaFunction main = compile("return.lua", String.join("\n", //
+				"local function f()", //   1
+				"  local x = 10", //       2
+				"  local y = 20", //       3
+				"  return y", //           4
+				"end", //                  5
+				"return f()")); //         6
+		breakAt("return.lua", 4);
+		Continuation cont = runToPause(main);
+		DebugFrame f = DebugFrame.of(cont).get(0);
+		assertThat(f.line).isEqualTo(4);
+		// x isn't used any more, but the block hasn't ended
+		assertThat(new ArrayList<>(f.locals.keySet())).containsExactly("x", "y");
+		assertThat(f.locals.get("x")).isEqualTo(10L);
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 20L });
+	}
+
+	@Test
 	public void test_d_a_local_shadows_another_of_the_same_name() throws Exception {
 		LuaFunction main = compile("shadow.lua", String.join("\n", //
 				"local x = 1", //       1

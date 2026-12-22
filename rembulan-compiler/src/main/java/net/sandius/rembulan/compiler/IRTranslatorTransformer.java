@@ -1117,11 +1117,12 @@ class IRTranslatorTransformer extends Transformer {
 	 * Translates the statements of a block. If {@code localsEndBeforeTrailingLabels}, the locals
 	 * declared since {@code mark} go out of scope after the block's last statement that is not a
 	 * label or goto, as in {@code LabelResolutionTransformer}: a goto may jump to a label at the
-	 * end of a block past a local, which is then not in scope at that label.
+	 * end of a block past a local, which is then not in scope at that label. A block that ends
+	 * with a return statement has no such labels: its locals are in scope there.
 	 */
 	private void blockStatements(Block b, int mark, boolean localsEndBeforeTrailingLabels) {
 		Statement localScopeEnd = null;
-		if (localsEndBeforeTrailingLabels) {
+		if (localsEndBeforeTrailingLabels && b.returnStatement() == null) {
 			for (BodyStatement bs : b.statements()) {
 				if (!(bs instanceof LabelStatement || bs instanceof GotoStatement)) {
 					localScopeEnd = bs;
