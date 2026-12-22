@@ -593,10 +593,11 @@ public final class TableLib {
 			}
 		}
 
-		// the meter charges the work, so that the scheduler can stop a call that takes too long
+		// the meter charges the work before it starts, so that the scheduler can stop a call that
+		// would take too long, with the table unchanged
 		private static void rawInsert(Table t, long pos, long len, @Nullable Object value, WorkMeter meter) {
+			meter.steps(len + 1 - pos);
 			for (long k = len + 1; k > pos; k--) {
-				meter.step();
 				t.rawset(k, t.rawget(k - 1));
 			}
 			t.rawset(pos, value);
@@ -867,22 +868,20 @@ public final class TableLib {
 
 			if (a1 instanceof Table && a2 instanceof Table
 					&& !TableUtil.hasIndexMetamethod((Table) a1) && !TableUtil.hasNewIndexMetamethod((Table) a2)) {
-				// raw case; the meter charges the work, so that the scheduler can stop
-				// a call that takes too long
+				// raw case; the meter charges the work before it starts, so that the scheduler can
+				// stop a call that would take too long, with the table unchanged
 				Table src = (Table) a1;
 				Table dst = (Table) a2;
-				WorkMeter meter = WorkMeter.forTableMoves(context);
+				WorkMeter.forTableMoves(context).steps(num);
 				if (overlap) {
 					// same destination, range overlap
 					for (long idx = num - 1; idx >= 0; idx--) {
-						meter.step();
 						dst.rawset(t + idx, src.rawget(f + idx));
 					}
 				}
 				else {
 					// different destination, or no range overlap
 					for (long idx = 0; idx < num; idx++) {
-						meter.step();
 						dst.rawset(t + idx, src.rawget(f + idx));
 					}
 				}
@@ -1025,7 +1024,8 @@ public final class TableLib {
 			}
 		}
 
-		// the meter charges the work, so that the scheduler can stop a call that takes too long
+		// the meter charges the work before it starts, so that the scheduler can stop a call that
+		// would take too long, with the table unchanged
 		private static @Nullable Object rawRemove(Table t, long pos, long len, WorkMeter meter) {
 			Object result = t.rawget(pos);
 
@@ -1035,8 +1035,8 @@ public final class TableLib {
 			}
 			else {
 				// shift down t[pos+1],...,t[len]; erase t[len]
+				meter.steps(len - pos);
 				for (long k = pos + 1; k <= len; k++) {
-					meter.step();
 					t.rawset(k - 1, t.rawget(k));
 				}
 				t.rawset(len, null);

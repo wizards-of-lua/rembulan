@@ -129,6 +129,9 @@ public final class WorkMeter {
 
 	private static final long UNITS_PER_CHARGE = 50L * UNITS_PER_TICK;
 
+	// the most that fits in the count, on top of what has not been charged yet
+	private static final long MAX_UNITS = Long.MAX_VALUE - UNITS_PER_CHARGE;
+
 	/**
 	 * The fewest ticks that {@link #charge(ExecutionContext, long)} registers: less work isn't
 	 * worth the two calls to the scheduler.
@@ -281,7 +284,7 @@ public final class WorkMeter {
 
 	/** Counts {@code n} steps of the meter's main kind of work. */
 	public void steps(long n) {
-		add(n * unitsPerStep);
+		add(Math.min(n, MAX_UNITS / unitsPerStep) * unitsPerStep);
 	}
 
 	/** Counts {@code bytes} bytes appended in one piece to a string being built. */

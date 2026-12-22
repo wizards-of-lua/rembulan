@@ -336,6 +336,29 @@ public class LibraryWorkTicksTest extends TestBase {
 	}
 
 	@Test
+	public void test_stopped_table_functions_leave_the_table_unchanged() throws Exception {
+		// 100,000 elements, 25,000 ticks for each call
+		String[] calls = { "table.insert, t, 1, 0", "table.remove, t, 1", "table.move, t, 1, 100000, 2",
+				"table.move, t, 2, 100000, 1" };
+		for (String call : calls) {
+			Object[] actual = run(new Scheduler(20000),
+					"local t = {} for i = 1, 100000 do t[i] = i end\n"
+							+ "local ok, message = pcall(" + call + ")\n"
+							+ "local moved = 0 for i = 1, 100000 do if t[i] ~= i then moved = moved + 1 end end\n"
+							+ "return ok, message, moved, #t");
+			assertThat(actual).as(call).isEqualTo(new Object[] { false, STOPPED, 0L, 100000L });
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void test_table_move_of_the_most_elements_is_stopped() throws Exception {
+		Object[] actual = run(new Scheduler(50000),
+				"local t = {1, 2, 3} local ok, message = pcall(table.move, t, 1, math.maxinteger - 1, 2)\n"
+						+ "return ok, message, #t");
+		assertThat(actual).isEqualTo(new Object[] { false, STOPPED, 3L });
+	}
+
+	@Test
 	public void test_table_insert_and_remove_charge_the_shift() throws Exception {
 		Scheduler scheduler = new Scheduler(Long.MAX_VALUE);
 		Object[] actual = run(scheduler,
