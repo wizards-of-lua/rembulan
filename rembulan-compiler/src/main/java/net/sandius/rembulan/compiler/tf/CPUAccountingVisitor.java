@@ -59,7 +59,7 @@ class CPUAccountingVisitor extends CodeTransformerVisitor {
 
 	}
 
-	public static final Account INITIALISE = new Account() {
+	public static class Initialise extends Account {
 		@Override
 		public void cpuNode(CPUWithdraw node) {
 			// no-op
@@ -80,9 +80,9 @@ class CPUAccountingVisitor extends CodeTransformerVisitor {
 			// no-op
 		}
 
-	};
+	}
 
-	public static final Account COLLECT = new Account() {
+	public static class Collect extends Account {
 		@Override
 		public void cpuNode(CPUWithdraw node) {
 			add(node.cost());
@@ -103,7 +103,7 @@ class CPUAccountingVisitor extends CodeTransformerVisitor {
 			// no-op
 		}
 
-	};
+	}
 
 	private static class Visitor extends DefaultNodeActionVisitor {
 
