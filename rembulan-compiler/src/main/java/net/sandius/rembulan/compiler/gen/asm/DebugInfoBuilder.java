@@ -126,9 +126,10 @@ public class DebugInfoBuilder {
 
 	/** Sets the description of the function ({@value HotReload#FUNCTION_FIELD_NAME}). */
 	void function(String origin, boolean vararg, int registers, List<String> upvalues,
-			List<String> nested) {
+			List<String> nested, List<String> declarations) {
 		function = origin + ";" + (vararg ? 1 : 0) + ";" + registers + ";"
-				+ String.join(",", upvalues) + ";" + String.join(",", nested);
+				+ String.join(",", upvalues) + ";" + String.join(",", nested) + ";"
+				+ String.join(",", declarations);
 	}
 
 	String function() {

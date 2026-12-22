@@ -116,6 +116,13 @@ class IRTranslatorTransformer extends Transformer {
 	private boolean functionVarargParameter = true;
 	/** The source info of this function (its {@code function} keyword), or null for the main chunk. */
 	private @Nullable SourceInfo functionSource;
+	// with debug hooks: the declarations without side effects (IRFunc.declarations()); where the
+	// block being translated ends (Z: with the function); the local of a local function
+	// statement and the statement, until its function is assigned
+	private final List<String> pureDeclarations = new ArrayList<>();
+	private String blockEnd = "Z";
+	private @Nullable Variable localFunction;
+	private @Nullable SourceInfo localFunctionStatement;
 
 	private IRTranslatorTransformer(ModuleBuilder moduleBuilder, FunctionId id,
 			@Nullable SourcePositions parserPositions, boolean debugHooks, Map<Variable, SourceInfo> declarations) {
@@ -309,6 +316,106 @@ class IRTranslatorTransformer extends Transformer {
 		}
 	}
 
+	// a function, a literal other than nil or {} as a declaration gives it
+	// (HotReload.FUNCTION_FIELD_NAME); null for any other expression
+	private static @Nullable String pureValue(Expr e) {
+		if (e instanceof FunctionDefExpr) {
+			return "f" + pos(((FunctionDefExpr) e).sourceInfo());
+		}
+		if (e instanceof TableConstructorExpr) {
+			return ((TableConstructorExpr) e).fields().isEmpty() ? "t" : null;
+		}
+		Expr x = e;
+		boolean negative = false;
+		if (e instanceof UnaryOperationExpr && ((UnaryOperationExpr) e).op() == Operator.Unary.UNM) {
+			x = ((UnaryOperationExpr) e).arg();
+			negative = true;
+		}
+		if (!(x instanceof LiteralExpr)) {
+			return null;
+		}
+		Literal l = ((LiteralExpr) x).value();
+		if (l instanceof Numeral.IntegerNumeral) {
+			long v = ((Numeral.IntegerNumeral) l).value();
+			return "i" + (negative ? -v : v);
+		}
+		if (l instanceof Numeral.FloatNumeral) {
+			double v = ((Numeral.FloatNumeral) l).value();
+			return "d" + Long.toHexString(Double.doubleToRawLongBits(negative ? -v : v));
+		}
+		if (negative) {
+			return null;
+		}
+		if (l instanceof BooleanLiteral) {
+			return ((BooleanLiteral) l).value() ? "b1" : "b0";
+		}
+		if (l instanceof StringLiteral) {
+			StringBuilder sb = new StringBuilder("s");
+			for (byte b : ((StringLiteral) l).value().getBytes()) {
+				sb.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+			}
+			return sb.toString();
+		}
+		return null;
+	}
+
+	// a local function statement is a local without a value, then the assignment of its function
+	private void pureLocals(List<Variable> vs, List<Expr> exprs, @Nullable SourceInfo statement) {
+		for (int i = 0; i < vs.size() && i < exprs.size(); i++) {
+			String value = pureValue(exprs.get(i));
+			SourceInfo at = declarations.get(vs.get(i));
+			if (value != null && at != null) {
+				pureDeclarations.add("L" + pos(at) + ":" + value);
+			}
+		}
+		localFunction = exprs.isEmpty() && vs.size() == 1 ? vs.get(0) : null;
+		localFunctionStatement = statement;
+	}
+
+	// a value without side effects assigned to a field, or the function of a local function
+	private void pureAssignment(LValueExpr target, Expr expr, @Nullable SourceInfo statement) {
+		String value = pureValue(expr);
+		if (value == null) {
+			return;
+		}
+		if (target instanceof VarExpr) {
+			ResolvedVariable rv = TranslationUtils.resolved((VarExpr) target);
+			SourceInfo at = declarations.get(rv.variable());
+			if (!rv.isUpvalue() && rv.variable() == localFunction && at != null
+					&& Objects.equals(statement, localFunctionStatement)) {
+				pureDeclarations.add("L" + pos(at) + ":" + value);
+			}
+			return;
+		}
+		String field = fieldPath(target);
+		if (field != null && statementStart != null) {
+			pureDeclarations.add("A" + pos(statementStart) + ":" + blockEnd + ":" + field + ":" + value);
+		}
+	}
+
+	// L<name>@<pos> or U<name>@<pos>, then /<key> per key; null if a key is not a name
+	private @Nullable String fieldPath(Expr target) {
+		if (target instanceof VarExpr) {
+			ResolvedVariable rv = TranslationUtils.resolved((VarExpr) target);
+			return (rv.isUpvalue() ? "U" : "L") + rv.variable().name().value() + "@"
+					+ pos(declarations.get(rv.variable()));
+		}
+		if (target instanceof IndexExpr) {
+			IndexExpr ie = (IndexExpr) target;
+			if (!(ie.key() instanceof LiteralExpr)
+					|| !(((LiteralExpr) ie.key()).value() instanceof StringLiteral)) {
+				return null;
+			}
+			String key = ((StringLiteral) ((LiteralExpr) ie.key()).value()).value().toString();
+			if (!key.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+				return null;
+			}
+			String object = fieldPath(ie.object());
+			return object != null ? object + "/" + key : null;
+		}
+		return null;
+	}
+
 	/**
 	 * Code compiled with debug hooks: a statement starts; outside them, nothing.
 	 *
@@ -366,7 +473,8 @@ class IRTranslatorTransformer extends Transformer {
 				vararg,
 				Collections.unmodifiableList(upvals),
 				insns.build(),
-				keptUpvalues);
+				keptUpvalues,
+				Collections.unmodifiableList(pureDeclarations));
 		result.setOrigin(functionOrigin);
 		result.setLine(functionLine);
 		result.setEndLine(functionEndLine);
@@ -1108,8 +1216,15 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private void nestedBlock(Block b) {
+		nestedBlock(b, b.end() != null ? pos(b.end()) : "Z");
+	}
+
+	private void nestedBlock(Block b, String end) {
 		int mark = scopeMark();
+		String outerEnd = blockEnd;
+		blockEnd = end;
 		blockStatements(b, mark, true);
+		blockEnd = outerEnd;
 		endScope(mark);
 	}
 
@@ -1171,7 +1286,7 @@ class IRTranslatorTransformer extends Transformer {
 	}
 
 	private void mainBlock(Block b) {
-		nestedBlock(b);
+		nestedBlock(b, "Z");
 		if (b.returnStatement() == null) {
 			if (positions != null) {
 				// the end of the function: where a debugger moves a frame whose statement is gone
@@ -1244,6 +1359,10 @@ class IRTranslatorTransformer extends Transformer {
 	public BodyStatement transform(AssignStatement node) {
 		List<Val> ts = new ArrayList<>();
 		nameFunctions(node.vars(), node.exprs());
+		if (positions != null && node.vars().size() == 1 && node.exprs().size() == 1) {
+			pureAssignment(node.vars().get(0), node.exprs().get(0), node.sourceInfo());
+		}
+		localFunction = null;
 
 		// the tables and keys of all targets come first, as in Lua: a store doesn't change them
 		// (in "a, a[1] = x, y", a[1] is in the table a refers to before the assignment)
@@ -1332,6 +1451,9 @@ class IRTranslatorTransformer extends Transformer {
 	public BodyStatement transform(LocalDeclStatement node) {
 		List<Val> ts = new ArrayList<>();
 		declared(TranslationUtils.varMapping(node).vars(), node.sourceInfo());
+		if (positions != null) {
+			pureLocals(TranslationUtils.varMapping(node).vars(), node.initialisers(), node.sourceInfo());
+		}
 		List<VarExpr> targets = new ArrayList<>();
 		for (Name n : node.names()) {
 			targets.add(new VarExpr(Attributes.empty(), n));
@@ -1689,7 +1811,10 @@ class IRTranslatorTransformer extends Transformer {
 		int mark = scopeMark();
 		breakLabels.push(l_done);
 		// the condition sees the locals of the block
+		String outerEnd = blockEnd;
+		blockEnd = node.block().end() != null ? pos(node.block().end()) : "Z";
 		blockStatements(node.block(), mark, false);
+		blockEnd = outerEnd;
 		breakLabels.pop();
 
 		node.condition().accept(this);

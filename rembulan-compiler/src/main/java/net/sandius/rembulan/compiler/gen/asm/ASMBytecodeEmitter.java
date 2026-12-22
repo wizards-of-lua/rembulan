@@ -330,7 +330,7 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 			}
 		}
 		debugInfo.function(fn.origin() != null ? fn.origin() : "0.0|", fn.isVararg(),
-				slots.numSlots() + (fn.isVararg() ? 1 : 0), upvalues, nested);
+				slots.numSlots() + (fn.isVararg() ? 1 : 0), upvalues, nested, fn.declarations());
 	}
 
 	private static String preferredUpvalueName(UpVar uv) {

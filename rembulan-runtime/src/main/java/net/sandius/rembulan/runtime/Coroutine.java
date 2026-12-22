@@ -77,13 +77,18 @@ public final class Coroutine {
 	 * @return  {@code true} if it changed
 	 */
 	synchronized boolean refresh() {
+		return refresh(null);
+	}
+
+	// report (if any) gets what the declarations a rebuild ran did
+	synchronized boolean refresh(Declarations.@Nullable Report report) {
 		int g = HotReload.generation;
 		if (generation == g || callStack == null) {
 			generation = g;
 			return false;
 		}
 		generation = g;
-		Cons<ResumeInfo> rebuilt = HotReload.rebuild(this, callStack);
+		Cons<ResumeInfo> rebuilt = HotReload.rebuild(this, callStack, report);
 		boolean changed = rebuilt != callStack;
 		if (changed) {
 			// the frames go on in the new code, without the error (the statement runs again)

@@ -556,7 +556,9 @@ public class HotReloadTest extends TestBase {
 		Continuation cont = runToPause(main);
 		clearBreakpoints("newlocal.lua");
 
-		Edited edited = new Edited(NAMES, insertBefore(NAMES, "local function show", "local extra = 5\n"),
+		// its value needs a call: the declaration doesn't run
+		Edited edited = new Edited(NAMES,
+				insertBefore(NAMES, "local function show", "local extra = tostring(5)\n"),
 				replace(NAMES, "return count", "return extra == nil, count"));
 		reload("newlocal.lua", main, edited, cont);
 
@@ -939,6 +941,237 @@ public class HotReloadTest extends TestBase {
 		// as without debug hooks: f has b, g has a (for h), h has a; no _ENV, no other local
 		assertThat(executor.call(state, main)).isEqualTo(
 				new Object[] { "b=2", "nil=nil", "a=1", "nil=nil", "a=1", "nil=nil" });
+	}
+
+	// --------------------------------- declarations a paused call has passed (issue #175)
+
+	private static final String TICKS = String.join("\n", //
+			"local count = 0", //                          1
+			"local function tick() return 0 end", //       2
+			"for i = 1, 3 do", //                          3
+			"  count = count + tick()", //                 4
+			"end", //                                      5
+			"return count"); //                            6
+
+	@Test
+	public void test_x_a_new_local_function_the_paused_call_has_passed_is_there()
+			throws Exception {
+		setUp("x");
+		LuaFunction main = compile("ticks.lua", TICKS);
+		breakAt("ticks.lua", 4);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("ticks.lua");
+
+		Edited edited = new Edited(TICKS,
+				insertBefore(TICKS, "local function tick", "local function helper() return 1 end\n"),
+				replace(TICKS, "return 0 end", "return helper() end"));
+		LuaFunction next = compile("ticks.lua", edited.newText);
+		HotReload.Result r = HotReload.swap(main.getClass(), next.getClass(), edited);
+		assertThat(r.newUpvalues.size()).isEqualTo(1);
+		HotReload.Rebuild rebuild = HotReload.rebuildWithReport(cont);
+		assertThat(rebuild.changed).isTrue();
+		assertThat(rebuild.declared).containsExactly(r.newUpvalues.get(0));
+		assertThat(rebuild.unsetFields).isEmpty();
+
+		assertThat(DebugFrame.of(cont).get(0).locals.get("helper")).isInstanceOf(LuaFunction.class);
+		// the old closure tick has the same helper
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 3L });
+	}
+
+	@Test
+	public void test_x0_a_resume_rebuilds_and_declares_too() throws Exception {
+		setUp("x0");
+		LuaFunction main = compile("ticks.lua", TICKS);
+		breakAt("ticks.lua", 4);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("ticks.lua");
+
+		Edited edited = new Edited(TICKS,
+				insertBefore(TICKS, "local function tick", "local function helper() return 1 end\n"),
+				replace(TICKS, "return 0 end", "return helper() end"));
+		LuaFunction next = compile("ticks.lua", edited.newText);
+		HotReload.swap(main.getClass(), next.getClass(), edited);
+		// no rebuild: the coroutine is rebuilt when it is resumed
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 3L });
+	}
+
+	private static final String INSIDE = String.join("\n", //
+			"local function tick()", //            1
+			"  local x = 1", //                    2
+			"  return x", //                       3
+			"end", //                              4
+			"local t = 0", //                      5
+			"for i = 1, 3 do", //                  6
+			"  t = t + tick()", //                 7
+			"end", //                              8
+			"return t"); //                        9
+
+	@Test
+	public void test_x1_a_paused_function_gets_the_new_local_function_of_its_caller()
+			throws Exception {
+		setUp("x1");
+		LuaFunction main = compile("inside.lua", INSIDE);
+		breakAt("inside.lua", 3);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("inside.lua");
+
+		Edited edited = new Edited(INSIDE,
+				insertBefore(INSIDE, "local function tick", "local function double(v) return 2 * v end\n"),
+				replace(INSIDE, "return x", "return double(x)"));
+		reload("inside.lua", main, edited, cont);
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 6L });
+	}
+
+	private static final String SHOW = String.join("\n", //
+			"local function show() return nil end", //    1
+			"local s = show()", //                        2
+			"return s"); //                               3
+
+	@Test
+	public void test_x2_new_locals_with_constants_and_an_empty_table_are_there() throws Exception {
+		setUp("x2");
+		LuaFunction main = compile("show.lua", SHOW);
+		breakAt("show.lua", 2);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("show.lua");
+
+		Edited edited = new Edited(SHOW,
+				insertBefore(SHOW, "local function show", "local n, f, neg, str, yes, no, t ="
+						+ " 10, 1.5, -2, 'a;b,c=:', true, false, {}\nlocal late = tostring(1)\n"),
+				replace(SHOW, "return nil end",
+						"t.k = 1 return { n, f, neg, str, yes, no, t.k, late } end"),
+				replace(SHOW, "return s", "return table.unpack(s, 1, 8)"));
+		LuaFunction next = compile("show.lua", edited.newText);
+		HotReload.Result r = HotReload.swap(main.getClass(), next.getClass(), edited);
+		HotReload.Rebuild rebuild = HotReload.rebuildWithReport(cont);
+		List<String> declared = new ArrayList<>();
+		for (HotReload.NewUpvalue u : r.newUpvalues) {
+			declared.add(u.name + "=" + rebuild.declared.contains(u));
+		}
+		assertThat(declared).containsExactly("f=true", "late=false", "n=true", "neg=true", "no=true",
+				"str=true", "t=true", "yes=true");
+
+		// late needs a call: nil
+		assertThat(executor.resume(cont)).isEqualTo(
+				new Object[] { 10L, 1.5, -2L, "a;b,c=:", true, false, 1L, null });
+	}
+
+	private static final String DIRECT = String.join("\n", //
+			"local count = 0", //                     1
+			"local function tick() return 0 end", //  2
+			"count = count + tick()", //              3
+			"return count"); //                       4
+
+	@Test
+	public void test_x3_a_new_local_function_no_closure_keeps_is_there() throws Exception {
+		setUp("x3");
+		LuaFunction main = compile("direct.lua", DIRECT);
+		breakAt("direct.lua", 3);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("direct.lua");
+
+		// right in front of the paused statement, which keeps its place
+		Edited edited = new Edited(DIRECT,
+				insertBefore(DIRECT, "count = count", "local function two() return 2 end\n"),
+				replace(DIRECT, "return count", "return count + two()"));
+		reload("direct.lua", main, edited, cont);
+		assertThat(DebugFrame.of(cont).get(0).line).isEqualTo(4);
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 2L });
+	}
+
+	private static final String FIELDS = String.join("\n", //
+			"local M = {}", //                     1
+			"function M.f() return 1 end", //      2
+			"local t = 0", //                      3
+			"for i = 1, 3 do", //                  4
+			"  t = t + M.f()", //                  5
+			"end", //                              6
+			"return t"); //                        7
+
+	@Test
+	public void test_x4_new_functions_in_fields_and_globals_the_paused_call_has_passed_are_there()
+			throws Exception {
+		setUp("x4");
+		LuaFunction main = compile("fields.lua", FIELDS);
+		breakAt("fields.lua", 5);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("fields.lua");
+
+		Edited edited = new Edited(FIELDS,
+				insertBefore(FIELDS, "local t = 0", "function M.g() return 10 end\n"
+						+ "function M:h() return self.g() + 100 end\n"
+						+ "function G() return 1000 end\n"),
+				replace(FIELDS, "return 1 end", "return M:h() + G() end"));
+		LuaFunction next = compile("fields.lua", edited.newText);
+		HotReload.swap(main.getClass(), next.getClass(), edited);
+		assertThat(HotReload.rebuildWithReport(cont).unsetFields).isEmpty();
+
+		assertThat(global(env, "G")).isInstanceOf(LuaFunction.class);
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 3330L });
+	}
+
+	private static final String KEEPS = String.join("\n", //
+			"local M = {}", //                                                   1
+			"M.g = function() return 5 end", //                                  2
+			"local P = setmetatable({}, { __newindex = function(t, k, v)", //    3
+			"  rawset(t, k, 'proxy') end })", //                                 4
+			"local t = 0", //                                                    5
+			"for i = 1, 2 do", //                                                6
+			"  t = t + 1", //                                                    7
+			"end", //                                                            8
+			"return t"); //                                                      9
+
+	@Test
+	public void test_x5_a_field_with_a_value_a_metamethod_an_ended_block_are_left() throws Exception {
+		setUp("x5");
+		LuaFunction main = compile("keeps.lua", KEEPS);
+		breakAt("keeps.lua", 7);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("keeps.lua");
+
+		Edited edited = new Edited(KEEPS,
+				insertBefore(KEEPS, "local t = 0", "function M.g() return 50 end\n"
+						+ "function P.h() return 7 end\n"
+						+ "do function M.k() return 9 end end\n"),
+				replace(KEEPS, "return t", "function M.late() return 3 end\n"
+						+ "return t, M.g(), rawget(P, 'h'), M.k, M.late()"));
+		LuaFunction next = compile("keeps.lua", edited.newText);
+		HotReload.swap(main.getClass(), next.getClass(), edited);
+		HotReload.Rebuild rebuild = HotReload.rebuildWithReport(cont);
+		// M.g has a value: kept; M.late comes after the place: the code sets it
+		List<String> unset = new ArrayList<>();
+		for (HotReload.NewField f : rebuild.unsetFields) {
+			unset.add(f.name + "@" + f.line);
+		}
+		assertThat(unset).containsExactly("P.h@6", "M.k@7");
+
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 2L, 5L, null, null, 3L });
+	}
+
+	private static final String RECURSIVE = String.join("\n", //
+			"local function rec(n)", //                                 1
+			"  local base = n", //                                      2
+			"  local function get() return base end", //                3
+			"  if n > 0 then return rec(n - 1) + get() end", //         4
+			"  return get()", //                                        5
+			"end", //                                                   6
+			"return rec(1)"); //                                        7
+
+	@Test
+	public void test_x6_each_paused_call_gets_its_own_new_local() throws Exception {
+		setUp("x6");
+		LuaFunction main = compile("rec.lua", RECURSIVE);
+		breakAt("rec.lua", 5);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("rec.lua");
+
+		Edited edited = new Edited(RECURSIVE,
+				insertBefore(RECURSIVE, "  local function get",
+						"  local function scale() return base * 10 end\n"),
+				replace(RECURSIVE, "return base end", "return scale() end"));
+		reload("rec.lua", main, edited, cont);
+		// rec(0): 0, rec(1): 0 + 10
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 10L });
 	}
 
 }

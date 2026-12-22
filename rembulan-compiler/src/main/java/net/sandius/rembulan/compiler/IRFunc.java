@@ -21,6 +21,7 @@ import net.sandius.rembulan.compiler.ir.UpVar;
 import net.sandius.rembulan.compiler.ir.Var;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -31,21 +32,24 @@ public class IRFunc {
 	private final boolean vararg;
 	private final List<UpVar> upvals;
 	private final Code code;
-	// with debug hooks: how many of the last upvalues are kept for a hot reload only
+	// with debug hooks: how many of the last upvalues are kept for a hot reload only; the
+	// declarations without side effects (HotReload.FUNCTION_FIELD_NAME)
 	private final int keptUpvalues;
+	private final List<String> declarations;
 
 	public IRFunc(FunctionId id, List<Var> params, boolean vararg, List<UpVar> upvals, Code code) {
-		this(id, params, vararg, upvals, code, 0);
+		this(id, params, vararg, upvals, code, 0, Collections.emptyList());
 	}
 
 	public IRFunc(FunctionId id, List<Var> params, boolean vararg, List<UpVar> upvals, Code code,
-			int keptUpvalues) {
+			int keptUpvalues, List<String> declarations) {
 		this.id = Objects.requireNonNull(id);
 		this.params = Objects.requireNonNull(params);
 		this.vararg = vararg;
 		this.upvals = Objects.requireNonNull(upvals);
 		this.code = Objects.requireNonNull(code);
 		this.keptUpvalues = keptUpvalues;
+		this.declarations = Objects.requireNonNull(declarations);
 	}
 
 	@Override
@@ -88,12 +92,16 @@ public class IRFunc {
 		return keptUpvalues;
 	}
 
+	public List<String> declarations() {
+		return declarations;
+	}
+
 	public IRFunc update(Code code) {
 		if (this.code.equals(code)) {
 			return this;
 		}
 		else {
-			IRFunc result = new IRFunc(id, params, vararg, upvals, code, keptUpvalues);
+			IRFunc result = new IRFunc(id, params, vararg, upvals, code, keptUpvalues, declarations);
 			result.origin = origin;
 			result.line = line;
 			result.endLine = endLine;
@@ -189,4 +197,5 @@ public class IRFunc {
 		this.varargParameter = varargParameter;
 	}
 
+	// with debug hooks: the declarations without side effects (HotReload.FUNCTION_FIELD_NAME)
 }

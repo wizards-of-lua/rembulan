@@ -52,13 +52,16 @@ import java.util.regex.Pattern;
  * functions defined in the same function. From then on, a call of an old closure runs the new
  * version (with the same upvalues: {@link #redirect}), and a paused call is rebuilt in the new
  * version when it goes on ({@link #rebuild(Continuation)}, or by itself when its coroutine is
- * resumed): from the outermost frame, each frame moves to the same place in the new version,
- * with the values of its locals (a new local is nil), its loops and the subexpressions computed
- * so far. A frame whose call is not in the new version any more drops the frames above it and
- * starts its statement again. A function that is not in the new version is as if its body had
- * been deleted: no old code runs any more, its closures do nothing and return nothing, and a
- * paused call of it returns nothing at once (the frames above it are dropped): the frame that
- * waits in that call is right after it, as after a step out of it.</p>
+ * resumed): from the outermost frame, each frame moves to the same place in the new version, with
+ * the values of its locals (a new local is nil), its loops and the subexpressions computed so far.
+ * The new declarations without side effects that the frame has passed run then: a new local gets
+ * its value if it is a function, a literal or {@code {}}, a new field assigned one is set if it is
+ * nil (the code before the place doesn't run again, but a function or constant it adds is there). A
+ * frame whose call is not in the new version any more drops the frames above it and starts its
+ * statement again. A function that is not in the new version is as if its body had been deleted: no
+ * old code runs any more, its closures do nothing and return nothing, and a paused call of it
+ * returns nothing at once (the frames above it are dropped): the frame that waits in that call is
+ * right after it, as after a step out of it.</p>
  *
  * <p>Like the debug hooks, this runs on the thread that runs the Lua code, while it is paused.</p>
  */
@@ -66,10 +69,18 @@ public final class HotReload {
 
 	/**
 	 * The name of the static string field that describes a function compiled with debug hooks:
-	 * {@code <origin>;<vararg 0|1>;<registers>;<upvalues>;<nested functions>}: the origin
-	 * {@code <pos of function keyword>|<name>} ({@code 0.0|} for a chunk), the length of the
-	 * saved state's register array, the upvalues {@code <field>@<pos>} in the constructor's
-	 * order, the class names of the functions defined in it; lists separated by {@code ','}.
+	 * {@code <origin>;<vararg 0|1>;<registers>;<upvalues>;<nested functions>;<declarations>}:
+	 * the origin {@code <pos of function keyword>|<name>} ({@code 0.0|} for a chunk), the length
+	 * of the saved state's register array, the upvalues {@code <field>@<pos>} in the
+	 * constructor's order, the class names of the functions defined in it, its declarations
+	 * without side effects; lists separated by {@code ','}. A declaration is
+	 * {@code L<pos>:<value>} (the local declared there gets the value) or
+	 * {@code A<statement pos>:<block end>:<variable>/<key>...:<value>} (the statement there,
+	 * in a block that ends at {@code <block end>}, {@code Z} with the function, assigns the
+	 * value to a field: of the local {@code L<name>@<pos>} or the upvalue
+	 * {@code U<name>@<pos>}, through the keys). A value is {@code f<pos>} (the function defined
+	 * there), {@code b0}, {@code b1}, {@code i<integer>}, {@code d<hex of the float's bits>},
+	 * {@code s<hex of the bytes>} or {@code t} (an empty table).
 	 */
 	public static final String FUNCTION_FIELD_NAME = "$fn";
 	/** The name of the static field a hot reload sets in an old version (code redirects). */
@@ -140,6 +151,10 @@ public final class HotReload {
 		tableFactory = Objects.requireNonNull(factory);
 	}
 
+	static TableFactory tableFactory() {
+		return tableFactory;
+	}
+
 	/** Counts the swaps: a coroutine rebuilt in an older one is rebuilt again. */
 	static volatile int generation;
 
@@ -183,14 +198,15 @@ public final class HotReload {
 		public final int deleted;
 		/**
 		 * The local variables of enclosing functions that a new version uses, but its old
-		 * version couldn't see (they are new): {@code nil} in each closure made before.
+		 * version couldn't see (they are new): {@code nil} in each closure made before, unless
+		 * a rebuild declares them ({@link Rebuild#declared}).
 		 */
 		public final List<NewUpvalue> newUpvalues;
 
 		Result(int swapped, int deleted, List<NewUpvalue> newUpvalues) {
 			this.swapped = swapped;
 			this.deleted = deleted;
-			this.newUpvalues = Collections.unmodifiableList(newUpvalues);
+			this.newUpvalues = Collections.unmodifiableList(new ArrayList<>(newUpvalues));
 		}
 
 		@Override
@@ -204,9 +220,11 @@ public final class HotReload {
 	 * A local variable of an enclosing function that the new version of a function uses, but
 	 * its old version couldn't see: it is new, or (rarely) the old version saw too many locals
 	 * to keep them all. In the closures made before the swap, it is a new variable that is
-	 * {@code nil}; closures made afterwards have the real one. A function that only keeps such
-	 * a variable (sees it, but doesn't use it) gets a new one too, but is not reported, also not
-	 * when a later swap makes it use that one.
+	 * {@code nil}, shared with the call of the enclosing function that they were made in; a
+	 * rebuild that moves that call past its declaration declares it, if the declaration has no
+	 * side effects ({@link HotReload#rebuild(Continuation)}). Closures made afterwards have the real one.
+	 * A function that only keeps such a variable (sees it, but doesn't use it) gets a new one
+	 * too, but is not reported, also not when a later swap makes it use that one.
 	 */
 	public static final class NewUpvalue {
 		/** The name the function is assigned to, as {@code M.foo}; empty if none. */
@@ -215,16 +233,70 @@ public final class HotReload {
 		public final int line;
 		/** The name of the local variable. */
 		public final String name;
+		// where the variable is declared, <line>.<column> in the new text
+		final String position;
 
-		NewUpvalue(String function, int line, String name) {
+		NewUpvalue(String function, int line, String name, String position) {
 			this.function = Objects.requireNonNull(function);
 			this.line = line;
 			this.name = Objects.requireNonNull(name);
+			this.position = Objects.requireNonNull(position);
 		}
 
 		@Override
 		public String toString() {
 			return (function.isEmpty() ? "function" : function) + "@" + line + ":" + name;
+		}
+	}
+
+	/**
+	 * A field that a new statement assigns a function or another value without side effects to,
+	 * as {@code function M.f() ... end} or {@code function f() ... end} (a global), which a paused
+	 * call had passed, but a rebuild could not set: the statement is in a block that has ended
+	 * (it may not have run), a table on the way is missing, or the table has a
+	 * {@code __newindex} metamethod.
+	 */
+	public static final class NewField {
+		/** The field, as {@code M.f}; a global's name. */
+		public final String name;
+		/** The line of the statement, in the new text. */
+		public final int line;
+
+		NewField(String name, int line) {
+			this.name = Objects.requireNonNull(name);
+			this.line = line;
+		}
+
+		@Override
+		public String toString() {
+			return name + "@" + line;
+		}
+	}
+
+	/** The result of a rebuild ({@link #rebuildWithReport(Continuation)}). */
+	public static final class Rebuild {
+		/** Whether a frame changed. */
+		public final boolean changed;
+		/**
+		 * The new local variables ({@link Result#newUpvalues}) that it declared: a frame it moved
+		 * had passed the declaration, which has no side effects, and the closures made in that
+		 * call have the variable.
+		 */
+		public final List<NewUpvalue> declared;
+		/** The new fields that a frame it moved had passed, but that it could not set. */
+		public final List<NewField> unsetFields;
+
+		Rebuild(boolean changed, List<NewUpvalue> declared, List<NewField> unsetFields) {
+			this.changed = changed;
+			this.declared = Collections.unmodifiableList(new ArrayList<>(declared));
+			this.unsetFields = Collections.unmodifiableList(new ArrayList<>(unsetFields));
+		}
+
+		@Override
+		public String toString() {
+			return (changed ? "changed" : "unchanged")
+					+ (declared.isEmpty() ? "" : ", declared " + declared)
+					+ (unsetFields.isEmpty() ? "" : ", unset fields " + unsetFields);
 		}
 	}
 
@@ -249,22 +321,24 @@ public final class HotReload {
 			throw new IllegalStateException("already swapped: " + oldMain.getName());
 		}
 		Map<Class<?>, Class<?>> pairs = new HashMap<>();
+		Map<Class<?>, List<Class<?>>> outer = new HashMap<>();
 		List<Class<?>> deleted = new ArrayList<>();
-		match(oldMain, newMain, positions, pairs, deleted);
-		List<NewUpvalue> newUpvalues = new ArrayList<>();
+		match(oldMain, newMain, positions, Collections.<Class<?>>emptyList(), pairs, outer, deleted);
+		Declarations.Generation g = new Declarations.Generation();
 		for (Map.Entry<Class<?>, Class<?>> e : pairs.entrySet()) {
-			Swap swap = new Swap(e.getKey(), e.getValue(), positions);
+			Swap swap = new Swap(e.getKey(), e.getValue(), positions, g,
+					Objects.requireNonNull(outer.get(e.getValue())));
 			setSwap(e.getKey(), swap);
-			swap.addNewUpvalues(newUpvalues);
+			swap.addNewUpvalues(g.newUpvalues);
 		}
 		for (Class<?> c : deleted) {
 			DELETED.put(c, Boolean.TRUE);
 			setSwap(c, DELETED_MARK);
 		}
 		generation++;
-		newUpvalues.sort(Comparator.comparingInt((NewUpvalue u) -> u.line)
+		g.newUpvalues.sort(Comparator.comparingInt((NewUpvalue u) -> u.line)
 				.thenComparing(u -> u.name));
-		return new Result(pairs.size(), deleted.size(), newUpvalues);
+		return new Result(pairs.size(), deleted.size(), g.newUpvalues);
 	}
 
 	/**
@@ -289,10 +363,16 @@ public final class HotReload {
 		return FN.get(type) != null && SWAP_FIELD.get(type) != null;
 	}
 
-	/** Pairs the functions of two versions, from the main functions down. */
+	// outer gets the functions around each new version (around: those of newClass), the innermost
+	// first
 	private static void match(Class<?> oldClass, Class<?> newClass, Positions positions,
-			Map<Class<?>, Class<?>> pairs, List<Class<?>> deleted) {
+			List<Class<?>> around, Map<Class<?>, Class<?>> pairs,
+			Map<Class<?>, List<Class<?>>> outer, List<Class<?>> deleted) {
 		pairs.put(oldClass, newClass);
+		outer.put(newClass, around);
+		List<Class<?>> inner = new ArrayList<>();
+		inner.add(newClass);
+		inner.addAll(around);
 		List<Class<?>> olds = nested(oldClass);
 		List<Class<?>> news = new ArrayList<>(nested(newClass));
 		Map<Class<?>, Class<?>> found = new HashMap<>();
@@ -330,7 +410,7 @@ public final class HotReload {
 		for (Class<?> o : olds) {
 			Class<?> n = found.get(o);
 			if (n != null) {
-				match(o, n, positions, pairs, deleted);
+				match(o, n, positions, inner, pairs, outer, deleted);
 			}
 			else {
 				deleteAll(o, deleted);
@@ -346,7 +426,7 @@ public final class HotReload {
 	}
 
 	/** The classes of the functions defined in a function. */
-	private static List<Class<?>> nested(Class<?> c) {
+	static List<Class<?>> nested(Class<?> c) {
 		List<Class<?>> result = new ArrayList<>();
 		Fn fn = FN.get(c);
 		if (fn == null) {
@@ -445,6 +525,11 @@ public final class HotReload {
 	/**
 	 * Rebuilds the frames of a paused call in the newest versions of their functions now (else
 	 * it happens when the call goes on), so that {@link DebugFrame#of(Continuation)} shows them.
+	 * A frame moved past new declarations without side effects runs them: a new local in scope
+	 * gets a function (made with the frame's variables), a literal or an empty table, shared
+	 * with the closures made in the same call; a field that a new statement before the place
+	 * assigns such a value to is set if it is {@code nil}, in a block around the place, through
+	 * tables without metamethods.
 	 *
 	 * @param continuation  the continuation of a paused call, must not be {@code null}
 	 * @return  {@code true} if a frame changed
@@ -453,20 +538,36 @@ public final class HotReload {
 	 * @throws InvalidContinuationException  if the call has gone on since {@code continuation}
 	 */
 	public static boolean rebuild(Continuation continuation) {
+		return rebuildWithReport(continuation).changed;
+	}
+
+	/**
+	 * Rebuilds like {@link #rebuild(Continuation)}, and says what the declarations did.
+	 *
+	 * @param continuation  the continuation of a paused call, must not be {@code null}
+	 * @return  whether a frame changed, the new locals it declared and the new fields it could
+	 *          not set
+	 *
+	 * @throws NullPointerException  if {@code continuation} is {@code null}
+	 * @throws InvalidContinuationException  if the call has gone on since {@code continuation}
+	 */
+	public static Rebuild rebuildWithReport(Continuation continuation) {
+		Declarations.Report report = new Declarations.Report();
 		boolean changed = false;
 		for (Cons<Coroutine> cs = Call.coroutinesOf(continuation); cs != null; cs = cs.cdr) {
-			changed |= cs.car.refresh();
+			changed |= cs.car.refresh(report);
 		}
-		return changed;
+		return new Rebuild(changed, report.declared, report.unsetFields);
 	}
 
 	/**
 	 * Rebuilds a paused call stack of a coroutine (the innermost frame first) in the newest
-	 * versions of its functions.
+	 * versions of its functions; {@code report} (if any) gets what the declarations did.
 	 *
 	 * @return  the new stack, or {@code stack} if nothing changed
 	 */
-	static @Nullable Cons<ResumeInfo> rebuild(Coroutine coroutine, Cons<ResumeInfo> stack) {
+	static @Nullable Cons<ResumeInfo> rebuild(Coroutine coroutine, Cons<ResumeInfo> stack,
+			Declarations.@Nullable Report report) {
 		List<ResumeInfo> frames = new ArrayList<>();
 		boolean any = false;
 		for (Cons<ResumeInfo> c = stack; c != null; c = c.cdr) {
@@ -480,7 +581,7 @@ public final class HotReload {
 		Collections.reverse(frames); // the outermost first
 		List<Moved> moves = new ArrayList<>();
 		for (ResumeInfo f : frames) {
-			moves.add(moveToNewest(f));
+			moves.add(moveToNewest(f, report));
 		}
 		List<ResumeInfo> result = new ArrayList<>();
 		int dropped = 0;
@@ -498,7 +599,7 @@ public final class HotReload {
 				// the function it waits for is gone: the frame goes on right after the call,
 				// as after a step out of it, with no results (the call itself may have changed,
 				// as an upvalue that became a global, if the function was a local)
-				ResumeInfo after = moveAfterCall(f);
+				ResumeInfo after = moveAfterCall(f, report);
 				if (after != null) {
 					result.add(after);
 					result.add(new ResumeInfo(RETURN_NOTHING, null));
@@ -549,7 +650,7 @@ public final class HotReload {
 	private static final Moved GONE = new Moved(null, false);
 
 	/** Moves a frame to the newest version of its function; {@code null}: no newer version. */
-	private static @Nullable Moved moveToNewest(ResumeInfo f) {
+	private static @Nullable Moved moveToNewest(ResumeInfo f, Declarations.@Nullable Report report) {
 		Class<?> type = f.resumable.getClass();
 		if (DELETED.containsKey(type)) {
 			return GONE;
@@ -561,11 +662,12 @@ public final class HotReload {
 		ResumeInfo current = f;
 		boolean keepAbove = true;
 		while (s != null) {
-			Target t = target(current, s.positions, s.next, false);
+			Target t = target(current, s, false);
 			if (t == null) {
 				return GONE;
 			}
 			Object next = next(current.resumable, s);
+			Declarations.declare(t, current.resumable.getClass(), next, s, report);
 			current = new ResumeInfo((Resumable) next, new DefaultSavedState(t.point.state,
 					t.registers));
 			keepAbove &= t.exact;
@@ -583,7 +685,8 @@ public final class HotReload {
 	 * {@code A}, where the results of the call wait in the return buffer), in the newest version
 	 * of its function; {@code null}: it doesn't wait in a call, or its function is gone.
 	 */
-	private static @Nullable ResumeInfo moveAfterCall(ResumeInfo f) {
+	private static @Nullable ResumeInfo moveAfterCall(ResumeInfo f,
+			Declarations.@Nullable Report report) {
 		Class<?> type = f.resumable.getClass();
 		DebugFrame.Info info = DebugFrame.info(type);
 		if (info == null || !(f.savedState instanceof DefaultSavedState)) {
@@ -608,11 +711,12 @@ public final class HotReload {
 				new DefaultSavedState(a.state, state.registers()));
 		Swap s = swapOf(type);
 		while (s != null) {
-			Target t = target(current, s.positions, s.next, true);
+			Target t = target(current, s, true);
 			if (t == null) {
 				return null;
 			}
 			Object next = next(current.resumable, s);
+			Declarations.declare(t, current.resumable.getClass(), next, s, report);
 			current = new ResumeInfo((Resumable) next, new DefaultSavedState(t.point.state,
 					t.registers));
 			if (DELETED.containsKey(next.getClass())) {
@@ -623,16 +727,20 @@ public final class HotReload {
 		return current;
 	}
 
-	/** Where a frame goes in a version: the place, its registers, an exact match? */
-	private static final class Target {
+	// where a frame goes in a version: the place, its registers, an exact match?; the registers
+	// of the locals new there, by the positions of their declarations
+	static final class Target {
 		final DebugFrame.Point point;
 		final @Nullable Object[] registers;
 		final boolean exact;
+		final Map<String, Integer> newLocals;
 
-		Target(DebugFrame.Point point, @Nullable Object[] registers, boolean exact) {
+		Target(DebugFrame.Point point, @Nullable Object[] registers, boolean exact,
+				Map<String, Integer> newLocals) {
 			this.point = point;
 			this.registers = registers;
 			this.exact = exact;
+			this.newLocals = newLocals;
 		}
 	}
 
@@ -642,8 +750,9 @@ public final class HotReload {
 	 * @param byPosition  whether a place whose anchor isn't there may be found by its mapped
 	 *                    position: the place right after a call whose callee changed its shape
 	 */
-	private static @Nullable Target target(ResumeInfo f, Positions positions, Class<?> to,
-			boolean byPosition) {
+	private static @Nullable Target target(ResumeInfo f, Swap s, boolean byPosition) {
+		Positions positions = s.positions;
+		Class<?> to = s.next;
 		Class<?> from = f.resumable.getClass();
 		DebugFrame.Info oldInfo = DebugFrame.info(from);
 		DebugFrame.Info newInfo = DebugFrame.info(to);
@@ -667,8 +776,10 @@ public final class HotReload {
 		if (np == null) {
 			return null;
 		}
-		return new Target(np, registers(p, state.registers(), FN.get(from), np, FN.get(to),
-				positions), exact);
+		Map<String, Integer> newLocals = new HashMap<>();
+		@Nullable Object[] regs = registers(p, state.registers(), FN.get(from), np, FN.get(to),
+				positions, s.generation, newLocals);
+		return new Target(np, regs, exact, newLocals);
 	}
 
 	/**
@@ -806,9 +917,11 @@ public final class HotReload {
 		return end != null ? end : last;
 	}
 
-	/** The registers of a frame moved from place {@code p} to {@code np}. */
+	// in a swap (generation), a new local that closures share gets the variable of the call
+	// (NewLocals); newLocals gets the registers of the new locals
 	private static @Nullable Object[] registers(DebugFrame.Point p, @Nullable Object @Nullable [] old, Fn oldFn,
-			DebugFrame.Point np, Fn newFn, Positions positions) {
+			DebugFrame.Point np, Fn newFn, Positions positions, Declarations.@Nullable Generation generation,
+			Map<String, Integer> newLocals) {
 		int size = newFn != null ? newFn.registers : 0;
 		for (Integer r : np.registers.keySet()) {
 			size = Math.max(size, r + 1);
@@ -836,12 +949,12 @@ public final class HotReload {
 				byWhat.put(mapPositions(what, positions), e.getKey());
 			}
 		}
-		List<Local> newLocals = new ArrayList<>();
+		List<Local> locals = new ArrayList<>();
 		Set<String> newPositions = new HashSet<>();
 		for (Map.Entry<Integer, String> e : np.registers.entrySet()) {
 			if (e.getValue().startsWith("L")) {
 				Local l = Local.parse(e.getValue(), e.getKey());
-				newLocals.add(l);
+				locals.add(l);
 				newPositions.add(l.position);
 			}
 		}
@@ -853,7 +966,8 @@ public final class HotReload {
 			mappedTo.put(ol.position, n == null ? 1 : n + 1);
 		}
 		Set<Local> used = new HashSet<>();
-		for (Local nl : newLocals) {
+		List<Variable> call = new ArrayList<>();
+		for (Local nl : locals) {
 			Local from = null;
 			// the same declaration (also renamed)
 			if (!nl.position.equals("0.0")) {
@@ -881,6 +995,12 @@ public final class HotReload {
 				value = from.register < old.length ? old[from.register] : null;
 				boxed = from.boxed && value instanceof Variable;
 			}
+			else if (!nl.position.equals("0.0")) {
+				newLocals.put(nl.position, nl.register);
+			}
+			if (nl.boxed && boxed) {
+				call.add((Variable) Objects.requireNonNull(value));
+			}
 			if (nl.boxed) {
 				regs[nl.register] = boxed ? value : new Variable(value);
 			}
@@ -903,11 +1023,19 @@ public final class HotReload {
 				regs[e.getKey()] = tableFactory.newTable();
 			}
 		}
+		if (generation != null && !newLocals.isEmpty()) {
+			Declarations.NewLocals nls = generation.newLocals(call);
+			for (Map.Entry<String, Integer> e : newLocals.entrySet()) {
+				if (regs[e.getValue()] instanceof Variable) {
+					regs[e.getValue()] = nls.variable(e.getKey());
+				}
+			}
+		}
 		return regs;
 	}
 
 	/** A local in the debug info: {@code L<name>@<pos>[*]}. */
-	private static final class Local {
+	static final class Local {
 		final String name;
 		String position;
 		final boolean boxed;
@@ -999,7 +1127,8 @@ public final class HotReload {
 			return false;
 		}
 		Fn fn = FN.get(f.resumable.getClass());
-		@Nullable Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY);
+		@Nullable Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY, null,
+				new HashMap<String, Integer>());
 		// (a frame above, of a deleted function, is dropped: the call is over)
 		if (!co.replacePausedFrame(f, new ResumeInfo(f.resumable,
 				new DefaultSavedState(to.state, regs)), true)) {
@@ -1069,7 +1198,7 @@ public final class HotReload {
 		return parsePosition(mapPosition(pos, positions));
 	}
 
-	private static long parsePosition(String pos) {
+	static long parsePosition(String pos) {
 		int end = 0;
 		while (end < pos.length() && (Character.isDigit(pos.charAt(end)) || pos.charAt(end) == '.')) {
 			end++;
@@ -1093,13 +1222,14 @@ public final class HotReload {
 		/** The upvalues in the constructor's order: field, name, declaration position. */
 		final List<String[]> upvalues = new ArrayList<>();
 		final List<String> nested = new ArrayList<>();
+		final List<Declarations.Declaration> declarations = new ArrayList<>();
 
 		Fn(String encoded) {
-			// <origin>;<vararg>;<registers>;<upvalues>;<nested>: the name in the origin may have
-			// a ';' (t["a;b"] = function ... end), the other parts have none
-			String[] parts = new String[5];
+			// <origin>;<vararg>;<registers>;<upvalues>;<nested>;<declarations>: the name in the
+			// origin may have a ';' (t["a;b"] = function ... end), the other parts have none
+			String[] parts = new String[6];
 			int end = encoded.length();
-			for (int i = 4; i > 0; i--) {
+			for (int i = 5; i > 0; i--) {
 				int semicolon = encoded.lastIndexOf(';', end - 1);
 				parts[i] = encoded.substring(semicolon + 1, end);
 				end = semicolon;
@@ -1121,6 +1251,11 @@ public final class HotReload {
 			}
 			if (!parts[4].isEmpty()) {
 				Collections.addAll(nested, parts[4].split(","));
+			}
+			if (!parts[5].isEmpty()) {
+				for (String d : parts[5].split(",")) {
+					declarations.add(new Declarations.Declaration(d));
+				}
 			}
 		}
 	}
@@ -1200,15 +1335,21 @@ public final class HotReload {
 	static final class Swap {
 		final Class<?> next;
 		final Positions positions;
+		final Declarations.Generation generation;
+		// the functions around the new version, the innermost first
+		private final List<Class<?>> outer;
 		private final Fn newFn;
 		/** Per upvalue of the new version: the old version's field that holds it, or null. */
 		private final @Nullable Field[] from;
 		private final @Nullable Constructor<?> constructor;
 		private final @Nullable Field instance;
 
-		Swap(Class<?> old, Class<?> next, Positions positions) {
+		Swap(Class<?> old, Class<?> next, Positions positions, Declarations.Generation generation,
+				List<Class<?>> outer) {
 			this.next = Objects.requireNonNull(next);
 			this.positions = Objects.requireNonNull(positions);
+			this.generation = Objects.requireNonNull(generation);
+			this.outer = Objects.requireNonNull(outer);
 			Fn oldFn = FN.get(old);
 			Fn newFn = FN.get(next);
 			this.newFn = newFn;
@@ -1273,7 +1414,7 @@ public final class HotReload {
 					String p = newFn.position;
 					int dot = p.indexOf('.');
 					int line = Integer.parseInt(dot >= 0 ? p.substring(0, dot) : p);
-					result.add(new NewUpvalue(newFn.name, line, name));
+					result.add(new NewUpvalue(newFn.name, line, name, newFn.upvalues.get(i)[2]));
 				}
 			}
 		}
@@ -1296,10 +1437,34 @@ public final class HotReload {
 			Object[] args = new Object[from.length];
 			for (int i = 0; i < args.length; i++) {
 				Object v = from[i] != null ? from[i].get(old) : null;
-				args[i] = v instanceof Variable ? v : new Variable(null);
+				args[i] = v instanceof Variable ? v : newVariable(old, i);
 			}
 			return Objects.requireNonNull(constructor).newInstance(args);
 		}
+
+		// a local new in an enclosing function is the one of the call the old closure was made in
+		// (NewLocals, found through the locals of that call that it has); else a new one
+		private Variable newVariable(Object old, int index) throws IllegalAccessException {
+			String position = newFn.upvalues.get(index)[2];
+			if (!position.equals("0.0")) {
+				for (Class<?> c : outer) {
+					Set<String> locals = Declarations.LOCALS.get(c);
+					if (locals.contains(position)) {
+						List<Variable> call = new ArrayList<>();
+						for (int i = 0; i < from.length; i++) {
+							Field f = from[i];
+							Object v = f != null ? f.get(old) : null;
+							if (v instanceof Variable && locals.contains(newFn.upvalues.get(i)[2])) {
+								call.add((Variable) v);
+							}
+						}
+						return generation.newLocals(call).variable(position);
+					}
+				}
+			}
+			return new Variable(null);
+		}
 	}
+
 
 }
