@@ -32,15 +32,19 @@ import org.junit.runners.MethodSorters;
 /**
  * A function larger than the node size limit is split into segments, one method each. Jumps
  * between segments and resumption points within them are encoded in an int, which must not
- * overflow for functions with many segments or with many blocks in a segment.
+ * overflow for functions with many segments or with many blocks in a segment. No segment may
+ * exceed the size limit of a method.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class SegmentedCodeTest extends TestBase {
 
 	private Object[] run(String program, int nodeSizeLimit) throws Exception {
+		return run(program, CompilerSettings.defaultSettings().withNodeSizeLimit(nodeSizeLimit));
+	}
+
+	private Object[] run(String program, CompilerSettings settings) throws Exception {
 		StateContext state = StateContexts.newDefaultInstance();
 		Table env = StandardLibrary.in(RuntimeEnvironments.system()).installInto(state);
-		CompilerSettings settings = CompilerSettings.defaultSettings().withNodeSizeLimit(nodeSizeLimit);
 		LuaFunction main = CompilerChunkLoader.of(settings, "SegmentedCodeTest")
 				.loadTextChunk(new Variable(env), "test", program);
 		return DirectCallExecutor.newExecutor().call(state, main);
@@ -82,6 +86,55 @@ public class SegmentedCodeTest extends TestBase {
 		Object[] actual = run(program.toString(), CompilerSettings.DEFAULT_NODE_SIZE_LIMIT);
 
 		assertThat(actual).isEqualTo(new Object[] { 300L, 6000L });
+	}
+
+	// functions that add up the first of the outer locals 1, 2, 3, ...; returns the sum of all results
+	private static String functionsWithUpvalues(int locals, int functions, int upvalues) {
+		StringBuilder program = new StringBuilder("local fs = {}\n");
+		for (int i = 1; i <= locals; i++) {
+			program.append("local v").append(i).append(" = ").append(i).append("\n");
+		}
+		for (int i = 1; i <= functions; i++) {
+			program.append("fs[").append(i).append("] = function() return 0");
+			for (int j = 1; j <= upvalues; j++) {
+				program.append(" + v").append(j);
+			}
+			program.append(" end\n");
+		}
+		program.append("local sum = 0\n");
+		program.append("for i = 1, #fs do sum = sum + fs[i]() end\n");
+		program.append("return sum\n");
+		return program.toString();
+	}
+
+	@Test(timeout = 10000)
+	public void test_many_functions_with_many_upvalues() throws Exception {
+		String program = functionsWithUpvalues(150, 200, 150);
+
+		Object[] actual = run(program, CompilerSettings.DEFAULT_NODE_SIZE_LIMIT);
+
+		assertThat(actual).isEqualTo(new Object[] { 200L * (150 * 151 / 2) });
+	}
+
+	@Test(timeout = 10000)
+	public void test_many_functions_and_many_locals_with_debug_hooks() throws Exception {
+		// with debug hooks, a function also gets the outer locals that it doesn't use
+		String program = functionsWithUpvalues(150, 200, 1);
+
+		Object[] actual = run(program, CompilerSettings.defaultSettings().withDebugHooks(true));
+
+		assertThat(actual).isEqualTo(new Object[] { 200L });
+	}
+
+	@Test(timeout = 10000)
+	public void test_a_function_with_more_upvalues_than_nodes_in_a_segment() throws Exception {
+		String program = functionsWithUpvalues(20, 5, 20);
+
+		for (int limit = 1; limit <= 30; limit++) {
+			Object[] actual = run(program, limit);
+
+			assertThat(actual).isEqualTo(new Object[] { 5L * (20 * 21 / 2) });
+		}
 	}
 
 }

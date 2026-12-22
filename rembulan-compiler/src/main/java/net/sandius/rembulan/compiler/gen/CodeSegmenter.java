@@ -18,6 +18,7 @@ package net.sandius.rembulan.compiler.gen;
 
 import net.sandius.rembulan.compiler.ir.BasicBlock;
 import net.sandius.rembulan.compiler.ir.BodyNode;
+import net.sandius.rembulan.compiler.ir.Closure;
 import net.sandius.rembulan.compiler.ir.Code;
 import net.sandius.rembulan.compiler.ir.Label;
 import net.sandius.rembulan.compiler.ir.Line;
@@ -45,6 +46,19 @@ public final class CodeSegmenter {
 		return line;
 	}
 
+	// a closure passes on all its upvalues, without a node for each of them
+	private static int weight(BodyNode node) {
+		return node instanceof Closure ? 1 + ((Closure) node).args().size() : 1;
+	}
+
+	private static int weight(List<BodyNode> nodes) {
+		int weight = 0;
+		for (BodyNode n : nodes) {
+			weight += weight(n);
+		}
+		return weight;
+	}
+
 	public static SegmentedCode segment(Code code, int limit) {
 		if (limit <= 0) {
 			return SegmentedCode.singleton(code);
@@ -70,10 +84,11 @@ public final class CodeSegmenter {
 				Label label = blk.label();
 				Line carried = null;
 				int pos = 0;
+				int restWeight = weight(body);
 
 				while (true) {
 					int head = carried != null ? 1 : 0;
-					int len = head + body.size() - pos + 1;
+					int len = head + restWeight + 1;
 
 					if (count + len <= limit) {
 						BasicBlock rest = pos == 0 && carried == null
@@ -93,8 +108,19 @@ public final class CodeSegmenter {
 						break;
 					}
 					else {
-						// split the rest of blk, and try again with the remainder
-						int end = pos + (limit - count) - head;
+						// split the rest of blk, and try again with the remainder; a new segment
+						// takes at least one node, even if that one is heavier than the limit
+						int end = pos;
+						int free = limit - count - head;
+						while (end < body.size()) {
+							int weight = weight(body.get(end));
+							if (weight > free && (count > 0 || end > pos)) {
+								break;
+							}
+							free -= weight;
+							restWeight -= weight;
+							end++;
+						}
 						List<BodyNode> predBody = bodyOf(carried, body, pos, end);
 						Label succLabel = new Label(-(splitIdx++ + 1));
 
