@@ -89,6 +89,30 @@ class BytecodeEmitVisitor extends CodeVisitor {
 	 */
 	private String statement = "";
 
+	// with debug hooks: where the code stops at an error, by the anchor of the statement or loop
+	// head; the same in the order they were made; per place, the start of its statement, where
+	// it runs again
+	private final Map<String, ResumptionPoint> errorPlaces;
+	private final List<ResumptionPoint> errorPlaceList;
+	private final Map<ResumptionPoint, LabelNode> errorRetries;
+	// the code emitted so far, in ranges with the error place of their statement; the place of
+	// the code being emitted and where its range starts
+	private final List<ErrorRange> errorRanges;
+	private @Nullable ResumptionPoint errorPlace;
+	private @Nullable LabelNode errorRangeStart;
+
+	private static final class ErrorRange {
+		final LabelNode start;
+		final LabelNode end;
+		final ResumptionPoint place;
+
+		ErrorRange(LabelNode start, LabelNode end, ResumptionPoint place) {
+			this.start = start;
+			this.end = end;
+			this.place = place;
+		}
+	}
+
 	/** The statement position in an anchor ({@code S1.2}, {@code W1.2#...}, {@code Z}...). */
 	private static String statementOf(String anchor) {
 		if (anchor == null || anchor.isEmpty()) {
@@ -155,6 +179,10 @@ class BytecodeEmitVisitor extends CodeVisitor {
 
 		this.labels = new HashMap<>();
 		this.resumptionPoints = new ArrayList<>();
+		this.errorPlaces = new HashMap<>();
+		this.errorPlaceList = new ArrayList<>();
+		this.errorRetries = new HashMap<>();
+		this.errorRanges = new ArrayList<>();
 
 		this.il = new InsnList();
 		this.locals = new ArrayList<>();
@@ -1236,12 +1264,14 @@ class BytecodeEmitVisitor extends CodeVisitor {
 		if (node.anchor() != null) {
 			statement = statementOf(node.anchor());
 		}
+		ResumptionPoint start = null;
 		if (context.compilerSettings.debugHooks() && !node.hook() && node.anchor() != null
 				&& kind != 'W') {
 			// a statement starts, a block ends...: a place where a debugger may resume the
 			// code, no code (a block start inside a statement only names the block)
 			ResumptionPoint rp = newResumptionPoint(kind, node.column(), node.anchor(), false);
 			il.add(rp.resume());
+			start = rp;
 		}
 
 		if (context.compilerSettings.debugHooks() && node.hook()) {
@@ -1275,7 +1305,118 @@ class BytecodeEmitVisitor extends CodeVisitor {
 			il.add(ExecutionContextMethods.checkCallYield());
 
 			il.add(rp.resume());
+			start = rp;
 		}
+
+		if (context.compilerSettings.debugHooks() && node.anchor() != null) {
+			// an error raised from here on stops at the error place of the statement
+			ResumptionPoint place = errorPlaces.get(errorPlaceKey(node.anchor()));
+			if (place == null && start != null && (kind == 'S' || kind == 'H')) {
+				place = newResumptionPoint('X', node.column(), node.anchor(), false);
+				errorPlaces.put(node.anchor(), place);
+				errorPlaceList.add(place);
+				errorRetries.put(place, start.label());
+			}
+			if (place != null && place != errorPlace) {
+				endErrorRange(l);
+				errorPlace = place;
+				errorRangeStart = new LabelNode();
+				il.add(errorRangeStart);
+			}
+		}
+	}
+
+	// a block inside a statement belongs to the statement; null for the end of a block or of the
+	// function (the code before goes on)
+	private static @Nullable String errorPlaceKey(String anchor) {
+		char kind = anchor.charAt(0);
+		if (kind == 'S' || kind == 'H') {
+			return anchor;
+		}
+		else if (kind == 'W') {
+			return "S" + statementOf(anchor);
+		}
+		else {
+			return null;
+		}
+	}
+
+	private void endErrorRange(LabelNode end) {
+		if (errorPlace == null || errorRangeStart == null) {
+			return;
+		}
+		for (AbstractInsnNode n = errorRangeStart.getNext(); n != null && n != end; n = n.getNext()) {
+			if (n.getOpcode() >= 0) {
+				// not empty
+				errorRanges.add(new ErrorRange(errorRangeStart, end, errorPlace));
+				return;
+			}
+		}
+	}
+
+	// with debug hooks: the code after the function's code, in the range of its pause handler:
+	// the handlers of the errors of each statement (ExecutionContext.errorHook) and the places
+	// where an error goes on or its statement runs again (errorResumed); call it at the end
+	public InsnList errorHandlers(List<TryCatchBlockNode> tryCatchBlocks) {
+		InsnList code = new InsnList();
+		if (errorPlaceList.isEmpty()) {
+			return code;
+		}
+		LabelNode end = new LabelNode();
+		il.add(end);
+		endErrorRange(end);
+		errorPlace = null;
+
+		LabelNode check = new LabelNode();
+		LabelNode rethrow = new LabelNode();
+		Map<ResumptionPoint, LabelNode> handlers = new HashMap<>();
+		for (ErrorRange r : errorRanges) {
+			LabelNode handler = handlers.get(r.place);
+			if (handler == null) {
+				handler = new LabelNode();
+				handlers.put(r.place, handler);
+				code.add(handler);
+				code.add(ASMUtils.frameSame1(RuntimeException.class));
+				code.add(r.place.save());
+				code.add(new JumpInsnNode(GOTO, check));
+			}
+			tryCatchBlocks.add(new TryCatchBlockNode(r.start, r.end, handler,
+					Type.getInternalName(RuntimeException.class)));
+		}
+		if (!handlers.isEmpty()) {
+			code.add(check);
+			code.add(ASMUtils.frameSame1(RuntimeException.class));
+			code.add(new InsnNode(DUP));
+			code.add(loadExecutionContext());
+			code.add(new InsnNode(SWAP));
+			code.add(ExecutionContextMethods.errorHook());
+			code.add(new JumpInsnNode(IFEQ, rethrow));
+			code.add(new InsnNode(POP));
+			code.add(loadExecutionContext());
+			code.add(ExecutionContextMethods.pause());
+			code.add(new TypeInsnNode(NEW, Type.getInternalName(IllegalStateException.class)));
+			code.add(new InsnNode(DUP));
+			code.add(ASMUtils.ctor(IllegalStateException.class));
+			code.add(new InsnNode(ATHROW));
+			code.add(rethrow);
+			code.add(ASMUtils.frameSame1(RuntimeException.class));
+			code.add(new InsnNode(ATHROW));
+		}
+
+		for (ResumptionPoint place : errorPlaceList) {
+			LabelNode retry = new LabelNode();
+			code.add(place.resume());
+			code.add(loadExecutionContext());
+			code.add(ExecutionContextMethods.errorResumed());
+			code.add(new InsnNode(DUP));
+			code.add(new JumpInsnNode(IFNULL, retry));
+			code.add(new InsnNode(ATHROW));
+			code.add(retry);
+			code.add(ASMUtils.frameSame1(Throwable.class));
+			code.add(new InsnNode(POP));
+			code.add(new JumpInsnNode(GOTO, errorRetries.get(place)));
+		}
+		return code;
 	}
 
 }

@@ -42,6 +42,10 @@ class Call {
 
 	private Cons<Coroutine> coroutineStack;
 
+	// the last error a debugger was asked about: not asked again, nor one it caused, while it
+	// leaves the functions and coroutines it passes
+	private @Nullable Throwable askedError;
+
 	/**
 	 * The most coroutines in {@link #coroutineStack}, as PUC-Lua's limit of nested C calls
 	 * ({@code LUAI_MAXCCALLS}).
@@ -473,6 +477,57 @@ class Call {
 			if (c.debugDepth > 0) {
 				c.debugDepth -= 1;
 			}
+		}
+
+		@Override
+		public boolean errorHook(Throwable error) {
+			for (Throwable t = error; t != null; t = t.getCause()) {
+				if (t == askedError) {
+					return false;
+				}
+			}
+			askedError = error;
+			if (schedulingContext.errorHook(error, isProtected())) {
+				coroutineStack.car.stoppedError = error;
+				return true;
+			}
+			return false;
+		}
+
+		// a protected call that runs, or that waits for the running code, in this coroutine or in
+		// one that waits for it
+		private boolean isProtected() {
+			for (Cons<Coroutine> cs = coroutineStack; cs != null; cs = cs.cdr) {
+				if (cs.car.protectedCalls > 0) {
+					return true;
+				}
+				Cons<ResumeInfo> frames = cs == coroutineStack ? callStack : cs.car.pausedCallStack();
+				for (; frames != null; frames = frames.cdr) {
+					Resumable r = frames.car.resumable;
+					if (r instanceof ProtectedResumable && ((ProtectedResumable) r).catchesErrors()) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		@Override
+		public @Nullable Throwable errorResumed() {
+			Coroutine c = coroutineStack.car;
+			Throwable error = c.stoppedError;
+			c.stoppedError = null;
+			return error;
+		}
+
+		@Override
+		public void protectedCallStarts() {
+			coroutineStack.car.protectedCalls += 1;
+		}
+
+		@Override
+		public void protectedCallEnds() {
+			coroutineStack.car.protectedCalls -= 1;
 		}
 
 		@Override

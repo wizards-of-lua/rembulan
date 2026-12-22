@@ -275,4 +275,54 @@ public interface ExecutionContext extends StateContext {
 		// no-op
 	}
 
+	/**
+	 * Called by code compiled with debug hooks when an error is raised in it: see
+	 * {@link SchedulingContext#errorHook(Throwable, boolean)}. If it returns {@code true},
+	 * the code calls {@link #pause()} at once.
+	 *
+	 * <p>The default implementation returns {@code false}.</p>
+	 *
+	 * @param error  the error
+	 * @return  {@code true} to stop at the error
+	 */
+	@SuppressWarnings("unused")
+	default boolean errorHook(Throwable error) {
+		return false;
+	}
+
+	/**
+	 * Called by code compiled with debug hooks when it is resumed where it stopped at an
+	 * error ({@link #errorHook(Throwable)}): the error to raise again, or {@code null} to run
+	 * the statement again (after a hot reload).
+	 *
+	 * <p>The default implementation returns {@code null}.</p>
+	 *
+	 * @return  the error, or {@code null}
+	 */
+	default @Nullable Throwable errorResumed() {
+		return null;
+	}
+
+	/**
+	 * Called by a protected call ({@code pcall}, {@code xpcall}) before it calls the function
+	 * whose errors it catches, while the call runs: errors in it are caught (see
+	 * {@link SchedulingContext#errorHook(Throwable, boolean)}). Each call is followed by
+	 * {@link #protectedCallEnds()}, also when the function pauses.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	default void protectedCallStarts() {
+		// no-op
+	}
+
+	/**
+	 * Called by a protected call after the function whose errors it catches has returned,
+	 * raised an error or paused: see {@link #protectedCallStarts()}.
+	 *
+	 * <p>The default implementation does nothing.</p>
+	 */
+	default void protectedCallEnds() {
+		// no-op
+	}
+
 }

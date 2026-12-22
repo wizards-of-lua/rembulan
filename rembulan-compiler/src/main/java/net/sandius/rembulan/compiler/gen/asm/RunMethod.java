@@ -521,9 +521,13 @@ class RunMethod {
 			node.tryCatchBlocks.add(new TryCatchBlockNode(l_entry, l_error_state, l_handler_begin, Type.getInternalName(UnresolvedControlThrowable.class)));
 		}
 
+		// with debug hooks: the handlers of errors (inside the range of the pause handler)
+		InsnList errorHandlers = visitor.errorHandlers(node.tryCatchBlocks);
+
 		insns.add(l_begin);
 		insns.add(prefix);
 		insns.add(visitor.instructions());
+		insns.add(errorHandlers);
 		insns.add(suffix);
 		insns.add(l_end);
 

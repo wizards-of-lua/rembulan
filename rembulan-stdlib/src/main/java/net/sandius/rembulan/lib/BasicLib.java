@@ -1507,6 +1507,7 @@ public final class BasicLib {
 			Object callTarget = args.nextAny();
 			@Nullable Object[] callArgs = args.copyRemaining();
 
+			context.protectedCallStarts();
 			try {
 				Dispatch.call(context, callTarget, callArgs);
 			}
@@ -1516,6 +1517,9 @@ public final class BasicLib {
 			catch (Exception | StackOverflowError ex) {
 				resumeError(context, null, Conversions.toErrorObject(ex));
 				return;
+			}
+			finally {
+				context.protectedCallEnds();
 			}
 
 			resume(context, null);
@@ -1583,6 +1587,7 @@ public final class BasicLib {
 			while (isError && depth < MAX_DEPTH) {
 				depth += 1;
 
+				context.protectedCallStarts();
 				try {
 					Dispatch.call(context, handler, errorObject);
 					isError = false;
@@ -1594,6 +1599,9 @@ public final class BasicLib {
 					errorObject = Conversions.toErrorObject(e);
 					exception = e;
 					isError = true;
+				}
+				finally {
+					context.protectedCallEnds();
 				}
 			}
 
@@ -1617,6 +1625,7 @@ public final class BasicLib {
 			Throwable exception = null;
 			boolean isError = false;  // need to distinguish nil error objects from no-error
 
+			context.protectedCallStarts();
 			try {
 				Dispatch.call(context, callTarget, callArgs);
 			}
@@ -1627,6 +1636,9 @@ public final class BasicLib {
 				errorObject = Conversions.toErrorObject(e);
 				exception = e;
 				isError = true;
+			}
+			finally {
+				context.protectedCallEnds();
 			}
 
 			if (!isError) {

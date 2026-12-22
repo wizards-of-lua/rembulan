@@ -87,6 +87,37 @@ public abstract class ExecutionContextMethods {
 				true);
 	}
 
+	public static MethodInsnNode errorHook() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"errorHook",
+				Type.getMethodDescriptor(
+						Type.BOOLEAN_TYPE,
+						Type.getType(Throwable.class)),
+				true);
+	}
+
+	public static MethodInsnNode errorResumed() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"errorResumed",
+				Type.getMethodDescriptor(
+						Type.getType(Throwable.class)),
+				true);
+	}
+
+	public static MethodInsnNode pause() {
+		return new MethodInsnNode(
+				INVOKEINTERFACE,
+				selfTpe().getInternalName(),
+				"pause",
+				Type.getMethodDescriptor(
+						Type.VOID_TYPE),
+				true);
+	}
+
 	public static MethodInsnNode checkCallYield() {
 		return new MethodInsnNode(
 				INVOKEINTERFACE,

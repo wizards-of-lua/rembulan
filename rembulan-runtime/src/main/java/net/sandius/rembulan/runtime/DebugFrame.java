@@ -86,6 +86,11 @@ public final class DebugFrame {
 		CALL,
 		/** a call has just returned, inside the statement that made it */
 		AFTER_CALL,
+		/**
+		 * an error raised in the statement that starts there (or the head of a loop) stopped
+		 * the frame (see {@link SchedulingContext#errorHook(Throwable, boolean)})
+		 */
+		ERROR,
 		/** another place inside a statement */
 		OTHER,
 		/** a function without debug info */
@@ -97,6 +102,7 @@ public final class DebugFrame {
 				case 'H': return LOOP_HEAD;
 				case 'C': return CALL;
 				case 'A': return AFTER_CALL;
+				case 'X': return ERROR;
 				default: return OTHER;
 			}
 		}
@@ -302,6 +308,28 @@ public final class DebugFrame {
 		return (chunkName != null ? chunkName : function.getClass().getName()) + ":" + line
 				+ (column > 0 ? ":" + column : "") + " " + locals
 				+ (upvalues.isEmpty() ? "" : " up" + upvalues.keySet());
+	}
+
+	/**
+	 * Returns the error that the paused call stopped at ({@link ExecutionContext#errorHook}): it
+	 * goes on when the call is resumed.
+	 *
+	 * @param continuation  the continuation of a paused call, must not be {@code null}
+	 * @return  the error, or {@code null} if the call didn't stop at an error, or a jump
+	 *          ({@link HotReload#jump}) or a hot reload ({@link HotReload#rebuild}) has moved its
+	 *          frame since: then it goes on from there, without the error
+	 *
+	 * @throws NullPointerException  if {@code continuation} is {@code null}
+	 * @throws InvalidContinuationException  if the call has gone on since {@code continuation}
+	 */
+	public static @Nullable Throwable stoppedError(Continuation continuation) {
+		for (Cons<Coroutine> cs = Call.coroutinesOf(continuation); cs != null; cs = cs.cdr) {
+			Throwable error = cs.car.stoppedError;
+			if (error != null) {
+				return error;
+			}
+		}
+		return null;
 	}
 
 	/**

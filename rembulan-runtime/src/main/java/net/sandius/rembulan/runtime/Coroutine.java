@@ -59,6 +59,14 @@ public final class Coroutine {
 	 */
 	int debugDepth;
 
+	// the protected calls running in it (ExecutionContext.protectedCallStarts()); only its
+	// thread uses it
+	int protectedCalls;
+
+	// the error the innermost frame stopped at: raised again when it is resumed there; null
+	// after a jump or a hot reload
+	@Nullable Throwable stoppedError;
+
 	/** The hot reloads ({@link HotReload}) that {@link #callStack} has been rebuilt for. */
 	private int generation = HotReload.generation;
 
@@ -77,6 +85,10 @@ public final class Coroutine {
 		generation = g;
 		Cons<ResumeInfo> rebuilt = HotReload.rebuild(this, callStack);
 		boolean changed = rebuilt != callStack;
+		if (changed) {
+			// the frames go on in the new code, without the error (the statement runs again)
+			stoppedError = null;
+		}
 		callStack = rebuilt;
 		return changed;
 	}

@@ -473,6 +473,12 @@ public final class CoroutineLib {
 		}
 
 		@Override
+		public boolean catchesErrors() {
+			// raised again
+			return false;
+		}
+
+		@Override
 		public void resumeException(ExecutionContext context, @Nullable Object suspendedState, Throwable exception) throws ResolvedControlThrowable {
 			// raised again, keeping the stack trace of the coroutine's error
 			Object error = withPosition(context, Conversions.toErrorObject(exception));

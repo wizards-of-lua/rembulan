@@ -39,8 +39,9 @@ import java.util.TreeMap;
  *   <li>{@code kind} is {@code S} (a statement starts), {@code H} (the head of a loop),
  *     {@code C} (a call: a caller waits here), {@code A} (a call has returned), {@code E} (an
  *     operation that may call a metamethod), {@code P} (a pause at the start of a block),
- *     {@code B} (the end of a block), {@code Z} (the end of the function) or {@code O}
- *     (another place);</li>
+ *     {@code B} (the end of a block), {@code Z} (the end of the function), {@code X} (an
+ *     error raised in a statement or loop head stopped there; its anchor is the statement's)
+ *     or {@code O} (another place);</li>
  *   <li>{@code anchor} says which statement, loop, call, operation or block it is, for a
  *     debugger that maps the place to another version of the code (may be empty):
  *     {@code S<pos>}, {@code H<pos>}, {@code B<pos>}, {@code Z}; a call

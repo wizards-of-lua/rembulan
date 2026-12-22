@@ -959,8 +959,12 @@ public final class HotReload {
 		Fn fn = FN.get(f.resumable.getClass());
 		@Nullable Object[] regs = registers(p, state.registers(), fn, to, fn, IDENTITY);
 		// (a frame above, of a deleted function, is dropped: the call is over)
-		return co.replacePausedFrame(f, new ResumeInfo(f.resumable,
-				new DefaultSavedState(to.state, regs)), true);
+		if (!co.replacePausedFrame(f, new ResumeInfo(f.resumable,
+				new DefaultSavedState(to.state, regs)), true)) {
+			return false;
+		}
+		co.stoppedError = null;
+		return true;
 	}
 
 	// ---------------------------------------------------------------- positions

@@ -80,4 +80,18 @@ public interface ProtectedResumable extends Resumable {
 		resumeError(context, suspendedState, Conversions.toErrorObject(exception));
 	}
 
+	/**
+	 * Returns whether this protected resumable ends the errors it gets, as {@code pcall} does,
+	 * so that an error in the call it waits for is caught (see
+	 * {@link SchedulingContext#errorHook(Throwable, boolean)}); {@code false} if it raises them
+	 * again, as the function made by {@code coroutine.wrap} does.
+	 *
+	 * <p>The default implementation returns {@code true}.</p>
+	 *
+	 * @return  {@code true} if it catches the errors
+	 */
+	default boolean catchesErrors() {
+		return true;
+	}
+
 }

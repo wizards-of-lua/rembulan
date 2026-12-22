@@ -123,4 +123,26 @@ public interface SchedulingContext {
 		// no-op
 	}
 
+	/**
+	 * Called by code compiled with debug hooks when an error is raised in it, once per error
+	 * (not again in each function it passes): a debugger stops there by returning {@code true}.
+	 * The function then pauses at the start of the statement that raised the error, with the
+	 * values its local variables had at the error. When it is resumed there, the error goes on
+	 * as if it had not stopped; after a hot reload or a jump ({@link HotReload}), the function
+	 * goes on from its new place instead, and the error is dropped.
+	 *
+	 * <p>Unlike {@link #shouldPause()}, the answer pauses at once: the function can't go on
+	 * after the error.</p>
+	 *
+	 * <p>The default implementation returns {@code false}.</p>
+	 *
+	 * @param error  the error
+	 * @param caught  {@code true} if a protected call ({@code pcall}, {@code xpcall},
+	 *                {@code coroutine.resume}) catches it, else it ends the call
+	 * @return  {@code true} to stop at the error
+	 */
+	default boolean errorHook(Throwable error, boolean caught) {
+		return false;
+	}
+
 }
