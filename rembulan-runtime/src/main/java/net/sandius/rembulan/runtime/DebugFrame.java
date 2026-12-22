@@ -114,9 +114,17 @@ public final class DebugFrame {
 	 * the globals), by name.
 	 */
 	public final Map<String, Object> upvalues;
+	/**
+	 * The locals of enclosing functions that the function can see but doesn't use, by name: code
+	 * compiled with debug hooks keeps them for a hot reload. A name means one of them in an
+	 * expression a debugger evaluates in this frame; {@link #getUpvalue} and {@link #setUpvalue}
+	 * reach them too.
+	 */
+	public final Map<String, Object> keptUpvalues;
 
 	private final Map<String, Object> localValues;
 	private final Map<String, Object> upvalueValues;
+	private final Map<String, Object> keptValues;
 	/** The coroutine whose paused call stack holds this frame; null for a frame without one. */
 	private final Coroutine coroutine;
 	/** This frame on that stack (replaced when a local changes). */
@@ -135,8 +143,10 @@ public final class DebugFrame {
 		this.mainChunk = fn != null && fn.position.equals("0.0");
 		this.localValues = locals;
 		this.locals = Collections.unmodifiableMap(locals);
-		this.upvalueValues = upvaluesOf(function);
+		this.upvalueValues = upvaluesOf(function, UPVALUE_FIELDS);
 		this.upvalues = Collections.unmodifiableMap(upvalueValues);
+		this.keptValues = upvaluesOf(function, KEPT_FIELDS);
+		this.keptUpvalues = Collections.unmodifiableMap(keptValues);
 		this.coroutine = coroutine;
 		this.resumeInfo = resumeInfo;
 		this.info = info;
@@ -155,8 +165,8 @@ public final class DebugFrame {
 	}
 
 	/**
-	 * Returns the value of an upvalue of this frame's function now: unlike {@link #upvalues}, it
-	 * sees the changes made since.
+	 * Returns the value of an upvalue of this frame's function now, also of a kept one
+	 * ({@link #keptUpvalues}): unlike {@link #upvalues}, it sees the changes made since.
 	 *
 	 * @param name  the name of the upvalue
 	 * @return  its value, or {@code null} if the function has no such upvalue
@@ -195,18 +205,22 @@ public final class DebugFrame {
 	}
 
 	private @Nullable Variable upvalueVariable(String name) {
-		for (Field f : UPVALUE_FIELDS.get(function.getClass())) {
-			if (f.getName().equals(name)) {
-				try {
-					Object v = f.get(function);
-					return v instanceof Variable ? (Variable) v : null;
-				}
-				catch (IllegalAccessException ex) {
-					return null;
-				}
-			}
+		Variable v = variable(UPVALUE_FIELDS, name);
+		return v != null ? v : variable(KEPT_FIELDS, name);
+	}
+
+	private @Nullable Variable variable(ClassValue<Map<String, Field>> fields, String name) {
+		Field f = fields.get(function.getClass()).get(name);
+		if (f == null) {
+			return null;
 		}
-		return null;
+		try {
+			Object v = f.get(function);
+			return v instanceof Variable ? (Variable) v : null;
+		}
+		catch (IllegalAccessException ex) {
+			return null;
+		}
 	}
 
 	/**
@@ -248,7 +262,8 @@ public final class DebugFrame {
 	}
 
 	/**
-	 * Sets an upvalue of this frame's function: for every closure that shares it.
+	 * Sets an upvalue of this frame's function, also a kept one ({@link #keptUpvalues}): for every
+	 * closure that shares it.
 	 *
 	 * @param name  the name of the upvalue
 	 * @param value  its new value
@@ -260,20 +275,18 @@ public final class DebugFrame {
 			return false;
 		}
 		v.set(value);
-		upvalueValues.put(Objects.requireNonNull(name), value);
+		(upvalueValues.containsKey(name) ? upvalueValues : keptValues)
+				.put(Objects.requireNonNull(name), value);
 		return true;
 	}
 
-	/**
-	 * The upvalues of a compiled Lua function: its fields of type {@link Variable}, named after
-	 * the upvalue (as {@code debug.getupvalue} reads them).
-	 */
-	private static Map<String, Object> upvaluesOf(Object function) {
+	private static Map<String, Object> upvaluesOf(Object function,
+			ClassValue<Map<String, Field>> fields) {
 		Map<String, Object> result = new LinkedHashMap<>();
-		for (Field f : UPVALUE_FIELDS.get(function.getClass())) {
+		for (Map.Entry<String, Field> e : fields.get(function.getClass()).entrySet()) {
 			try {
-				Object v = f.get(function);
-				result.put(f.getName(), v instanceof Variable ? ((Variable) v).get() : null);
+				Object v = e.getValue().get(function);
+				result.put(e.getKey(), v instanceof Variable ? ((Variable) v).get() : null);
 			}
 			catch (IllegalAccessException ex) {
 				// not readable: left out
@@ -282,26 +295,33 @@ public final class DebugFrame {
 		return result;
 	}
 
-	private static final ClassValue<List<Field>> UPVALUE_FIELDS = new ClassValue<List<Field>>() {
-		@Override
-		protected List<Field> computeValue(Class<?> type) {
-			List<Field> result = new ArrayList<>();
-			for (Field f : type.getDeclaredFields()) {
-				if (!Modifier.isStatic(f.getModifiers())
-						&& Variable.class.isAssignableFrom(f.getType())
-						&& !f.getName().startsWith("$")) {
-					try {
-						f.setAccessible(true);
-						result.add(f);
-					}
-					catch (RuntimeException ex) {
-						// not accessible (a module boundary): left out
+	// the fields of a function's upvalues by name, in their order: those the code uses; the kept
+	// ones ($name)
+	private static final ClassValue<Map<String, Field>> UPVALUE_FIELDS = upvalueFields(false);
+	private static final ClassValue<Map<String, Field>> KEPT_FIELDS = upvalueFields(true);
+
+	private static ClassValue<Map<String, Field>> upvalueFields(boolean kept) {
+		return new ClassValue<Map<String, Field>>() {
+			@Override
+			protected Map<String, Field> computeValue(Class<?> type) {
+				Map<String, Field> result = new LinkedHashMap<>();
+				for (Field f : type.getDeclaredFields()) {
+					if (!Modifier.isStatic(f.getModifiers())
+							&& Variable.class.isAssignableFrom(f.getType())
+							&& f.getName().startsWith("$") == kept) {
+						try {
+							f.setAccessible(true);
+							result.put(kept ? f.getName().substring(1) : f.getName(), f);
+						}
+						catch (RuntimeException ex) {
+							// not accessible (a module boundary): left out
+						}
 					}
 				}
+				return Collections.unmodifiableMap(result);
 			}
-			return result;
-		}
-	};
+		};
+	}
 
 	@Override
 	public String toString() {

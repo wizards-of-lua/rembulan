@@ -842,4 +842,103 @@ public class HotReloadTest extends TestBase {
 		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 2L });
 	}
 
+
+	// --------------------------------- outer locals of a new version (issue #173)
+
+	private static final String MODULE = String.join("\n", //
+			"local base = 41", //                          1
+			"local unused = 7", //                         2
+			"local function helper() return base end", //  3
+			"local M = {}", //                             4
+			"function M.f() return 1 end", //              5
+			"function M.set(v) base = v end", //           6
+			"return M"); //                                7
+
+	@Test
+	public void test_t_a_new_version_may_use_an_outer_local_it_did_not_use_before()
+			throws Exception {
+		setUp("t");
+		LuaFunction main = compile("module.lua", MODULE);
+		Table m = (Table) executor.call(state, main)[0];
+
+		// the main chunk has returned: its locals live on in the closures it made
+		Edited edited = new Edited(MODULE,
+				replace(MODULE, "return 1 end", "return helper() + 1, unused end"));
+		LuaFunction next = compile("module.lua", edited.newText);
+		HotReload.Result r = HotReload.swap(main.getClass(), next.getClass(), edited);
+		assertThat(r.newUpvalues).isEmpty();
+
+		assertThat(executor.call(state, m.rawget("f"))).isEqualTo(new Object[] { 42L, 7L });
+		// the same base as the other functions
+		executor.call(state, m.rawget("set"), 1L);
+		assertThat(executor.call(state, m.rawget("f"))).isEqualTo(new Object[] { 2L, 7L });
+	}
+
+	private static final String GAME = String.join("\n", //
+			"local count = 0", //                                1
+			"local function bump() count = count + 1 end", //    2
+			"local function tick() return 0 end", //             3
+			"local t = 0", //                                    4
+			"for i = 1, 3 do", //                                5
+			"  t = t + tick()", //                               6
+			"end", //                                            7
+			"return t, count"); //                               8
+
+	@Test
+	public void test_u_a_new_version_shares_the_outer_local_of_a_paused_caller()
+			throws Exception {
+		setUp("u");
+		LuaFunction main = compile("game.lua", GAME);
+		breakAt("game.lua", 6);
+		Continuation cont = runToPause(main);
+		clearBreakpoints("game.lua");
+
+		Edited edited = new Edited(GAME, replace(GAME, "return 0 end", "bump() return 1 end"));
+		reload("game.lua", main, edited, cont);
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 3L, 3L });
+	}
+
+	private static final String GROWS = String.join("\n", //
+			"local M = {}", //                     1
+			"function M.f() return 1 end", //      2
+			"function M.g() return 2 end", //      3
+			"return M"); //                        4
+
+	@Test
+	public void test_v_an_outer_local_new_in_the_reload_is_nil_and_reported() throws Exception {
+		setUp("v");
+		LuaFunction main = compile("grows.lua", GROWS);
+		Table m = (Table) executor.call(state, main)[0];
+
+		Edited edited = new Edited(GROWS, insertBefore(GROWS, "local M", "local extra = 5\n"),
+				replace(GROWS, "return 1 end", "return extra end"));
+		LuaFunction next = compile("grows.lua", edited.newText);
+		HotReload.Result r = HotReload.swap(main.getClass(), next.getClass(), edited);
+		// M.g sees extra too (a debug compile keeps it), but doesn't use it: not reported
+		assertThat(r.newUpvalues.size()).isEqualTo(1);
+		assertThat(r.newUpvalues.get(0).function).isEqualTo("M.f");
+		assertThat(r.newUpvalues.get(0).line).isEqualTo(3);
+		assertThat(r.newUpvalues.get(0).name).isEqualTo("extra");
+		// the top-level code doesn't run again: extra stays nil
+		assertThat(executor.call(state, m.rawget("f"))).isEqualTo(new Object[] { null });
+	}
+
+	@Test
+	public void test_w_the_debug_library_sees_only_the_upvalues_the_code_uses() throws Exception {
+		setUp("w");
+		env = StandardLibrary.in(RuntimeEnvironments.system()).withDebug(true).installInto(state);
+		LuaFunction main = compile("upvalues.lua", String.join("\n", //
+				"local a, b = 1, 2", //
+				"local function f() return b end", //
+				"local function g() local function h() return a end return h end", //
+				"local function up(fn, i)", //
+				"  local n, v = debug.getupvalue(fn, i)", //
+				"  return tostring(n) .. '=' .. tostring(v)", //
+				"end", //
+				"return up(f, 1), up(f, 2), up(g, 1), up(g, 2), up(g(), 1), up(g(), 2)"));
+		// as without debug hooks: f has b, g has a (for h), h has a; no _ENV, no other local
+		assertThat(executor.call(state, main)).isEqualTo(
+				new Object[] { "b=2", "nil=nil", "a=1", "nil=nil", "a=1", "nil=nil" });
+	}
+
 }

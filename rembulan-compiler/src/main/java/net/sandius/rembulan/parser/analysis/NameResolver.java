@@ -30,15 +30,14 @@ public class NameResolver {
 	 * Resolves the names of a chunk.
 	 *
 	 * @param chunk  the chunk
-	 * @param captureEnv  whether every function captures {@code _ENV} as an upvalue, also one
-	 *                    that uses no global (code compiled with debug hooks: a debugger that
-	 *                    swaps a function for a new version of it, which may use globals,
-	 *                    takes the {@code _ENV} from the old one)
+	 * @param keepVisible  whether every function keeps {@code _ENV} and the outer local
+	 *                     variables it can see as upvalues, also those it doesn't use (debug
+	 *                     hooks: a new version of it may use them)
 	 * @return  the chunk with its names resolved
 	 */
-	public static Chunk resolveNames(Chunk chunk, boolean captureEnv) {
+	public static Chunk resolveNames(Chunk chunk, boolean keepVisible) {
 		Objects.requireNonNull(chunk);
-		chunk = new NameResolutionTransformer(captureEnv).transform(chunk);
+		chunk = new NameResolutionTransformer(keepVisible).transform(chunk);
 		chunk = new LabelResolutionTransformer().transform(chunk);
 		return chunk;
 	}

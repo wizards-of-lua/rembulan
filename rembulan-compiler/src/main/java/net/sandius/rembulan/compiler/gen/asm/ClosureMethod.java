@@ -18,7 +18,6 @@ package net.sandius.rembulan.compiler.gen.asm;
 
 import net.sandius.rembulan.Variable;
 import net.sandius.rembulan.compiler.gen.asm.helpers.ASMUtils;
-import net.sandius.rembulan.compiler.ir.UpVar;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FrameNode;
@@ -119,16 +118,17 @@ class ClosureMethod {
 		il.add(new VarInsnNode(ALOAD, lv_closure));
 		il.add(new JumpInsnNode(IFNULL, miss));
 
-		// the same upvalues, as they are now
-		int idx = 0;
-		for (UpVar uv : context.fn.upvals()) {
+		// the same upvalues, as they are now; not the kept ones: a closure given again keeps them
+		// as they were
+		int used = numOfUpvalues - context.fn.keptUpvalues();
+		for (int idx = 0; idx < used; idx++) {
 			il.add(new VarInsnNode(ALOAD, lv_closure));
 			il.add(new FieldInsnNode(
 					GETFIELD,
 					fnType.getInternalName(),
-					context.getUpvalueFieldName(uv),
+					context.getUpvalueFieldName(context.fn.upvals().get(idx)),
 					Type.getDescriptor(Variable.class)));
-			il.add(new VarInsnNode(ALOAD, idx++));
+			il.add(new VarInsnNode(ALOAD, idx));
 			il.add(new JumpInsnNode(IF_ACMPNE, miss));
 		}
 

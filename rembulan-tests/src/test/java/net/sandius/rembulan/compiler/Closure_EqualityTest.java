@@ -60,6 +60,22 @@ public class Closure_EqualityTest extends TestBase {
 	}
 
 	@Test
+	public void test_a_closure_is_reused_in_a_debug_compile_too() throws Exception {
+		// a debug compile keeps the visible locals (here the loop's i) as hidden upvalues for
+		// hot reload (issue #173); they don't count
+		String program = "local v = 0\n"
+				+ "local fs = {}\n"
+				+ "for i = 1, 2 do fs[i] = function() return v end end\n"
+				+ "local gs = {}\n"
+				+ "for i = 1, 2 do local w = i; gs[i] = function() return 1 end end\n"
+				+ "local hs = {}\n"
+				+ "for i = 1, 2 do hs[i] = function() return i end end\n"
+				+ "return fs[1] == fs[2], gs[1] == gs[2], hs[1] == hs[2]";
+		Object[] actual = run(compilerSettings().withDebugHooks(true), program);
+		assertThat(actual).isEqualTo(new Object[] { true, true, false });
+	}
+
+	@Test
 	public void test_a_closure_over_a_new_local_is_new() throws Exception {
 		String program = "local fs = {}\n"
 				+ "for i = 1, 2 do local w = i; fs[i] = function() return w end end\n"

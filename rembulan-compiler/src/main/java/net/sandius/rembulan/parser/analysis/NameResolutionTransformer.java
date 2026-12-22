@@ -36,12 +36,15 @@ class NameResolutionTransformer extends Transformer {
 		this(null);
 	}
 
-	/** Whether every function captures {@code _ENV} (see {@link NameResolver#resolveNames(Chunk, boolean)}). */
-	private boolean captureEnv;
+	// the most locals a function keeps for a hot reload: a closure's constructor gets each of
+	// them (at most 255 slots)
+	static final int KEEP_LIMIT = 200;
 
-	public NameResolutionTransformer(boolean captureEnv) {
+	private boolean keepVisible;
+
+	public NameResolutionTransformer(boolean keepVisible) {
 		this(null);
-		this.captureEnv = captureEnv;
+		this.keepVisible = keepVisible;
 	}
 
 	private FunctionVarInfoBuilder fnScope() {
@@ -148,10 +151,10 @@ class NameResolutionTransformer extends Transformer {
 		}
 
 		e = e.update(ps, transform(e.block()));
-		if (captureEnv) {
-			// last: the function's own upvalues keep their indices (the compiler hides an
-			// _ENV that the code does not use from the debug library)
-			fnScope().resolve(Variable.ENV_NAME);
+		if (keepVisible) {
+			// last: the upvalues the code uses keep their indices (the compiler hides the
+			// others from the debug library)
+			fnScope().keepVisible(KEEP_LIMIT);
 		}
 		fnScope().leaveBlock();
 

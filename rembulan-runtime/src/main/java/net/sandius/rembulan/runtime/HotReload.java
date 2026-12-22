@@ -31,6 +31,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -180,15 +181,50 @@ public final class HotReload {
 		public final int swapped;
 		/** The functions not found in the new version. */
 		public final int deleted;
+		/**
+		 * The local variables of enclosing functions that a new version uses, but its old
+		 * version couldn't see (they are new): {@code nil} in each closure made before.
+		 */
+		public final List<NewUpvalue> newUpvalues;
 
-		Result(int swapped, int deleted) {
+		Result(int swapped, int deleted, List<NewUpvalue> newUpvalues) {
 			this.swapped = swapped;
 			this.deleted = deleted;
+			this.newUpvalues = Collections.unmodifiableList(newUpvalues);
 		}
 
 		@Override
 		public String toString() {
-			return swapped + " swapped, " + deleted + " deleted";
+			return swapped + " swapped, " + deleted + " deleted"
+					+ (newUpvalues.isEmpty() ? "" : ", new upvalues " + newUpvalues);
+		}
+	}
+
+	/**
+	 * A local variable of an enclosing function that the new version of a function uses, but
+	 * its old version couldn't see: it is new, or (rarely) the old version saw too many locals
+	 * to keep them all. In the closures made before the swap, it is a new variable that is
+	 * {@code nil}; closures made afterwards have the real one. A function that only keeps such
+	 * a variable (sees it, but doesn't use it) gets a new one too, but is not reported, also not
+	 * when a later swap makes it use that one.
+	 */
+	public static final class NewUpvalue {
+		/** The name the function is assigned to, as {@code M.foo}; empty if none. */
+		public final String function;
+		/** The line of the function's {@code function} keyword, in the new text. */
+		public final int line;
+		/** The name of the local variable. */
+		public final String name;
+
+		NewUpvalue(String function, int line, String name) {
+			this.function = Objects.requireNonNull(function);
+			this.line = line;
+			this.name = Objects.requireNonNull(name);
+		}
+
+		@Override
+		public String toString() {
+			return (function.isEmpty() ? "function" : function) + "@" + line + ":" + name;
 		}
 	}
 
@@ -199,7 +235,8 @@ public final class HotReload {
 	 *                 not swapped yet)
 	 * @param newMain  the class of the new version's main function (compiled with debug hooks)
 	 * @param positions  maps the positions of the old text to the new one
-	 * @return  how many functions were swapped and deleted
+	 * @return  how many functions were swapped and deleted, and the outer locals that new
+	 *          versions use but the old ones couldn't see
 	 * @throws IllegalArgumentException  if a class was not compiled with debug hooks
 	 * @throws IllegalStateException  if {@code oldMain} has already been swapped
 	 */
@@ -214,15 +251,20 @@ public final class HotReload {
 		Map<Class<?>, Class<?>> pairs = new HashMap<>();
 		List<Class<?>> deleted = new ArrayList<>();
 		match(oldMain, newMain, positions, pairs, deleted);
+		List<NewUpvalue> newUpvalues = new ArrayList<>();
 		for (Map.Entry<Class<?>, Class<?>> e : pairs.entrySet()) {
-			setSwap(e.getKey(), new Swap(e.getKey(), e.getValue(), positions));
+			Swap swap = new Swap(e.getKey(), e.getValue(), positions);
+			setSwap(e.getKey(), swap);
+			swap.addNewUpvalues(newUpvalues);
 		}
 		for (Class<?> c : deleted) {
 			DELETED.put(c, Boolean.TRUE);
 			setSwap(c, DELETED_MARK);
 		}
 		generation++;
-		return new Result(pairs.size(), deleted.size());
+		newUpvalues.sort(Comparator.comparingInt((NewUpvalue u) -> u.line)
+				.thenComparing(u -> u.name));
+		return new Result(pairs.size(), deleted.size(), newUpvalues);
 	}
 
 	/**
@@ -1158,6 +1200,7 @@ public final class HotReload {
 	static final class Swap {
 		final Class<?> next;
 		final Positions positions;
+		private final Fn newFn;
 		/** Per upvalue of the new version: the old version's field that holds it, or null. */
 		private final @Nullable Field[] from;
 		private final @Nullable Constructor<?> constructor;
@@ -1168,6 +1211,7 @@ public final class HotReload {
 			this.positions = Objects.requireNonNull(positions);
 			Fn oldFn = FN.get(old);
 			Fn newFn = FN.get(next);
+			this.newFn = newFn;
 			from = new Field[newFn.upvalues.size()];
 			boolean[] taken = new boolean[oldFn.upvalues.size()];
 			for (int i = 0; i < from.length; i++) {
@@ -1217,6 +1261,21 @@ public final class HotReload {
 			}
 			this.constructor = ctor;
 			this.instance = inst;
+		}
+
+		// the upvalues the new version uses and no upvalue of the old one stands for (not the kept
+		// ones)
+		void addNewUpvalues(List<NewUpvalue> result) {
+			for (int i = 0; i < from.length; i++) {
+				String field = newFn.upvalues.get(i)[0];
+				String name = newFn.upvalues.get(i)[1];
+				if (from[i] == null && !field.startsWith("$") && !name.equals("_ENV")) {
+					String p = newFn.position;
+					int dot = p.indexOf('.');
+					int line = Integer.parseInt(dot >= 0 ? p.substring(0, dot) : p);
+					result.add(new NewUpvalue(newFn.name, line, name));
+				}
+			}
 		}
 
 		private static @Nullable Field field(Class<?> type, String name) {

@@ -31,13 +31,21 @@ public class IRFunc {
 	private final boolean vararg;
 	private final List<UpVar> upvals;
 	private final Code code;
+	// with debug hooks: how many of the last upvalues are kept for a hot reload only
+	private final int keptUpvalues;
 
 	public IRFunc(FunctionId id, List<Var> params, boolean vararg, List<UpVar> upvals, Code code) {
+		this(id, params, vararg, upvals, code, 0);
+	}
+
+	public IRFunc(FunctionId id, List<Var> params, boolean vararg, List<UpVar> upvals, Code code,
+			int keptUpvalues) {
 		this.id = Objects.requireNonNull(id);
 		this.params = Objects.requireNonNull(params);
 		this.vararg = vararg;
 		this.upvals = Objects.requireNonNull(upvals);
 		this.code = Objects.requireNonNull(code);
+		this.keptUpvalues = keptUpvalues;
 	}
 
 	@Override
@@ -76,12 +84,16 @@ public class IRFunc {
 		return code;
 	}
 
+	public int keptUpvalues() {
+		return keptUpvalues;
+	}
+
 	public IRFunc update(Code code) {
 		if (this.code.equals(code)) {
 			return this;
 		}
 		else {
-			IRFunc result = new IRFunc(id, params, vararg, upvals, code);
+			IRFunc result = new IRFunc(id, params, vararg, upvals, code, keptUpvalues);
 			result.origin = origin;
 			result.line = line;
 			result.endLine = endLine;

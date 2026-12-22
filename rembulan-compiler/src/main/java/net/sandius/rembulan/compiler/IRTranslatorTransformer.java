@@ -65,6 +65,8 @@ class IRTranslatorTransformer extends Transformer {
 
 	private final List<Var> params;
 	private boolean vararg;
+	// how many of the last upvalues are kept for a hot reload only
+	private int keptUpvalues;
 	private final List<UpVar> upvals;
 
 	private int nextNestedFnIdx;
@@ -363,7 +365,8 @@ class IRTranslatorTransformer extends Transformer {
 				Collections.unmodifiableList(params),
 				vararg,
 				Collections.unmodifiableList(upvals),
-				insns.build());
+				insns.build(),
+				keptUpvalues);
 		result.setOrigin(functionOrigin);
 		result.setLine(functionLine);
 		result.setEndLine(functionEndLine);
@@ -1188,6 +1191,7 @@ class IRTranslatorTransformer extends Transformer {
 		}
 
 		vararg = fi.isVararg();
+		keptUpvalues = fi.keptUpvalues();
 
 		for (Variable.Ref uv : fi.upvalues()) {
 			UpVar u = upVar(uv);  // FIXME: is this correct?

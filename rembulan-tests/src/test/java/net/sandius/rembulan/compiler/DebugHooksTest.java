@@ -537,6 +537,31 @@ public class DebugHooksTest extends TestBase {
 		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 5L, 5L });
 	}
 
+	@Test
+	public void test_o_a_debugger_reaches_the_outer_locals_a_function_does_not_use() throws Exception {
+		String code = String.join("\n", //
+				"local n = 1", //
+				"local function other() return n end", //
+				"local function get()", //
+				"  return 0", //
+				"end", //
+				"return get(), other()");
+		LuaFunction main = compile("kept.lua", code);
+		breakAt("kept.lua", 4);
+		Continuation cont = runToPause(main);
+		DebugFrame f = DebugFrame.of(cont).get(0);
+		// get doesn't use n: not one of its upvalues, but kept for a hot reload (issue #173), and
+		// what n means there
+		assertThat(f.upvalues).doesNotContainKey("n");
+		assertThat(f.keptUpvalues.get("n")).isEqualTo(1L);
+		assertThat(f.keptUpvalues.get("other")).isInstanceOf(LuaFunction.class);
+		assertThat(f.getUpvalue("n")).isEqualTo(1L);
+		assertThat(f.setUpvalue("n", 5L)).isTrue();
+		assertThat(f.keptUpvalues.get("n")).isEqualTo(5L);
+		assertThat(f.upvalues).doesNotContainKey("n");
+		assertThat(executor.resume(cont)).isEqualTo(new Object[] { 0L, 5L });
+	}
+
 
 	@Test
 	public void test_p_a_debugger_sets_a_local_of_a_caller() throws Exception {

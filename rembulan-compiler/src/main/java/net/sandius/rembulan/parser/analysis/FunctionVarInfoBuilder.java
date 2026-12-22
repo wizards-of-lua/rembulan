@@ -23,8 +23,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 class FunctionVarInfoBuilder {
 
@@ -35,6 +37,8 @@ class FunctionVarInfoBuilder {
 	private final List<Variable> params;
 	private final List<Variable> locals;
 	private final List<Variable.Ref> upvals;
+	// the upvalues kept for a hot reload only
+	private final List<Variable.Ref> kept;
 	private boolean varargsUsed;
 	private int firstVarargsLine;
 
@@ -44,6 +48,7 @@ class FunctionVarInfoBuilder {
 		this.params = new ArrayList<>();
 		this.locals = new ArrayList<>();
 		this.upvals = new ArrayList<>();
+		this.kept = new ArrayList<>();
 		this.varargsUsed = false;
 
 		if (parent == null) {
@@ -149,12 +154,85 @@ class FunctionVarInfoBuilder {
 		}
 	}
 
+	// like resolve, but an upvalue it takes is kept for a hot reload only, here and in the
+	// functions in between
+	private @Nullable ResolvedVariable resolveKept(Name n) {
+		Variable v = findLocal(n);
+		if (v != null) {
+			return ResolvedVariable.local(v);
+		}
+		ResolvedVariable result = null;
+		if (parent != null) {
+			ResolvedVariable p = parent.resolveKept(n);
+			if (p != null) {
+				result = ResolvedVariable.upvalue(p.variable());
+			}
+		}
+		if (result == null && n.equals(Variable.ENV_NAME)) {
+			result = ResolvedVariable.upvalue(Variable.ENV);
+		}
+		if (result != null) {
+			keep(result.variable().ref());
+		}
+		return result;
+	}
+
+	private void keep(Variable.Ref ref) {
+		if (!upvals.contains(ref) && !kept.contains(ref)) {
+			kept.add(ref);
+		}
+	}
+
+	// with debug hooks, at the end of the function: keeps _ENV and the outer locals it can see
+	// as upvalues, also those it doesn't use (a new version may use them), after the used ones;
+	// only _ENV if it can see more than limit locals
+	public void keepVisible(int limit) {
+		if (parent == null) {
+			return;
+		}
+		List<Name> names = parent.visibleNames();
+		if (names.size() <= limit) {
+			for (Name n : names) {
+				// as the enclosing function sees it: this function's own locals hide it only
+				// in this version
+				ResolvedVariable p = parent.resolveKept(n);
+				if (p != null) {
+					keep(p.variable().ref());
+				}
+			}
+		}
+		ResolvedVariable env = parent.resolveKept(Variable.ENV_NAME);
+		if (env != null) {
+			keep(env.variable().ref());
+		}
+	}
+
+	// the locals the function can see, then those of the enclosing functions, each name once
+	private List<Name> visibleNames() {
+		Set<Name> names = new LinkedHashSet<>();
+		for (FunctionVarInfoBuilder f = this; f != null; f = f.parent) {
+			for (BlockScope b : f.blockScopes) {
+				for (Local l : b.locals) {
+					names.add(l.name);
+				}
+			}
+		}
+		return new ArrayList<>(names);
+	}
+
 	public FunctionVarInfo toVarInfo() {
+		List<Variable.Ref> all = new ArrayList<>(upvals);
+		for (Variable.Ref ref : kept) {
+			if (!all.contains(ref)) {
+				all.add(ref);
+			}
+		}
 		return new FunctionVarInfo(
 				Collections.unmodifiableList(params),
 				Collections.unmodifiableList(locals),
-				Collections.unmodifiableList(upvals),
-				varargsUsed);
+				Collections.unmodifiableList(all),
+				varargsUsed,
+				all.size() - upvals.size());
 	}
 
 	private static class BlockScope {

@@ -25,12 +25,20 @@ public class FunctionVarInfo {
 	private final List<Variable> locals;
 	private final List<Variable.Ref> upvalues;
 	private final boolean vararg;
+	// how many of the last upvalues are kept for a hot reload only: the code doesn't use them
+	private final int keptUpvalues;
 
 	public FunctionVarInfo(List<Variable> params, List<Variable> locals, List<Variable.Ref> upvalues, boolean vararg) {
+		this(params, locals, upvalues, vararg, 0);
+	}
+
+	public FunctionVarInfo(List<Variable> params, List<Variable> locals, List<Variable.Ref> upvalues, boolean vararg,
+			int keptUpvalues) {
 		this.params = Objects.requireNonNull(params);
 		this.locals = Objects.requireNonNull(locals);
 		this.upvalues = Objects.requireNonNull(upvalues);
 		this.vararg = vararg;
+		this.keptUpvalues = keptUpvalues;
 	}
 
 	public List<Variable> params() {
@@ -47,6 +55,10 @@ public class FunctionVarInfo {
 
 	public boolean isVararg() {
 		return vararg;
+	}
+
+	public int keptUpvalues() {
+		return keptUpvalues;
 	}
 
 }

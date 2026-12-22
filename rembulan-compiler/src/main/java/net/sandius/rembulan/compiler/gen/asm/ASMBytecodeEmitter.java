@@ -35,8 +35,6 @@ import net.sandius.rembulan.compiler.ir.AbstractVar;
 import net.sandius.rembulan.compiler.ir.BasicBlock;
 import net.sandius.rembulan.compiler.ir.BodyNode;
 import net.sandius.rembulan.compiler.ir.Closure;
-import net.sandius.rembulan.compiler.ir.UpLoad;
-import net.sandius.rembulan.compiler.ir.UpStore;
 import net.sandius.rembulan.compiler.ir.UpVar;
 import net.sandius.rembulan.compiler.ir.Var;
 import net.sandius.rembulan.impl.DefaultSavedState;
@@ -63,11 +61,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.ACC_FINAL;
 import static org.objectweb.asm.Opcodes.ACC_PRIVATE;
@@ -341,38 +337,14 @@ public class ASMBytecodeEmitter extends BytecodeEmitter {
 		return uv.name().value();
 	}
 
-	/**
-	 * The upvalues the function's code uses: with debug hooks, every function captures
-	 * {@code _ENV} for a hot reload (a new version may use a global); one the code doesn't use
-	 * gets a field name with a leading {@code $}, which the debug library does not see.
-	 */
-	private Set<UpVar> usedUpvalues() {
-		Set<UpVar> used = new HashSet<>();
-		for (Iterator<BasicBlock> it = fn.code().blockIterator(); it.hasNext(); ) {
-			for (BodyNode n : it.next().body()) {
-				if (n instanceof UpLoad) {
-					used.add(((UpLoad) n).upval());
-				}
-				else if (n instanceof UpStore) {
-					used.add(((UpStore) n).upval());
-				}
-				else if (n instanceof Closure) {
-					for (Object a : ((Closure) n).args()) {
-						if (a instanceof UpVar) {
-							used.add((UpVar) a);
-						}
-					}
-				}
-			}
-		}
-		return used;
-	}
-
+	// with debug hooks, the field of an upvalue the code doesn't use (kept for a hot reload) has
+	// a name with a leading $, which the debug library does not see
 	private void addUpvalueFields() {
-		Set<UpVar> used = compilerSettings.debugHooks() ? usedUpvalues() : null;
+		int firstKept = fn.upvals().size() - fn.keptUpvalues();
+		int index = 0;
 		for (UpVar uv : fn.upvals()) {
 			String preferred = preferredUpvalueName(uv);
-			if (used != null && !used.contains(uv) && uv.name().value().equals("_ENV")) {
+			if (index++ >= firstKept) {
 				preferred = "$" + preferred;
 			}
 			String name = toFieldName(ensureUnique(upvalueFieldNames.values(), preferred));
