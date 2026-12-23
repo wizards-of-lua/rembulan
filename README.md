@@ -114,7 +114,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'net.wizardsoflua.rembulan:rembulan-runtime:0.7.0'
+    implementation 'net.wizardsoflua.rembulan:rembulan-runtime:0.8.0'
 }
 ```
 
@@ -122,7 +122,7 @@ To include the **compiler** as a dependency:
 
 ```groovy
 dependencies {
-    implementation 'net.wizardsoflua.rembulan:rembulan-compiler:0.7.0'
+    implementation 'net.wizardsoflua.rembulan:rembulan-compiler:0.8.0'
 }
 ```
 
@@ -130,7 +130,7 @@ To include the **standard library** as a dependency:
 
 ```groovy
 dependencies {
-    implementation 'net.wizardsoflua.rembulan:rembulan-stdlib:0.7.0'
+    implementation 'net.wizardsoflua.rembulan:rembulan-stdlib:0.8.0'
 }
 ```
 
