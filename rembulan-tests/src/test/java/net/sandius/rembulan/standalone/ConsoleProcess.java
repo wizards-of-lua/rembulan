@@ -33,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The standalone console run in its own process, as it ends with {@code System.exit}: its exit
- * status, standard output and standard error.
+ * status, standard output and standard error. The console ends the lines of its messages as the
+ * platform does; in {@link #err} they end with {@code \n} on every platform.
  */
 final class ConsoleProcess {
 
@@ -93,7 +94,7 @@ final class ConsoleProcess {
 		assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
 		return new ConsoleProcess(process.exitValue(),
 				new String(out.toByteArray(), StandardCharsets.UTF_8),
-				new String(err.toByteArray(), StandardCharsets.UTF_8));
+				new String(err.toByteArray(), StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n"));
 	}
 
 	private static void copy(InputStream from, ByteArrayOutputStream to) {
